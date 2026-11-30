@@ -10,7 +10,7 @@ formatos de gráficos y tabla). La página arma el .pptx en el navegador.
 Uso:
     python3 dashboard/export_artifact.py [--refresh-tcn]
 
-Después se vuelve a publicar el artefacto (los archivos de artifact/).
+Después se vuelve a publicar el artefacto: artifact/dist/index.html (un solo archivo).
 """
 import argparse
 import base64
@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import build_artifact  # noqa: E402
 import charts  # noqa: E402
 import store  # noqa: E402
 from charts import cbc  # noqa: E402
@@ -111,6 +112,8 @@ def main():
     n = sum(len(v) for v in specs.values())
     print(f"{OUT.relative_to(ROOT.parent)}: {n} gráficos, {OUT.stat().st_size / 1024:.0f} KB "
           f"(catastro {bundle['estado']['catastro']}, TCN hoy {tcn_hoy['fecha']} ${tcn_hoy['valor']})")
+    single = build_artifact.build()
+    print(f"{single.relative_to(ROOT.parent)}: versión de un solo archivo, {single.stat().st_size / 1024:.0f} KB")
 
 
 if __name__ == "__main__":

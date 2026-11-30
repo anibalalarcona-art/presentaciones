@@ -41,7 +41,9 @@ python3 dashboard/export_artifact.py --refresh-tcn
 ```
 
 recalcula todas las combinaciones de parámetros en `artifact/bundle.json`
-(con las plantillas Valtin adentro) y luego se vuelve a publicar el artefacto.
+(con las plantillas Valtin adentro) y arma `artifact/dist/index.html`, la
+página en UN SOLO ARCHIVO (código y datos incrustados), que es lo que se
+publica: con archivos de apoyo aparte, Safari 17 no abre el artefacto.
 `artifact/pptx.js` es el port a JavaScript de `pptx_builder.py`: produce los
 mismos gráficos (XML y planilla embebida) que la versión Python. Las
 presentaciones guardadas viven en la base de datos del artefacto.

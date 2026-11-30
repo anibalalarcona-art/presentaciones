@@ -516,9 +516,14 @@
     $("btn-preset-del").addEventListener("click", deletePreset);
 
     try {
-      const r = await fetch("bundle.json");
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      state.bundle = await r.json();
+      // versión de un solo archivo: los datos vienen incrustados en la página
+      const embedded = document.getElementById("bundle-data");
+      if (embedded) state.bundle = JSON.parse(embedded.textContent);
+      else {
+        const r = await fetch("bundle.json");
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        state.bundle = await r.json();
+      }
     } catch (e) {
       $("catalog").replaceChildren(el("p", { class: "stamp err", text: "No pude cargar los datos del dashboard (" + e.message + ")." }));
       return;
