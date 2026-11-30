@@ -9,14 +9,17 @@
    COLOUR blanco, tinta azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
    TYPE Poppins (la del deck) para todo
    LAYOUT laptop: catálogo 1fr + panel de presentación 400px pegajoso; teléfono: catálogo y luego panel */
-:root{color-scheme:light dark;
-  --bg:light-dark(#f4f6fb,#0e1220);--card:light-dark(#ffffff,#161b2e);--ink:light-dark(#1d2433,#e6e9f2);
-  --muted:light-dark(#5d6679,#a2a9bb);--line:light-dark(#e1e5ef,#2a3150);--soft:light-dark(#edeffe,#1f2647);
-  --navy:#171578;--blue:light-dark(#0334ce,#5b7cff);--blue-ink:#ffffff;--red:light-dark(#c4271b,#ff6b5e);
-  --warn-bg:light-dark(#fef0c7,#4a3510);--warn-ink:light-dark(#7a2e0e,#fcd9a0);--slide:light-dark(#fafbff,#121729);
-  --grid:light-dark(#eef0f6,#232a45)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* colores sin light-dark() para que funcione también en Safari antiguos */
+:root{color-scheme:light;
+  --bg:#f4f6fb;--card:#ffffff;--ink:#1d2433;--muted:#5d6679;--line:#e1e5ef;--soft:#edeffe;
+  --navy:#171578;--blue:#0334ce;--blue-ink:#ffffff;--red:#c4271b;
+  --warn-bg:#fef0c7;--warn-ink:#7a2e0e;--slide:#fafbff;--grid:#eef0f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --bg:#0e1220;--card:#161b2e;--ink:#e6e9f2;--muted:#a2a9bb;--line:#2a3150;--soft:#1f2647;
+  --blue:#5b7cff;--red:#ff6b5e;--warn-bg:#4a3510;--warn-ink:#fcd9a0;--slide:#121729;--grid:#232a45}}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#0e1220;--card:#161b2e;--ink:#e6e9f2;--muted:#a2a9bb;--line:#2a3150;--soft:#1f2647;
+  --blue:#5b7cff;--red:#ff6b5e;--warn-bg:#4a3510;--warn-ink:#fcd9a0;--slide:#121729;--grid:#232a45}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 [hidden]{display:none!important}

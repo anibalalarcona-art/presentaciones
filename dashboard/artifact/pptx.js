@@ -270,7 +270,8 @@
   function mergeSources(texts) {
     const seen = new Set(), out = [];
     for (const t of texts) {
-      for (const sent of String(t || "").trim().split(/(?<=\.)\s+/)) {
+      // corta después de cada punto (sin lookbehind: Safari < 16.4 no lo soporta)
+      for (const sent of String(t || "").trim().replace(/\.\s+/g, ".\n").split("\n")) {
         const k = sent.trim().toLowerCase();
         if (k && !seen.has(k)) { seen.add(k); out.push(sent.trim()); }
       }
