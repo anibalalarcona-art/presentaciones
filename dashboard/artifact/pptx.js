@@ -96,12 +96,19 @@
       }
       return { depth: 2, leaves, parents };
     }
+    if (spec.cat_type === "date") return { depth: 1, leaves: cats.map(String), parents: [], dates: cats.map(excelSerial) };
     return { depth: 1, leaves: cats.map(String), parents: [] };
   }
 
+  /** "2026-03-31" -> número de serie de Excel (días desde 1899-12-30). */
+  function excelSerial(iso) {
+    const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+    return Math.round((Date.UTC(y, m - 1, d || 1) - Date.UTC(1899, 11, 30)) / 86400000);
+  }
+
   /** Planilla embebida con el mismo diseño que python-pptx. */
-  function workbook(spec) {
-    const { depth, leaves, parents } = flatCats(spec);
+  function workbook(spec, catFormat) {
+    const { depth, leaves, parents, dates } = flatCats(spec);
     const fmt = spec.number_format || "General";
     const ws = {};
     const put = (r, c, v, z) => {
@@ -114,6 +121,7 @@
     const parentAt = new Map(parents.map((p) => [p.idx, p.label]));
     leaves.forEach((leaf, i) => {
       if (depth === 2) { put(i + 1, 0, parentAt.get(i)); put(i + 1, 1, leaf); }
+      else if (dates) put(i + 1, 0, dates[i], catFormat || "yyyy-mm-dd");
       else put(i + 1, 0, leaf);
       spec.series.forEach((s, j) => put(i + 1, depth + j, s.values[i], fmt));
     });
@@ -123,10 +131,14 @@
     return XLSX.write(wb, { bookType: "xlsx", type: "array" });
   }
 
-  function catXml(spec) {
-    const { depth, leaves, parents } = flatCats(spec);
+  function catXml(spec, catFormat) {
+    const { depth, leaves, parents, dates } = flatCats(spec);
     const n = leaves.length;
     const pts = (arr) => arr.map((v, i) => `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`).join("");
+    if (dates) {
+      return `<c:cat><c:numRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f><c:numCache><c:formatCode>${esc(catFormat || "mmm-yy")}</c:formatCode>` +
+        `<c:ptCount val="${n}"/>${pts(dates)}</c:numCache></c:numRef></c:cat>`;
+    }
     if (depth === 1) {
       return `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${pts(leaves)}</c:strCache></c:strRef></c:cat>`;
     }
@@ -149,7 +161,7 @@
     const { depth, leaves } = flatCats(spec);
     const n = leaves.length;
     const fmt = esc(spec.number_format || "General");
-    const cat = catXml(spec);
+    const cat = catXml(spec, catFormatOf(doc));
     spec.series.forEach((s, j) => {
       const ser = sers[j];
       const col = colLetter(depth + j);
@@ -161,7 +173,70 @@
       replaceOrInsert(ser, "tx", tx, ["spPr", "explosion", "invertIfNegative", "pictureOptions", "dPt", "dLbls", "trendline", "errBars", "cat", "val"]);
       replaceOrInsert(ser, "cat", frag(doc, cat), ["val", "smooth", "shape", "extLst"]);
       replaceOrInsert(ser, "val", val, ["smooth", "shape", "extLst"]);
+      if (s.color) setSeriesColor(doc, ser, s.color);
     });
+  }
+
+  /** Formato de fecha del eje de categorías de la plantilla (p.ej. "mmm-yy"). */
+  function catFormatOf(doc) {
+    for (const nc of Array.from(doc.getElementsByTagNameNS(NS.c, "numCache"))) {
+      if (nc.parentNode.parentNode.localName === "cat") {
+        const fc = kid(nc, NS.c, "formatCode");
+        if (fc && fc.textContent && fc.textContent !== "General") return fc.textContent;
+      }
+    }
+    return "d-mmm-yy";
+  }
+
+  /** Eje de valores: mínimo, máximo, intervalo y formato fijados por el gráfico
+   *  (spec.axis), p.ej. para que una paridad cerca de 1,10 no parta de 0. */
+  function setValueAxis(doc, axis) {
+    const ax = doc.getElementsByTagNameNS(NS.c, "valAx")[0];
+    if (!ax || !axis) return;
+    const scaling = kid(ax, NS.c, "scaling");
+    ["max", "min"].forEach((t) => { const old = kid(scaling, NS.c, t); if (old) old.remove(); });
+    const after = kid(scaling, NS.c, "orientation");
+    const ins = (node) => scaling.insertBefore(node, after ? after.nextSibling : scaling.firstChild);
+    if (axis.min !== undefined && axis.min !== null) ins(frag(doc, `<c:min val="${axis.min}"/>`));
+    if (axis.max !== undefined && axis.max !== null) ins(frag(doc, `<c:max val="${axis.max}"/>`));
+    if (axis.format) {
+      const nf = frag(doc, `<c:numFmt formatCode="${esc(axis.format)}" sourceLinked="0"/>`);
+      const old = kid(ax, NS.c, "numFmt");
+      if (old) ax.replaceChild(nf, old);
+      else ax.insertBefore(nf, ["majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx"].map((t) => kid(ax, NS.c, t)).find(Boolean) || null);
+    }
+    if (axis.major) {
+      const old = kid(ax, NS.c, "majorUnit");
+      const mu = frag(doc, `<c:majorUnit val="${axis.major}"/>`);
+      if (old) ax.replaceChild(mu, old);
+      else {
+        const cb = kid(ax, NS.c, "crossBetween");
+        ax.insertBefore(mu, cb ? cb.nextSibling : null);
+      }
+    }
+  }
+
+  /** Color de una serie: relleno (barras, áreas) o línea (gráficos de líneas). */
+  function setSeriesColor(doc, ser, color) {
+    const isLine = ser.parentNode.localName === "lineChart";
+    let spPr = kid(ser, NS.c, "spPr");
+    if (!spPr) {
+      spPr = el(doc, "c", "c:spPr");
+      const anchor = ["explosion", "invertIfNegative", "pictureOptions", "marker", "dPt", "dLbls", "trendline", "errBars", "cat", "val"]
+        .map((t) => kid(ser, NS.c, t)).find(Boolean);
+      ser.insertBefore(spPr, anchor || null);
+    }
+    let target = spPr;
+    if (isLine) {
+      target = kid(spPr, NS.a, "ln");
+      if (!target) target = spPr.appendChild(el(doc, "a", "a:ln"));
+    }
+    const fills = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+    const old = fills.map((t) => kid(target, NS.a, t)).find(Boolean);
+    const sf = frag(doc, `<a:solidFill><a:srgbClr val="${esc(color)}"/></a:solidFill>`);
+    if (old) target.replaceChild(sf, old);
+    else if (isLine) target.insertBefore(sf, target.firstElementChild);
+    else target.insertBefore(sf, kid(target, NS.a, "ln") || kid(target, NS.a, "effectLst") || null);
   }
 
   /** Reemplaza el hijo <c:name>; si no existe lo inserta antes del primero de `before`. */
@@ -239,6 +314,7 @@
     if (anchor) cs.insertBefore(ext, anchor); else cs.appendChild(ext);
 
     writeSeries(doc, spec);
+    setValueAxis(doc, spec.axis);
     setChartTitle(doc, spec.title || "", spec.subtitle || "");
     const sers = Array.from(doc.getElementsByTagNameNS(NS.c, "ser"));
     if (spec.highlight_last && sers.length) {
@@ -294,56 +370,110 @@
       `<c:chart xmlns:c="${NS.c}" r:id="${rid}"/></a:graphicData></a:graphic></p:graphicFrame>`;
   }
 
+  /**
+   * Tablas, en dos modos:
+   *  - "rows" (por defecto): encabezado + una fila por elemento de spec.rows,
+   *    clonando la 2a fila de la plantilla; spec.row_bold marca filas en negrita.
+   *  - "fill": la plantilla tiene la estructura fija (secciones, celdas
+   *    combinadas) y spec.cells trae el texto de CADA fila/celda (null = dejar);
+   *    spec.cell_colors / spec.cell_bold ajustan color y negrita por celda.
+   */
   function tableFrame(spec, templates, id, top) {
     const tpl = templates.tables[spec.template];
     if (!tpl) throw new BuildError(`No hay plantilla de tabla "${spec.template}".`);
     const doc = parse(tpl);
     const gf = doc.documentElement;
     const tbl = gf.getElementsByTagNameNS(NS.a, "tbl")[0];
-    const trs = kids(tbl, NS.a, "tr");
-    const [header, proto] = trs;
-    trs.slice(1).forEach((tr) => tr.remove());
     const gridCols = kids(kid(tbl, NS.a, "tblGrid"), NS.a, "gridCol");
-    if (spec.columns.length !== gridCols.length) {
-      throw new BuildError(`La plantilla ${spec.template} tiene ${gridCols.length} columnas y la tabla trae ${spec.columns.length}.`);
-    }
-    const fillCell = (tc, text) => {
+
+    const firstRun = (tc) => {
       const body = kid(tc, NS.a, "txBody");
       const paras = kids(body, NS.a, "p");
-      paras.slice(1).forEach((p) => p.remove());
+      paras.slice(1).forEach((x) => x.remove());
       const p = paras[0];
       const runs = kids(p, NS.a, "r");
-      runs.slice(1).forEach((r) => r.remove());
-      if (runs.length) kid(runs[0], NS.a, "t").textContent = String(text);
-      else {
-        const r = el(doc, "a", "a:r");
-        const t = el(doc, "a", "a:t");
-        t.textContent = String(text);
-        r.appendChild(t);
-        const end = kid(p, NS.a, "endParaRPr");
-        if (end) p.insertBefore(r, end); else p.appendChild(r);
+      runs.slice(1).forEach((x) => x.remove());
+      if (runs.length) return runs[0];
+      const r = el(doc, "a", "a:r");
+      const end = kid(p, NS.a, "endParaRPr");
+      if (end) {
+        // el formato de la celda vacía está en endParaRPr: se copia al rPr del texto nuevo
+        const rpr = el(doc, "a", "a:rPr");
+        for (const at of Array.from(end.attributes)) rpr.setAttribute(at.name, at.value);
+        for (const ch of Array.from(end.childNodes)) rpr.appendChild(ch.cloneNode(true));
+        r.appendChild(rpr);
+      }
+      r.appendChild(el(doc, "a", "a:t"));
+      p.insertBefore(r, end || null);
+      return r;
+    };
+    const fillCell = (tc, text, style) => {
+      const r = firstRun(tc);
+      kid(r, NS.a, "t").textContent = String(text);
+      if (!style) return;
+      let rpr = kid(r, NS.a, "rPr");
+      if (!rpr) { rpr = el(doc, "a", "a:rPr"); r.insertBefore(rpr, r.firstElementChild); }
+      if (style.bold !== undefined && style.bold !== null) rpr.setAttribute("b", style.bold ? "1" : "0");
+      if (style.color) {
+        const fills = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+        const old = fills.map((t) => kid(rpr, NS.a, t)).find(Boolean);
+        const sf = frag(doc, `<a:solidFill><a:srgbClr val="${esc(style.color)}"/></a:solidFill>`);
+        if (old) rpr.replaceChild(sf, old);
+        else rpr.insertBefore(sf, kid(rpr, NS.a, "ln") ? kid(rpr, NS.a, "ln").nextSibling : rpr.firstElementChild);
       }
     };
-    kids(header, NS.a, "tc").forEach((tc, i) => fillCell(tc, spec.columns[i]));
-    for (const row of spec.rows) {
-      const tr = proto.cloneNode(true);
-      kids(tr, NS.a, "tc").forEach((tc, i) => fillCell(tc, row[i]));
-      tbl.appendChild(tr);
-    }
-    // ancho: se ajusta al área de contenido y se centra
+
+    let height;
     const f = STYLE.layout.frame, frameW = f.right - f.left;
+    if (spec.mode === "fill") {
+      const trs = kids(tbl, NS.a, "tr");
+      if (spec.cells.length > trs.length) throw new BuildError(`La plantilla ${spec.template} tiene ${trs.length} filas y la tabla trae ${spec.cells.length}.`);
+      spec.cells.forEach((row, r) => {
+        kids(trs[r], NS.a, "tc").forEach((tc, c) => {
+          if (tc.getAttribute("hMerge") || row[c] === null || row[c] === undefined) return;
+          const color = spec.cell_colors && spec.cell_colors[r] ? spec.cell_colors[r][c] : null;
+          const bold = spec.cell_bold && spec.cell_bold[r] ? spec.cell_bold[r][c] : null;
+          fillCell(tc, row[c], color || bold !== null ? { color, bold } : null);
+        });
+      });
+      trs.slice(spec.cells.length).forEach((tr) => tr.remove());
+      const filas = kids(tbl, NS.a, "tr");
+      height = filas.reduce((a, tr) => a + +tr.getAttribute("h"), 0);
+      const disponible = f.bottom - top;
+      if (height > disponible) {
+        const k = disponible / height;
+        filas.forEach((tr) => tr.setAttribute("h", Math.max(STYLE.layout.table_min_row, Math.floor(+tr.getAttribute("h") * k))));
+        height = filas.reduce((a, tr) => a + +tr.getAttribute("h"), 0);
+      }
+    } else {
+      const trs = kids(tbl, NS.a, "tr");
+      const [header, proto] = trs;
+      trs.slice(1).forEach((tr) => tr.remove());
+      if (spec.columns.length !== gridCols.length) {
+        throw new BuildError(`La plantilla ${spec.template} tiene ${gridCols.length} columnas y la tabla trae ${spec.columns.length}.`);
+      }
+      kids(header, NS.a, "tc").forEach((tc, i) => fillCell(tc, spec.columns[i]));
+      spec.rows.forEach((row, ri) => {
+        const tr = proto.cloneNode(true);
+        const bold = spec.row_bold ? !!spec.row_bold[ri] : null;
+        kids(tr, NS.a, "tc").forEach((tc, i) => fillCell(tc, row[i], bold === null ? null : { bold }));
+        tbl.appendChild(tr);
+      });
+      // alto: filas compactadas si no caben (PowerPoint las agranda si el texto lo pide)
+      const headerH = +header.getAttribute("h");
+      const fit = Math.floor((f.bottom - top - headerH) / Math.max(spec.rows.length, 1));
+      const rowH = Math.max(STYLE.layout.table_min_row, Math.min(+proto.getAttribute("h"), fit));
+      kids(tbl, NS.a, "tr").slice(1).forEach((tr) => tr.setAttribute("h", rowH));
+      height = headerH + rowH * spec.rows.length;
+    }
+
+    // ancho: se ajusta al área de contenido y se centra
     let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
     if (width > frameW) {
       const k = frameW / width;
       gridCols.forEach((g) => g.setAttribute("w", Math.floor(+g.getAttribute("w") * k)));
       width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
     }
-    // alto: filas compactadas si no caben (PowerPoint las agranda si el texto lo pide)
-    const headerH = +header.getAttribute("h");
-    const fit = Math.floor((f.bottom - top - headerH) / Math.max(spec.rows.length, 1));
-    const rowH = Math.max(STYLE.layout.table_min_row, Math.min(+proto.getAttribute("h"), fit));
-    kids(tbl, NS.a, "tr").slice(1).forEach((tr) => tr.setAttribute("h", rowH));
-    const height = headerH + rowH * spec.rows.length;
     const xfrm = kid(gf, NS.p, "xfrm");
     kid(xfrm, NS.a, "off").setAttribute("x", f.left + Math.floor((frameW - width) / 2));
     kid(xfrm, NS.a, "off").setAttribute("y", top);
@@ -436,7 +566,7 @@
           rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
           put(`ppt/charts/chart${chartNo}.xml`, chartPartXml(spec, templates));
           put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
-          put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec));
+          put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec, catFormatOf(parse(templates.charts[spec.template]))));
           addOverride(`/ppt/charts/chart${chartNo}.xml`, CT.chart);
           shapes.push(chartFrame(shapeId++, spec.nombre || spec.id || "Gráfico", rid, box));
         });

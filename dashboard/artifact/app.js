@@ -1,6 +1,7 @@
-/* Dashboard Valtin (artefacto): catálogo de gráficos en vivo + armado de
- * presentaciones. Los datos vienen precalculados en bundle.json
- * (dashboard/export_artifact.py); el .pptx se arma en el navegador (pptx.js). */
+/* Dashboard Valtin (artefacto): catálogo de gráficos en vivo, ordenado por
+ * temas que el usuario puede reorganizar, y armado de presentaciones. Los
+ * datos vienen precalculados (dashboard/export_artifact.py); el .pptx se
+ * arma en el navegador (pptx.js). */
 {
   "use strict";
 
@@ -10,12 +11,13 @@
     charts: {},   // chart_id -> instancia Chart.js
     deck: loadDeck(),
     presets: [],
+    temas: loadTemas(),   // {asignacion: {chart_id: tema}, extras: [temas creados]}
     db: null,
   };
 
-  const nf0 = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
-  const nf1 = new Intl.NumberFormat("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const nf2 = new Intl.NumberFormat("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf = (dec) => new Intl.NumberFormat("es-CL", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const PALETA = ["002060", "0070C0", "FF0000", "FFC000", "00B050", "7030A0", "00B0F0", "92D050"];
   const $ = (id) => document.getElementById(id);
 
   /* ---------------------------------------------------------------- utilidades */
@@ -52,7 +54,7 @@
   }
 
   const fmtDate = (iso) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
-  /** Color resuelto de una variable CSS (light-dark() incluido), para Chart.js. */
+  /** Color resuelto de una variable CSS, para Chart.js. */
   function cssVar(name) {
     const probe = document.createElement("span");
     probe.style.color = `var(${name})`;
@@ -62,6 +64,8 @@
     return c;
   }
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  const slug = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "x";
+  const decimals = (fmt) => { const m = /\.(0+)/.exec(fmt || ""); return m ? m[1].length : 0; };
 
   /* ---------------------------------------------------------------- datos */
   const catalog = () => state.bundle.catalog;
@@ -80,8 +84,52 @@
   function specFor(id, params) {
     const byKey = state.bundle.specs[id] || {};
     const spec = byKey[paramKey(fullParams(id, params))];
-    if (!spec) throw new Error(`No hay datos para "${def(id).nombre}" con esos parámetros.`);
+    if (!spec) {
+      const err = state.bundle.errores && state.bundle.errores[id];
+      throw new Error(err ? `Sin datos: ${err}` : `No hay datos para "${def(id).nombre}" con esos parámetros.`);
+    }
     return spec;
+  }
+
+  /* ---------------------------------------------------------------- temas */
+  function loadTemas() {
+    try {
+      const t = JSON.parse(localStorage.getItem("valtin.temas") || "null");
+      if (t && t.asignacion) return { asignacion: t.asignacion, extras: t.extras || [] };
+    } catch (_) { /* almacenamiento no disponible */ }
+    return { asignacion: {}, extras: [] };
+  }
+  async function saveTemas() {
+    try { localStorage.setItem("valtin.temas", JSON.stringify(state.temas)); } catch (_) { /* ignorar */ }
+    if (state.db) {
+      try { await state.db.collection("config").doc("temas").set(clone(state.temas)); }
+      catch (e) { toast("No se pudo guardar la organización por temas: " + ((e && e.message) || e), true); }
+    }
+  }
+  const temaDe = (id) => state.temas.asignacion[id] || def(id).tema;
+  function listaTemas() {
+    const out = [...state.bundle.temas];
+    for (const t of state.temas.extras.concat(Object.values(state.temas.asignacion))) if (t && !out.includes(t)) out.push(t);
+    return out;
+  }
+  function moverATema(id, tema) {
+    if (tema === def(id).tema) delete state.temas.asignacion[id];
+    else state.temas.asignacion[id] = tema;
+    saveTemas();
+    renderCatalog();
+    toast(`"${def(id).nombre}" ahora está en ${tema}`);
+  }
+  function crearTema(nombre, id) {
+    nombre = nombre.trim();
+    if (!nombre) return;
+    if (!listaTemas().includes(nombre)) state.temas.extras.push(nombre);
+    if (id) moverATema(id, nombre);
+    else { saveTemas(); renderCatalog(); }
+  }
+  function borrarTema(nombre) {
+    state.temas.extras = state.temas.extras.filter((t) => t !== nombre);
+    saveTemas();
+    renderCatalog();
   }
 
   /* ---------------------------------------------------------------- presentación en curso (por navegador) */
@@ -105,62 +153,99 @@
     return out;
   }
 
+  function dateLabels(cats) {
+    const diario = cats.length > 1 && cats.some((c) => c.slice(8, 10) !== "01");
+    return cats.map((c) => {
+      const [y, m, d] = c.split("-");
+      return (diario ? `${+d}-` : "") + `${MESES[+m - 1]}-${y.slice(2)}`;
+    });
+  }
+
   function chartConfig(spec) {
-    const color = (c) => "#" + c;
+    const hex = (c) => "#" + c;
     const ink = cssVar("--ink"), muted = cssVar("--muted"), grid = cssVar("--grid"), card = cssVar("--card");
+    const dec = decimals(spec.number_format);
     if (spec.chart_type === "pie") {
       const s = spec.series[0];
       return {
         type: "pie",
-        data: { labels: spec.categories, datasets: [{ data: s.values, backgroundColor: spec.point_colors.map(color), borderColor: card, borderWidth: 2 }] },
+        data: { labels: spec.categories, datasets: [{ data: s.values, backgroundColor: spec.point_colors.map(hex), borderColor: card, borderWidth: 2 }] },
         options: {
-          maintainAspectRatio: false,
-          animation: false,
-          layout: { padding: 24 },
+          maintainAspectRatio: false, animation: false, layout: { padding: 24 },
           plugins: {
             legend: { position: "right", labels: { boxWidth: 12, color: ink, font: { size: 12 } } },
-            datalabels: { display: (ctx) => ctx.dataset.data[ctx.dataIndex] >= 2, color: ink, anchor: "end", align: "end", offset: 2, font: { size: 11, weight: 600 }, formatter: (v) => nf1.format(v) },
-            tooltip: { callbacks: { label: (c) => `${c.label}: ${nf1.format(c.raw)}%` } },
+            datalabels: { display: (ctx) => ctx.dataset.data[ctx.dataIndex] >= 2, color: ink, anchor: "end", align: "end", offset: 2, font: { size: 11, weight: 600 }, formatter: (v) => nf(1).format(v) },
+            tooltip: { callbacks: { label: (c) => `${c.label}: ${nf(1).format(c.raw)}%` } },
           },
         },
       };
     }
-    const datasets = spec.series.map((s) => ({
-      label: s.name,
-      data: s.values,
-      backgroundColor: spec.highlight_last
-        ? s.values.map((_, i) => (i === s.values.length - 1 ? color(spec.highlight_last) : color(s.color)))
-        : color(s.color || "0334CE"),
-      borderWidth: s.color && s.color.toUpperCase().startsWith("E") ? 1 : 0,
-      borderColor: "#c9cff2",
-    }));
-    const stacked = spec.chart_type === "column_stacked";
+    const isDate = spec.cat_type === "date";
+    const labels = isDate ? dateLabels(spec.categories) : flatLabels(spec.categories);
+    const defType = spec.chart_type === "line" ? "line" : "bar";
+    const base = spec.series.find((s) => s.role === "band_base");
+    let anyBar = false, stackedBars = false, horizontal = false;
+    const datasets = spec.series.map((s0, j) => {
+      // estilo: el de la plantilla (view), con el color propio de la serie si lo trae
+      const s = Object.assign({}, s0.view || {}, s0);
+      const type = s0.type || (s0.view && s0.view.type) || defType;
+      const c = s.color && s.color !== "none" ? hex(s.color) : hex(PALETA[j % PALETA.length]);
+      if (type === "area") {
+        if (s.role === "band_base") return { type: "line", label: s.name, data: s.values, borderWidth: 0, pointRadius: 0, fill: false, stack: "band0", legendHidden: true };
+        const data = s.values.map((v, i) => (v == null || !base ? v : v + base.values[i]));
+        return { type: "line", label: s.name, data, borderWidth: 0, pointRadius: 0, fill: "-1", backgroundColor: "rgba(150,150,150,.35)", stack: "band1" };
+      }
+      if (type === "line") {
+        const soloMarcas = s.color === "none" && s.marker;
+        return {
+          type: "line", label: s.name, data: s.values, borderColor: c, backgroundColor: s.marker ? hex(s.marker) : c,
+          borderDash: s.dash ? [6, 4] : [], borderWidth: 2, pointRadius: s.marker ? 4 : 0, showLine: !soloMarcas,
+          spanGaps: true, tension: 0, stack: "l" + j, order: 0,
+        };
+      }
+      anyBar = true;
+      if (s.stacked || spec.stacked || spec.chart_type === "column_stacked") stackedBars = true;
+      if (s.horizontal) horizontal = true;
+      return {
+        type: "bar", label: s.name, data: s.values, order: 1,
+        backgroundColor: spec.highlight_last ? s.values.map((_, i) => (i === s.values.length - 1 ? hex(spec.highlight_last) : c)) : c,
+        borderWidth: s.color && s.color.toUpperCase().startsWith("E") ? 1 : 0, borderColor: "#c9cff2",
+        stack: stackedBars ? "bars" : "b" + j,
+      };
+    });
+    const pocas = labels.length <= 16;
     return {
-      type: "bar",
-      data: { labels: flatLabels(spec.categories), datasets },
+      type: defType,
+      data: { labels, datasets },
       options: {
-        maintainAspectRatio: false,
-        animation: false,
+        maintainAspectRatio: false, animation: false, indexAxis: horizontal ? "y" : "x",
+        interaction: { mode: "index", intersect: false },
         scales: {
-          x: { stacked, grid: { display: false }, ticks: { color: muted, autoSkip: false, maxRotation: 90, minRotation: stacked ? 90 : 0, font: { size: stacked ? 10 : 12 } } },
-          y: { stacked, ticks: { color: muted, callback: (v) => nf0.format(v), font: { size: 11 } }, grid: { color: grid }, border: { display: false } },
+          x: { stacked: stackedBars, grid: { display: false }, ticks: { color: muted, autoSkip: !pocas || isDate, maxTicksLimit: isDate ? 12 : undefined, maxRotation: 90, font: { size: labels.length > 30 && !isDate ? 9 : 11 } } },
+          y: { stacked: stackedBars || !!base, min: spec.axis ? spec.axis.min : undefined, max: spec.axis ? spec.axis.max : undefined,
+            ticks: { color: muted, callback: (v) => nf(spec.axis && spec.axis.decimals !== undefined ? spec.axis.decimals : (dec && Math.abs(v) < 100 ? Math.min(dec, 1) : 0)).format(v), font: { size: 11 } }, grid: { color: grid }, border: { display: false } },
         },
         plugins: {
-          legend: { display: spec.series.length > 1, position: "bottom", labels: { color: ink, boxWidth: 10, font: { size: 12 } } },
-          datalabels: stacked ? { display: false } : {
-            display: true, color: "#fff", anchor: "end", align: "start", rotation: -90, clamp: true,
-            font: { size: 11, weight: 700 }, formatter: (v) => nf0.format(v),
-          },
-          tooltip: { callbacks: {
+          legend: { display: spec.series.length > 1, position: "bottom", labels: { color: ink, boxWidth: 10, font: { size: 12 }, filter: (it, data) => !data.datasets[it.datasetIndex].legendHidden } },
+          datalabels: anyBar && !stackedBars && pocas && datasets.filter((x) => x.type === "bar").length <= 2 ? {
+            display: (ctx) => ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null,
+            color: "#fff", anchor: "end", align: "start", rotation: -90, clamp: true, font: { size: 11, weight: 700 },
+            formatter: (v) => nf(dec).format(v),
+          } : { display: false },
+          tooltip: { filter: (it) => !it.dataset.legendHidden, callbacks: {
             title: (items) => {
               const i = items[0].dataIndex;
               if (spec.categories.length && typeof spec.categories[0] === "object") {
                 let k = 0;
                 for (const g of spec.categories) for (const it of g.items) { if (k === i) return `Año ${g.group} · catastro ${it}`; k++; }
               }
-              return items[0].label;
+              return isDate ? fmtDate(spec.categories[i]) : items[0].label;
             },
-            label: (c) => `${c.dataset.label}: ${nf0.format(c.raw)}`,
+            label: (c) => {
+              const s = spec.series[c.datasetIndex];
+              const v = s && s.role === "band" ? s.values[c.dataIndex] : c.raw;
+              return v == null ? null : `${c.dataset.label}: ${nf(dec).format(v)}`;
+            },
           } },
         },
       },
@@ -168,28 +253,37 @@
   }
 
   function renderTable(box, spec) {
-    const isNum = (i) => i === 2 || i === 3;
-    const head = el("tr", {}, spec.columns.map((c, i) => el("th", { class: isNum(i) ? "num" : null, text: c })));
-    const rows = spec.rows.map((r) => el("tr", {}, r.map((v, i) =>
-      el("td", { class: [isNum(i) ? "num" : "", v === "s/i" ? "missing" : ""].join(" ").trim() || null, text: v }))));
+    const numeric = (v) => /^[-+]?[\d.,]+$/.test(String(v || ""));
+    const head = el("tr", {}, spec.columns.map((c, i) => el("th", { class: i > 0 && numeric(spec.rows[0] && spec.rows[0][i]) ? "num" : null, text: c })));
+    const filas = spec.preview || spec.rows.map((r, i) => ({ cells: r, bold: spec.row_bold && spec.row_bold[i] }));
+    const rows = filas.map((f) => f.section
+      ? el("tr", { class: "section" }, el("td", { colspan: spec.columns.length, text: f.section }))
+      : el("tr", { class: f.bold ? "bold" : null }, f.cells.map((v, i) => el("td", {
+        class: [numeric(v) && i > 0 ? "num" : "", v === "s/i" ? "missing" : ""].join(" ").trim() || null,
+        style: f.colors && f.colors[i] ? `color:#${f.colors[i]}` : null, text: v,
+      }))));
     box.replaceChildren(el("div", { class: "table-scroll" }, el("table", { class: "vtable" }, [el("thead", {}, head), el("tbody", {}, rows)])));
   }
 
   function renderCard(id) {
     const card = $("card-" + id);
+    if (!card) return;
     const stamp = card.querySelector(".stamp");
+    const body = card.querySelector(".card-body");
+    if (state.charts[id]) { state.charts[id].destroy(); delete state.charts[id]; }
     let spec;
     try { spec = specFor(id, state.params[id]); } catch (e) {
       stamp.className = "stamp err";
       stamp.textContent = e.message;
+      body.replaceChildren();
+      card.querySelector(".add").disabled = true;
       return;
     }
+    card.querySelector(".add").disabled = false;
     card.querySelector(".card-title-preview").textContent = spec.kind === "chart" ? `${spec.title} ${spec.subtitle || ""}` : spec.title;
     stamp.className = "stamp";
     const missing = spec.missing_meta && spec.missing_meta.length ? ` · faltan datos de ${spec.missing_meta.length} proyecto(s)` : "";
     stamp.textContent = `Datos al ${spec.as_of || "—"}${missing}`;
-    const body = card.querySelector(".card-body");
-    if (state.charts[id]) { state.charts[id].destroy(); delete state.charts[id]; }
     if (spec.kind === "table") return renderTable(body, spec);
     const box = el("div", { class: "chart-box" }, el("canvas", { role: "img", "aria-label": `${spec.title} ${spec.subtitle || ""}` }));
     body.replaceChildren(box);
@@ -200,12 +294,7 @@
   function paramControls(d) {
     return d.params.map((p) => {
       const cur = fullParams(d.id, state.params[d.id])[p.name];
-      const opts = [];
-      if (p.default === null) opts.push(el("option", { value: "", text: "Último", selected: cur === "" }));
-      for (const o of p.options || []) {
-        const [val, label] = Array.isArray(o) ? o : [o, String(o) + (p.name === "trimestre" ? "T" : "")];
-        opts.push(el("option", { value: val, text: label, selected: String(val) === cur }));
-      }
+      const opts = (p.options || []).map(([val, label]) => el("option", { value: val, text: label, selected: String(val) === cur }));
       const id = `p-${d.id}-${p.name}`;
       const input = el("select", { id }, opts);
       input.addEventListener("change", () => {
@@ -216,31 +305,64 @@
     });
   }
 
+  function temaControl(d) {
+    const id = `t-${d.id}`;
+    const actual = temaDe(d.id);
+    const sel = el("select", { id }, [
+      ...listaTemas().map((t) => el("option", { value: t, text: t, selected: t === actual })),
+      el("option", { value: "__nuevo__", text: "Nuevo tema…" }),
+    ]);
+    const nuevo = el("span", { class: "nuevo-tema", hidden: true }, [
+      el("input", { type: "text", placeholder: "Nombre del tema", "aria-label": "Nombre del tema nuevo", id: `nt-${d.id}` }),
+      el("button", { class: "btn ghost small", type: "button", text: "Crear", onclick: () => crearTema($(`nt-${d.id}`).value, d.id) }),
+    ]);
+    sel.addEventListener("change", () => {
+      if (sel.value === "__nuevo__") { nuevo.hidden = false; $(`nt-${d.id}`).focus(); return; }
+      moverATema(d.id, sel.value);
+    });
+    return el("label", { for: id, class: "tema-sel" }, ["Tema", sel, nuevo]);
+  }
+
+  const WIDE = new Set(["cbc_revision_sectores", "cbc_top10", "tabla_tipos_cambio"]);
+
   function buildCard(d) {
     state.params[d.id] = state.params[d.id] || {};
-    const wide = d.id === "cbc_revision_sectores" || d.id === "cbc_top10";
-    return el("section", { class: "card" + (wide ? " wide" : ""), id: "card-" + d.id }, [
+    return el("section", { class: "card" + (WIDE.has(d.id) ? " wide" : ""), id: "card-" + d.id }, [
       el("div", { class: "card-head" }, [el("h3", { text: d.nombre }), el("div", { class: "src", text: "Fuente: " + d.fuente })]),
       el("div", { class: "card-title-preview" }),
       el("div", { class: "card-body" }),
       el("div", { class: "card-foot" }, [
-        el("div", { class: "params" }, paramControls(d)),
-        el("button", { class: "btn primary small", type: "button", text: "+ Presentación", onclick: () => addToDeck(d.id) }),
+        el("div", { class: "params" }, [...paramControls(d), temaControl(d)]),
+        el("button", { class: "btn primary small add", type: "button", text: "+ Presentación", onclick: () => addToDeck(d.id) }),
         el("div", { class: "stamp" }),
       ]),
     ]);
   }
 
   function renderCatalog() {
-    const groups = {};
-    for (const c of catalog()) (groups[c.grupo] = groups[c.grupo] || []).push(c);
-    $("catalog").replaceChildren(...Object.entries(groups).map(([g, defs]) =>
-      el("div", {}, [el("h2", { class: "group-title", text: g }), el("div", { class: "cards" }, defs.map(buildCard))])));
+    Object.values(state.charts).forEach((c) => c.destroy());
+    state.charts = {};
+    const temas = listaTemas();
+    const por = Object.fromEntries(temas.map((t) => [t, []]));
+    for (const c of catalog()) (por[temaDe(c.id)] = por[temaDe(c.id)] || []).push(c);
+    const visibles = temas.filter((t) => por[t].length || state.temas.extras.includes(t));
+    $("temas-nav").replaceChildren(...visibles.map((t) => el("a", { href: "#tema-" + slug(t), class: "tema-link" }, [t, el("span", { class: "count", text: String(por[t].length) })])),
+      el("span", { class: "nuevo-tema-nav" }, [
+        el("input", { type: "text", id: "nt-nav", placeholder: "Nuevo tema", "aria-label": "Nombre del tema nuevo" }),
+        el("button", { class: "btn ghost small", type: "button", text: "Crear", onclick: () => crearTema($("nt-nav").value) }),
+      ]));
+    $("catalog").replaceChildren(...visibles.map((t) => el("div", { id: "tema-" + slug(t), class: "tema" }, [
+      el("h2", { class: "group-title" }, [t,
+        !por[t].length && state.temas.extras.includes(t)
+          ? el("button", { class: "icon", type: "button", title: "Eliminar tema vacío", "aria-label": "Eliminar tema vacío", text: "✕", onclick: () => borrarTema(t) }) : null]),
+      por[t].length ? el("div", { class: "cards" }, por[t].map(buildCard))
+        : el("p", { class: "muted vacio", text: "Tema vacío: usa el selector \"Tema\" de cualquier gráfico para moverlo aquí." }),
+    ])));
     for (const c of catalog()) renderCard(c.id);
   }
 
   /* ---------------------------------------------------------------- armado de la presentación */
-  const isTable = (id) => id === "cbc_top10" || (def(id) && (() => { try { return specFor(id, {}).kind === "table"; } catch (_) { return false; } })());
+  const isTable = (id) => { try { return specFor(id, {}).kind === "table"; } catch (_) { return id === "cbc_top10"; } };
   const newSlide = (items) => ({ title: "", subtitle: "", key_message: "", source: "", items });
 
   function addToDeck(id) {
@@ -278,13 +400,12 @@
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
 
-  /** Parámetros distintos del valor por defecto, en palabras ("2T", "desde 2018"...). */
+  /** Parámetros distintos del valor por defecto, en palabras. */
   function paramSummary(id, params) {
     const full = fullParams(id, params), base = fullParams(id, {});
     return def(id).params.filter((p) => full[p.name] !== base[p.name]).map((p) => {
-      const o = (p.options || []).find((x) => String(Array.isArray(x) ? x[0] : x) === full[p.name]);
-      const label = Array.isArray(o) ? o[1] : full[p.name] + (p.name === "trimestre" ? "T" : "");
-      return `${p.label.toLowerCase()}: ${label}`;
+      const o = (p.options || []).find((x) => String(x[0]) === full[p.name]);
+      return `${p.label.toLowerCase()}: ${o ? o[1] : full[p.name]}`;
     }).join(", ");
   }
 
@@ -384,7 +505,7 @@
     const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : undefined;
     if (dl) return dl.save({ filename: name, data: blob });
     if (dl === null) throw { code: "unavailable" };
-    // fuera de claude.ai (prueba local): descarga normal
+    // fuera de claude.ai (archivo local o prueba): descarga normal
     const a = el("a", { href: URL.createObjectURL(blob), download: name });
     document.body.append(a);
     a.click();
@@ -415,9 +536,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------- presentaciones guardadas */
-  const slug = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "presentacion";
-
+  /* ---------------------------------------------------------------- presentaciones guardadas y temas (base de datos) */
   function renderPresets(selectName) {
     const sel = $("preset-select");
     sel.replaceChildren(el("option", { value: "", text: "Presentaciones guardadas…" }),
@@ -443,6 +562,15 @@
         .sort((a, b) => a.name.localeCompare(b.name, "es"));
       renderPresets($("preset-select").selectedOptions[0] && $("preset-select").selectedOptions[0].text);
     }, () => { /* sin acceso: quedan las guardadas en este navegador */ });
+    db.collection("config").doc("temas").onSnapshot((doc) => {
+      if (!doc.exists) return;
+      const t = doc.data();
+      const nuevo = { asignacion: { ...(t.asignacion || {}) }, extras: [...(t.extras || [])] };
+      if (JSON.stringify(nuevo) === JSON.stringify(state.temas)) return;
+      state.temas = nuevo;
+      try { localStorage.setItem("valtin.temas", JSON.stringify(nuevo)); } catch (_) { /* ignorar */ }
+      renderCatalog();
+    }, () => { /* sin acceso: queda la organización de este navegador */ });
   }
 
   async function savePreset() {
@@ -489,12 +617,12 @@
 
   /* ---------------------------------------------------------------- inicio */
   function renderStatus() {
-    const e = state.bundle.estado;
-    const falta = e.faltan_datos_proyecto.length;
-    $("st-cbc").textContent = `CBC: catastro ${e.catastro} (corte ${fmtDate(e.fecha_corte)})` + (falta ? ` · faltan datos de ${falta} proyecto(s)` : "");
-    $("st-cbc").className = "chip" + (falta ? " warn" : "");
-    $("st-tcn").textContent = `Dólar observado: $${nf2.format(e.tcn_hoy.valor)} al ${fmtDate(e.tcn_hoy.fecha)}`;
-    $("st-gen").textContent = `Última actualización: ${fmtDate(state.bundle.generado)}.`;
+    const b = state.bundle;
+    const n = Object.keys(b.errores || {}).length;
+    $("st-gen").textContent = `Datos actualizados al ${fmtDate(b.generado)}`;
+    $("st-err").hidden = !n;
+    $("st-err").textContent = `${n} gráfico(s) sin datos`;
+    $("st-manual").replaceChildren(...(b.manuales || []).map((m) => el("li", { text: `${m.dato}: ${m.origen} (cargado el ${fmtDate(m.actualizado)})` })));
   }
 
   async function init() {

@@ -1,0 +1,125 @@
+"""
+Series de fuentes públicas con caché local (dashboard/data/series/).
+
+Los gráficos se construyen SOLO desde la caché (así el export es
+reproducible y funciona sin conexión); `update.py` es quien la refresca
+consultando cada fuente (refresh=True).
+
+  bcch(id)        Banco Central de Chile, Base de Datos Estadísticos (SIETE)
+  ine(dataflow)   INE, API SDMX (sin credenciales): total nacional, ambos sexos
+  bis_reer()      BIS, tipo de cambio real efectivo (WS_EER, mensual, amplio)
+
+Formato de la caché: {"actualizado": iso, "obs": {"YYYY-MM-DD": valor}}.
+"""
+import csv
+import datetime
+import io
+import urllib.request
+
+import store
+from sources import bcch as _bcch  # credenciales y cliente del BCCh
+
+ine_base = "https://sdmx.ine.gob.cl/rest/data/CL01,{dataflow},1.0/all?format=csv"
+bis_base = "https://stats.bis.org/api/v1/data/WS_EER/M.R.B.{areas}/all?startPeriod={start}&format=csv"
+
+# Países/áreas del TCR (orden del gráfico original) y su código en el BIS
+BIS_AREAS = [
+    ("Chile", "CL"), ("Brasil", "BR"), ("Colombia", "CO"), ("México", "MX"), ("Argentina", "AR"),
+    ("Europa", "XM"), ("Reino Unido", "GB"), ("China", "CN"), ("Japón", "JP"), ("Corea", "KR"),
+    ("Canadá", "CA"), ("Suecia", "SE"), ("Dinamarca", "DK"), ("Noruega", "NO"), ("EE.UU.", "US"),
+]
+
+
+class SourceError(RuntimeError):
+    pass
+
+
+def _key(fuente, sid):
+    safe = sid.replace("/", "_")
+    return f"series/{fuente}/{safe}.json"
+
+
+def _load(fuente, sid):
+    return store.load(_key(fuente, sid), None)
+
+
+def _save(fuente, sid, obs):
+    store.save(_key(fuente, sid), {
+        "actualizado": datetime.datetime.now().isoformat(timespec="seconds"),
+        "obs": {k: obs[k] for k in sorted(obs)},
+    })
+
+
+def _cached(fuente, sid):
+    c = _load(fuente, sid)
+    if c is None:
+        raise SourceError(f"No hay datos de {fuente}:{sid} (corre dashboard/update.py).")
+    return c["obs"]
+
+
+def actualizado(fuente, sid):
+    c = _load(fuente, sid)
+    return c["actualizado"] if c else None
+
+
+# ------------------------------------------------------------------ BCCh
+def bcch(series_id, desde="2000-01-01", refresh=False):
+    """{fecha_iso: valor} de una serie del Banco Central (sin observaciones vacías)."""
+    if refresh:
+        _bcch._ensure_credentials()
+        try:
+            obs = _bcch.bcch_client.get_series(series_id, firstdate=desde)
+        except Exception as e:
+            raise SourceError(f"BCCh {series_id}: {e}") from e
+        prev = (_load("bcch", series_id) or {}).get("obs", {})
+        prev.update({d.isoformat(): v for d, v in obs if v is not None})
+        _save("bcch", series_id, prev)
+    return _cached("bcch", series_id)
+
+
+# ------------------------------------------------------------------ INE
+def ine(dataflow, refresh=False, area="_T", sexo="AS"):
+    """{fecha_iso: valor} del total nacional de un dataflow del INE. La fecha
+    es el ÚLTIMO mes del trimestre móvil (jul-ago-sep -> 2026-09-01)."""
+    sid = f"{dataflow}.{area}.{sexo}"
+    if refresh:
+        url = ine_base.format(dataflow=dataflow)
+        try:
+            with urllib.request.urlopen(url, timeout=90) as resp:
+                raw = resp.read().decode("utf-8")
+        except Exception as e:
+            raise SourceError(f"INE {dataflow}: {e}") from e
+        obs = {}
+        for row in csv.DictReader(io.StringIO(raw)):
+            if row.get("AREA_REF") == area and row.get("SEXO") == sexo and row.get("OBS_VALUE"):
+                start = datetime.date.fromisoformat(row["TIME_PERIOD"].split("/")[0])
+                m = start.month + 2
+                end = datetime.date(start.year + (m - 1) // 12, (m - 1) % 12 + 1, 1)
+                obs[end.isoformat()] = float(row["OBS_VALUE"])
+        if not obs:
+            raise SourceError(f"INE {dataflow}: la respuesta no trae el total nacional.")
+        _save("ine", sid, obs)
+    return _cached("ine", sid)
+
+
+# ------------------------------------------------------------------ BIS
+def bis_reer(refresh=False, desde="2000-01"):
+    """{codigo_area: {fin_de_mes_iso: indice}} del tipo de cambio real
+    efectivo (canasta amplia) para BIS_AREAS."""
+    if refresh:
+        url = bis_base.format(areas="+".join(c for _, c in BIS_AREAS), start=desde)
+        try:
+            with urllib.request.urlopen(url, timeout=90) as resp:
+                raw = resp.read().decode("utf-8")
+        except Exception as e:
+            raise SourceError(f"BIS WS_EER: {e}") from e
+        per_area = {c: {} for _, c in BIS_AREAS}
+        for row in csv.DictReader(io.StringIO(raw)):
+            area = row["REF_AREA"]
+            if area in per_area and row.get("OBS_VALUE"):
+                y, m = map(int, row["TIME_PERIOD"].split("-"))
+                nxt = datetime.date(y + m // 12, m % 12 + 1, 1)
+                per_area[area][(nxt - datetime.timedelta(days=1)).isoformat()] = float(row["OBS_VALUE"])
+        for code, obs in per_area.items():
+            _save("bis", f"reer_{code}", obs)
+    return {code: _cached("bis", f"reer_{code}") for _, code in BIS_AREAS}

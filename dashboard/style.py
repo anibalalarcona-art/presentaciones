@@ -1,7 +1,7 @@
 """
 Estilo de las presentaciones: fuente, escala de tamaños y geometría de la
 lámina "1 Columna". Única fuente de verdad para los dos constructores
-(pptx_builder.py y artifact/pptx.js, que lo recibe dentro de bundle.json) y
+(artifact/pptx.js, que lo recibe dentro de bundle.json) y
 para la normalización de plantillas de make_templates.py.
 """
 

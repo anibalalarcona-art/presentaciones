@@ -1,0 +1,104 @@
+"""
+Inflación: IPC efectivo (INE, vía BCCh) y la trayectoria implícita en los
+forwards de inflación (Bloomberg, manual: hoja "Gráfico fwr").
+
+Cada curva de forwards trae la variación mensual esperada para los meses
+siguientes, a una fecha de dato. Se encadena sobre el último índice que se
+conocía a esa fecha y se calcula la variación a 12 meses contra el índice
+efectivo (o contra el proyectado, si ese mes también era proyección).
+"""
+import manual
+from charts.util import add_months, d, dia_mes, fecha_txt, mes_label, r
+from sources import series
+
+S_IPC = "F074.IPC.IND.Z.2023.C.M"
+
+
+def _ipc():
+    return {d(k).replace(day=1): v for k, v in series.bcch(S_IPC).items()}
+
+
+def _curva(raw):
+    """Curva importada -> (último mes efectivo a esa fecha, {mes: var_mensual}).
+    La primera celda de la hoja puede ser el índice efectivo (ancla): se omite."""
+    pts = sorted((d(k), v) for k, v in raw.items())
+    if pts and pts[0][1] > 20:  # es un nivel de índice, no una variación mensual
+        anchor, pts = pts[0][0], pts[1:]
+    else:
+        anchor = add_months(pts[0][0], -1)
+    return anchor, dict(pts)
+
+
+def trayectoria(ipc, raw):
+    """{mes: var_12m} de una curva de forwards, desde su ancla."""
+    anchor, mm = _curva(raw)
+    idx = {anchor: ipc[anchor]}
+    m = anchor
+    while add_months(m, 1) in mm:
+        nxt = add_months(m, 1)
+        idx[nxt] = idx[m] * (1 + mm[nxt] / 100)
+        m = nxt
+    out = {}
+    for m, v in idx.items():
+        base = add_months(m, -12)
+        b = ipc.get(base) if base <= anchor else idx.get(base)
+        if b:
+            out[m] = (v / b - 1) * 100
+    return anchor, out, mm
+
+
+def _vintages(n=3):
+    curvas = manual.load("ipc_forwards", {}) or {}
+    fechas = sorted(curvas)
+    if not fechas:
+        raise RuntimeError("No hay forwards de inflación cargados (importa el Excel con la hoja 'Gráfico fwr').")
+    # la última, la de ~1 mes antes y la más antigua guardada (referencia), sin repetir
+    ultima = fechas[-1]
+    mes_antes = [f for f in fechas if f < ultima and (d(ultima) - d(f)).days >= 25]
+    elegidas = [ultima] + ([mes_antes[-1]] if mes_antes else []) + [fechas[0]]
+    out = []
+    for f in elegidas:
+        if f not in out:
+            out.append(f)
+    return curvas, out[:n]
+
+
+def ipc_forwards(desde="2024-01"):
+    ipc = _ipc()
+    curvas, fechas = _vintages()
+    tray = {f: trayectoria(ipc, curvas[f])[1] for f in fechas}
+    meses_ipc = sorted(ipc)
+    fin = max(max(t) for t in tray.values())
+    meses = []
+    m = d(f"{desde}-01")
+    while m <= fin:
+        meses.append(m)
+        m = add_months(m, 1)
+    efectivo = [r((ipc[m] / ipc[add_months(m, -12)] - 1) * 100) if m in ipc and add_months(m, -12) in ipc else None
+                for m in meses]
+    return {
+        "kind": "chart", "chart_type": "line", "template": "ipc_forwards",
+        "title": "IPC efectivo y futuros (var. %, a/a)", "subtitle": "",
+        "slide_title": "Forwards de inflación",
+        "source": f"Fuente: INE, Bloomberg, al {fecha_txt(fechas[0])}.",
+        "cat_type": "date", "categories": [m.isoformat() for m in meses],
+        "series": [{"name": dia_mes(f), "values": [r(tray[f].get(m)) for m in meses]} for f in fechas]
+        + [{"name": "Efectivo", "values": efectivo}],
+        "number_format": "0.0", "as_of": f"IPC {mes_label(meses_ipc[-1])}, forwards {dia_mes(fechas[0])}",
+    }
+
+
+def tabla_forwards(meses=18):
+    ipc = _ipc()
+    curvas, fechas = _vintages(1)
+    anchor, yoy, mm = trayectoria(ipc, curvas[fechas[0]])
+    filas = [m for m in sorted(mm) if m > anchor][:int(meses)]
+    return {
+        "kind": "table", "template": "ipc_forwards_tabla",
+        "title": "Forwards de inflación", "slide_title": "Forwards de inflación",
+        "source": f"Fuente: Bloomberg, al {fecha_txt(fechas[0])}.",
+        "columns": ["", "Var. %, m/m", "Var. %, a/a"],
+        "rows": [[mes_label(m), f"{mm[m]:.2f}", f"{yoy[m]:.1f}"] for m in filas],
+        "row_bold": [m.month == 12 for m in filas],
+        "as_of": dia_mes(fechas[0]),
+    }

@@ -1,116 +1,117 @@
 # Dashboard Valtin
 
-Catálogo de gráficos en vivo construidos desde fuentes oficiales, que se
-actualizan uno a uno y se combinan en presentaciones Valtin con gráficos
-**nativos** de PowerPoint (con su planilla Excel embebida: clic derecho >
-"Editar datos" funciona en cualquier computador, sin vínculos a archivos de red).
+Catálogo de gráficos construidos desde fuentes oficiales (Banco Central, INE,
+BIS, ENAP, CBC) y datos de Bloomberg, organizados por **temas**, para armar
+presentaciones Valtin con gráficos **nativos** de PowerPoint: cada gráfico trae
+su planilla Excel embebida (clic derecho > "Editar datos" funciona en cualquier
+computador, sin vínculos a archivos de red).
 
-## Abrirlo
+Cómo se calcula cada gráfico: **[METODOLOGIA.md](METODOLOGIA.md)**.
 
-En macOS: doble clic en **`Abrir dashboard.command`** (la primera vez crea un
-entorno de Python e instala las dependencias; después abre directo). Se abre
-`http://127.0.0.1:8050` en el navegador. Cerrar la ventana de Terminal lo apaga.
+## Dónde se usa
 
-Manual (cualquier sistema):
+- **En Claude** (artefacto publicado): la página `artifact/dist/index.html`.
+- **En el Mac**: doble clic en `Abrir dashboard.command` abre la misma página
+  (`artifact/dist/local.html`) en el navegador. Necesita internet para cargar
+  las librerías de gráficos.
+
+En la página:
+
+- **Temas**: los gráficos se agrupan por tema. El selector "Tema" de cada
+  tarjeta lo mueve a otro tema o a uno nuevo. La organización queda guardada
+  en la página (en Claude, para todos sus usuarios).
+- **Selectores** de cada tarjeta: cambian período, moneda, región, base,
+  etc.
+- **+ Presentación**: agrega el gráfico al panel derecho.
+  - "Gráficos por lámina" (1 a 4) define cómo se agrupan, y "Reorganizar"
+    reparte de nuevo todo lo agregado.
+  - En cada lámina se editan el título, el subtítulo, el mensaje clave (el
+    círculo azul) y la fuente. En cada gráfico, su título y subtítulo.
+- **Generar PowerPoint**: descarga el `.pptx`. "Guardar" deja la selección
+  como presentación reutilizable.
+
+## Actualizar los datos
 
 ```bash
-pip install -r dashboard/requirements.txt
-python3 dashboard/app.py
+python3 dashboard/update.py
 ```
 
-Para actualizar el dólar observado del Banco Central se necesitan las
-credenciales de la Base de Datos Estadísticos: variables de entorno
-`BCCH_USER` / `BCCH_PASS`, o un archivo `dashboard/config.local.json` (no se
-sube al repositorio):
+Consulta todas las fuentes públicas y completa los combustibles con el
+informe de ENAP de la semana. Luego recalcula todos los gráficos y deja la
+página lista para republicar. Si una fuente falla, se avisa y las demás
+siguen.
+
+Requiere credenciales del BCCh: variables `BCCH_USER` / `BCCH_PASS`, o
+`dashboard/config.local.json` (no se sube al repositorio). El JSON tiene esta
+forma:
 
 ```json
-{"bcch_user": "tu_usuario", "bcch_pass": "tu_clave"}
+{"bcch_user": "...", "bcch_pass": "..."}
 ```
 
-Sin credenciales el dashboard funciona igual con los tipos de cambio ya
-guardados; sólo falla el botón "Actualizar" de los gráficos que consultan el BCCh.
+Para ENAP también se necesita el OCR `tesseract-ocr` con idioma español
+(`tesseract-ocr-spa`).
 
-## Versión en Claude (artefacto)
+Hay dos fuentes que se cargan a mano:
 
-El mismo dashboard está publicado como artefacto en claude.ai (carpeta
-`artifact/`): gráficos en vivo, armado de láminas y descarga del `.pptx`, todo
-en el navegador. No consulta fuentes por sí solo; para actualizarlo:
+- **Datos de Bloomberg**: los Excel de trabajo, con las mismas hojas de
+  siempre ("Oil", "Gráfico fwr", "Resumen", "Hormuz", "PIB 2027",
+  "Combustibles"). Se cargan así:
 
-```bash
-python3 dashboard/export_artifact.py --refresh-tcn
-```
+  ```bash
+  python3 dashboard/update.py --excel "Gráficos 13112026.xlsx"
+  ```
 
-recalcula todas las combinaciones de parámetros en `artifact/bundle.json`
-(con las plantillas Valtin adentro) y arma `artifact/dist/index.html`, la
-página en UN SOLO ARCHIVO (código y datos incrustados), que es lo que se
-publica: con archivos de apoyo aparte, Safari 17 no abre el artefacto.
-`artifact/pptx.js` es el port a JavaScript de `pptx_builder.py`: produce los
-mismos gráficos (XML y planilla embebida) que la versión Python. Las
-presentaciones guardadas viven en la base de datos del artefacto.
+- **Catastro CBC nuevo**:
 
-## Uso
+  ```bash
+  python3 dashboard/cargar_cbc.py EIQ_4T2026.pdf
+  ```
 
-- **Tarjetas**: cada gráfico se dibuja con sus datos actuales. "Actualizar"
-  vuelve a consultar sus fuentes; los selectores de abajo cambian sus
-  parámetros (p.ej. el trimestre o la base cambiaria).
-- **+ Presentación**: lo agrega a la presentación del panel derecho. "Gráficos
-  por lámina" (1 a 4) define cómo se agrupan; "Reorganizar" reparte de nuevo
-  todo lo agregado. Cada lámina permite editar título, subtítulo, mensaje clave
-  (el texto dentro del círculo azul) y la nota de fuente; cada gráfico, su
-  título y subtítulo. Lo que se deja en blanco usa el texto por defecto
-  (se ve en gris).
-- **Generar PowerPoint** descarga el `.pptx`. "Guardar" deja la selección
-  como plantilla reutilizable (carpeta `presets/`).
-- **Cargar catastro CBC (PDF)**: lee un Reporte Trimestral Quinquenio de la
-  CBC y actualiza todos los gráficos CBC (agrega el catastro nuevo a la serie
-  histórica). Si entra al top 10 un proyecto que no se conocía, el aviso
-  amarillo abre **Datos de proyectos** para completar nombre, inversión total,
-  tipología, origen y etapa (el PDF no los publica en tabla); se guardan para
-  los catastros siguientes.
+  Avisa si a algún proyecto del top le faltan datos: se completan en
+  `data/cbc/proyectos_meta.json`.
 
-## Gráficos disponibles
+## Gráficos
 
-| Gráfico | Datos | Actualización |
-|---|---|---|
-| Inversión a materializar por sector (revisiones por catastro) | CBC: historial en `1. Actividad.xlsx` (hoja CBC4) + último PDF | al cargar un PDF nuevo |
-| Top 10 proyectos del quinquenio | Cuadros 3.x del PDF + datos de proyecto | al cargar un PDF nuevo |
-| Inversión del quinquenio por año (mismo trimestre), ajustada por TCN | CBC + dólar observado BCCh | PDF nuevo; "Actualizar" consulta el BCCh |
-| Inversión del quinquenio por sector (% del total) | Cuadro 2 del último PDF | al cargar un PDF nuevo |
-
-Ajuste por tipo de cambio: cada catastro se lleva a pesos con el dólar
-observado al cierre de **su** trimestre y se vuelve a dólares con el de
-referencia: por defecto el del cierre del último catastro (así el último punto
-queda en sus dólares originales); con "TCN de hoy" se usa el último disponible.
-
-## Datos (`data/`)
-
-| Archivo | Contenido |
-|---|---|
-| `cbc/vintages.json` | un registro por catastro (2012-1T en adelante): inversión por sector y año del quinquenio, totales; proyectos si vino de PDF |
-| `cbc/proyectos_meta.json` | datos fijos de proyectos (nombre corto, inversión total, tipología, origen, etapa) |
-| `tcn.json` | dólar observado ya consultado, por fecha |
-
-Recargar todo desde cero: `python3 dashboard/seed.py` (historial CBC4 +
-`EIQ_3T2026.pdf` + tipos de cambio).
-
-## Agregar un gráfico nuevo
-
-1. Armarlo una vez en PowerPoint con el formato Valtin deseado.
-2. Registrar en `make_templates.py` de qué deck/lámina/shape sale su formato y
-   correr `python3 dashboard/make_templates.py` (congela colores y estilo en
-   `templates/charts/`).
-3. Escribir su builder (devuelve categorías + series, ver `charts/cbc.py`) y
-   su ficha en `charts/__init__.py` (nombre, fuente, parámetros).
+| Tema | Gráfico | Fuente | Actualización |
+|---|---|---|---|
+| Actividad y proyecciones | Proyecciones de PIB por institución | EEE (BCCh); Bloomberg, FMI, IPoM | EEE automática; resto, Excel |
+| Mercado laboral | Creación de empleo formal / informal | INE | automática |
+| Finanzas públicas | Balance acumulado en el año (abanico 2014-19) | BCCh | automática |
+| Finanzas públicas | Crecimiento real del gasto | BCCh | automática |
+| Finanzas públicas | Ingresos y gastos (% PIB, 12 m) | BCCh | automática |
+| Finanzas públicas | Balance efectivo (% PIB, 12 m) | BCCh | automática |
+| Inflación | IPC efectivo y forwards | INE/BCCh; Bloomberg | IPC automático; forwards, Excel |
+| Inflación | Tabla de forwards | Bloomberg | Excel |
+| Tipo de cambio | Proyecciones y forwards por moneda | Bloomberg | Excel |
+| Tipo de cambio | Paridades por región | BCCh | automática |
+| Tipo de cambio | Tabla de variaciones | BCCh | automática |
+| Tipo de cambio | TCR vs. promedio 5/10 años | BIS + BCCh | automática |
+| Energía y commodities | Precio mayorista de combustibles | ENAP | semanal (automática si no falta una semana) |
+| Energía y commodities | Brent y futuros | BCCh; Bloomberg | Brent automático; futuros, Excel |
+| Energía y commodities | Buques en Ormuz | Bloomberg | Excel |
+| Inversión (CBC) | 4 gráficos del catastro | CBC + BCCh | PDF trimestral |
 
 ## Piezas
 
-- `app.py` — servidor local (sólo biblioteca estándar) y API
-- `charts/` — catálogo y builders de cada gráfico
-- `sources/` — lectores de fuentes: PDF CBC, historial CBC4, BCCh
-- `style.py` — fuente (Times New Roman), escala de tamaños y geometría de las
-  láminas; lo usan ambos constructores y `make_templates.py`
-- `pptx_builder.py` — arma el .pptx: `add_chart` de python-pptx crea el
-  gráfico y su Excel embebido, se reemplaza su XML por la plantilla Valtin
-  congelada y `replace_data` escribe las series nuevas sin tocar el formato
-- `templates/` — `valtin_base.pptx` (masters/layouts) y formatos de gráficos/tablas
-- `static/` — la interfaz (Chart.js incluido en `static/vendor/`, MIT)
+- `update.py`: actualiza todo (fuentes → cálculo → página).
+- `charts/`: el catálogo (`__init__.py`: temas, parámetros) y el cálculo de
+  cada gráfico, por tema.
+- `sources/`: los lectores de fuentes.
+  - `series.py`: BCCh, INE y BIS, con caché en `data/series/`.
+  - `enap.py`: informe semanal con OCR.
+  - `cbc_pdf.py` y `cbc_history.py`: catastro CBC.
+  - `bcch.py`: credenciales y dólar observado.
+- `importar_excel.py` y `manual.py`: datos de Bloomberg y supuestos
+  (`data/manual/`).
+- `make_templates.py`: extrae y normaliza el formato Valtin de cada gráfico
+  desde los decks de `referencias/`, y lo guarda en `templates/`.
+- `style.py`: fuente (Times New Roman), escala de tamaños y geometría de las
+  láminas.
+- `export_artifact.py` y `build_artifact.py`: calculan todas las variantes y
+  arman la página en un solo archivo (`artifact/dist/`).
+- `artifact/`: la página.
+  - `index.html` y `app.js`: la interfaz.
+  - `pptx.js`: el generador de PowerPoint en el navegador.
+
+Para agregar un gráfico, ver el final de METODOLOGIA.md.

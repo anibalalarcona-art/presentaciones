@@ -35,7 +35,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .chip.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:transparent}
 .how{font-size:13px}
 .how summary{cursor:pointer;color:#c9d3ff}
-.how p{position:absolute;right:max(24px,env(safe-area-inset-right,0px));margin:8px 0 0;max-width:min(420px,90vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.how-body{position:absolute;right:max(24px,env(safe-area-inset-right,0px));margin:8px 0 0;max-width:min(460px,90vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13px;z-index:40}
+.how-body ul{padding-left:18px;margin:0 0 10px}
 .btn{border:1px solid transparent;border-radius:8px;padding:7px 14px;cursor:pointer;background:var(--card);color:var(--ink);white-space:nowrap;min-height:36px}
 .btn.primary{background:var(--blue);color:var(--blue-ink)}
 .btn.primary:hover{filter:brightness(.92)}
@@ -71,6 +72,19 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .vtable td{padding:5px 6px;border-bottom:1px solid var(--line)}
 .vtable .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vtable td.missing{color:var(--red);font-weight:600}
+.vtable tr.section td{background:var(--soft);font-weight:700;color:var(--ink)}
+.vtable tr.bold td{font-weight:700}
+.main-col{display:flex;flex-direction:column;gap:14px}
+.temas-nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tema-link{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13px}
+.tema-link:hover{border-color:var(--blue)}
+.tema-link .count{font-size:11px;color:var(--muted)}
+.nuevo-tema-nav,.nuevo-tema{display:inline-flex;gap:4px;align-items:center}
+.nuevo-tema-nav input,.nuevo-tema input{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--card);font-size:13px;width:150px}
+.tema{scroll-margin-top:84px}
+.group-title{display:flex;align-items:center;gap:8px}
+.vacio{margin:0 0 8px}
+.tema-sel select{max-width:190px}
 .deck{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:12px}
 .deck-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .deck-head h2{margin:0;font-size:18px;color:var(--blue)}
@@ -116,19 +130,27 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <span class="brand-sub">Dashboard de gráficos</span>
   </div>
   <div class="status">
-    <span id="st-cbc" class="chip">CBC: cargando…</span>
-    <span id="st-tcn" class="chip">Dólar observado: …</span>
+    <span id="st-gen" class="chip">Cargando…</span>
+    <span id="st-err" class="chip warn" hidden></span>
     <details class="how">
       <summary>¿Cómo se actualiza?</summary>
-      <p>Los datos se calculan desde las fuentes oficiales (catastro CBC y dólar observado del Banco Central) y se publican en esta página. Para traer datos nuevos, pídeselo a Claude en el chat o súbele el PDF del nuevo catastro CBC: vuelve a calcular todos los gráficos y actualiza esta misma página. <span id="st-gen"></span></p>
+      <div class="how-body">
+        <p>Las fuentes públicas (Banco Central, INE, BIS, ENAP y el catastro CBC) se consultan directamente: pídele a Claude en el chat que actualice el dashboard y se recalculan todos los gráficos en esta misma página.</p>
+        <p>Los datos de Bloomberg (futuros, forwards, proyecciones de tipo de cambio y de PIB, Ormuz) se cargan desde tu Excel de trabajo: súbelo al chat con las mismas hojas de siempre.</p>
+        <p class="muted">Datos cargados a mano:</p>
+        <ul id="st-manual" class="muted"></ul>
+      </div>
     </details>
   </div>
 </header>
 
 <div class="layout">
+  <div class="main-col">
+  <nav id="temas-nav" class="temas-nav" aria-label="Temas"></nav>
   <main id="catalog" class="catalog" aria-live="polite">
     <p class="muted">Cargando gráficos…</p>
   </main>
+  </div>
 
   <aside class="deck" aria-label="Presentación">
     <div class="deck-head">

@@ -1,0 +1,217 @@
+# Metodología de los gráficos
+
+Cómo se construye cada gráfico del dashboard: de dónde salen los datos, qué
+cálculo se hace y contra qué se validó. Es la referencia para mantenerlos y
+para reconstruir uno nuevo con el mismo criterio. El código de cada cálculo
+está en `charts/<tema>.py`.
+
+Fuentes:
+
+- **Públicas** (se refrescan con `update.py`): Banco Central (SIETE, usuario y
+  clave), INE (SDMX, sin clave), BIS (SDMX, sin clave), ENAP (informe semanal,
+  OCR) y el catastro CBC (PDF trimestral).
+- **Manuales** (Bloomberg y supuestos): se cargan con `importar_excel.py` desde
+  los mismos Excel de trabajo (`referencias/Graficos <fecha>.xlsx` muestran el
+  formato). Cada importación **se suma** a lo ya guardado, así que el historial
+  de curvas (forwards, futuros) se va acumulando.
+
+Validación: cada cálculo se reconstruyó desde la fuente pública y se comparó
+con los valores de los Excel de referencia (`referencias/`). Abajo se anota
+el resultado.
+
+---
+
+## Finanzas públicas (`charts/fiscal.py`)
+
+Gobierno Central Total, base devengada, millones de $ (BCCh):
+
+| Serie | Código |
+|---|---|
+| Total de ingresos | `F051.BT02.FLU.C.D.CLP.M` |
+| Total gastos | `F051.BT03.FLU.C.D.CLP.M` |
+| Gasto corriente (transacciones que afectan el patrimonio neto) | `F051.AT02.FLU.C.D.CLP.M` |
+| Gasto de capital (adquisición neta de activos no financieros) | `F051.BT01.FLU.C.D.CLP.M` |
+| PIB nominal trimestral (miles de millones $, ×1000) | `F032.PIB.FLU.N.CLP.EP18.Z.Z.0.T` |
+| IPC (2023=100), para deflactar | `F074.IPC.IND.Z.2023.C.M` |
+
+Tabla mensual (replica la hoja "Balance 2"):
+
+- **Balance**: D = ingresos − gastos.
+- **PIB nominal**: E es el PIB del trimestre; G = E/3 es el PIB mensual
+  (el del trimestre del mes).
+- **PIB anual**: F es la suma de los 4 trimestres que terminan en el trimestre
+  del mes.
+- **Balance acumulado en el año**: K = suma del balance desde enero / F × 100.
+- **12 meses**:
+  - N (ingresos) = Σ12 ingresos / Σ12 G × 100
+  - O (gastos) = Σ12 gastos / Σ12 G × 100
+  - P (balance) = Σ12 balance / Σ12 G × 100
+- **Supuestos para trimestres que el BCCh aún no publica** (editables en
+  `data/manual/supuestos.json`):
+  - el PIB del trimestre es el anterior × (1 + 3%);
+  - F es el último anual publicado × (1 + 4%).
+
+  Son los mismos de la hoja. La nota de fuente avisa qué meses usan PIB
+  estimado.
+
+Gráficos:
+
+- **Ingresos y gastos (% PIB, 12 m)**: N y O.
+- **Balance efectivo (% PIB, 12 m)**: P.
+- **Balance acumulado en el año (abanico)**: K mes a mes para los 3 últimos
+  años, contra el mínimo, el rango (máx − mín) y el promedio de 2014-2019. La
+  banda es un área apilada: mínimo transparente + rango gris.
+- **Crecimiento real del gasto**: (gasto_t / gasto_t−12) / (IPC_t / IPC_t−12)
+  − 1, mes contra el mismo mes del año anterior, para el total, el corriente y
+  el de capital.
+
+Validación (Excel 11-nov-2026, simulando que el 3T-26 aún no estaba
+publicado):
+
+- K: diferencia máxima de 0,004 puntos.
+- N/O: hasta 0,15 puntos, por revisiones posteriores del PIB nominal.
+- Gasto: el total y el corriente calzan al centésimo; el de capital difiere
+  en ~0,1 por revisiones de los datos.
+
+## Mercado laboral (`charts/laboral.py`)
+
+- **Fuentes**: INE, `DF_OCU_SEXO` (ocupados) y `DF_OCUINF_SEXO` (ocupados
+  informales), total nacional (`AREA_REF=_T`, `SEXO=AS`). La fecha es el
+  último mes del trimestre móvil.
+- **Cálculo**:
+  - formal = ocupados − informales (en miles);
+  - las barras son la variación contra 12 meses antes (formal e informal) y
+    la línea es su suma.
+- **Validación**: calza exacto con la hoja "Empleo" (ago y sep-26).
+
+## Actividad: proyecciones de PIB (`charts/actividad.py`)
+
+- **Instituciones y fuentes**:
+  - EEE: BCCh `F089.PIB.V12.<año>.M`, automático.
+  - Bloomberg (consenso), FMI (WEO de abril y octubre y Article IV de julio)
+    e IPoM BCCh (punto medio del rango): manuales, desde la hoja
+    "PIB <año>".
+- **Fechas que se muestran**: abril, julio y octubre (cuando publican el FMI y
+  el IPoM) más el último mes. Van en azules de claro a oscuro, y la última en
+  rojo.
+
+## Inflación (`charts/inflacion.py`)
+
+- **IPC efectivo**: BCCh `F074.IPC.IND.Z.2023.C.M` (INE); variación a 12
+  meses.
+- **Forwards** (Bloomberg, manual: hoja "Gráfico fwr", columnas C/D/E con su
+  fecha en la fila 1): variación mensual esperada.
+  - Cada curva se encadena sobre el último índice conocido a su fecha (el
+    ancla: la primera celda de la hoja trae ese índice).
+  - La variación a 12 meses se calcula contra el índice efectivo, o contra el
+    proyectado si ese mes también era proyección.
+  - Se muestran la última curva, la de ~1 mes antes y la más antigua guardada
+    (referencia, p.ej. 27-feb).
+- **Tabla**: los 18 meses siguientes de la última curva (variación m/m y a/a),
+  con diciembre en negrita.
+- **Validación**: la tabla calza con la hoja "FRW" (4,7 / 4,9 / 4,8 …). La
+  curva difiere en centésimas por diferencias mínimas del índice.
+
+## Tipo de cambio (`charts/cambiario.py`)
+
+**Paridades diarias** (BCCh):
+
+- `F072.<MON>.USD.N.O.D` (unidades por dólar). Chile usa el dólar observado
+  `F073.TCO.PRE.Z.D`.
+- Euro y libra se invierten a dólares por unidad (EURUSD, GBPUSD), como en
+  Bloomberg.
+- El **DXY** se calcula con su fórmula oficial (ICE):
+
+  `50,14348112 × EURUSD^−0,576 × USDJPY^0,136 × GBPUSD^−0,119 × USDCAD^0,091 × USDSEK^0,042 × USDCHF^0,036`
+
+- Validación contra Bloomberg al 13-nov-2026: diferencias de décimas (DXY
+  103,19 vs 103,33).
+
+Gráficos:
+
+- **Paridades por región**: índice con base 100 el último dato al cierre del
+  año anterior (o hace 12 meses). Los días sin dato mantienen el anterior.
+  - Latam, Asia y Otros: un aumento indica depreciación.
+  - Desarrollados (EURUSD, GBPUSD, DXY): un aumento indica apreciación.
+- **Tabla de variaciones**: spot y variación a 1 semana, 1, 3, 6 y 12 meses
+  y en el año, contra el último dato en o antes de cada fecha. Va en rojo si
+  la moneda se deprecia frente al dólar y en azul si se aprecia.
+- **Proyecciones** (Bloomberg, manual: hoja "Resumen"): forward y mediana de
+  analistas, actual y de hace un mes, spot + 4 trimestres (Q4 26 → dic-26).
+- **TCR** (BIS `WS_EER`, real, canasta amplia, mensual):
+  - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan
+    como unidades por dólar, para que un aumento indique depreciación. Europa,
+    Reino Unido y EE.UU. se dejan directos.
+  - **Meses que el BIS aún no publica**: se estiman con la variación del tipo
+    de cambio nominal de fin de mes (BCCh), igual que la hoja
+    "TCR (ajustado)".
+  - **Promedios**: de los últimos 5 o 10 años, incluido el mes estimado.
+  - **Orden**: los países van de mayor a menor promedio.
+
+## Energía y commodities (`charts/energia.py`)
+
+**Combustibles**:
+
+- El nivel semanal (jueves) sale de los Excel de trabajo.
+- Desde ahí se encadena con la **variación** que publica ENAP los miércoles
+  en su [informe semanal](https://www.enap.cl/informacion-comercial/informe-semanal-de-precios).
+  Es una imagen; se lee con OCR (`sources/enap.py`).
+- ENAP sólo muestra el informe vigente, así que hay que correrlo **todas las
+  semanas**. Si falta una semana, no se encadena y se avisa para completar
+  ese nivel a mano.
+- Sólo se aceptan números con coma decimal (si el OCR no la ve, no se
+  adivina).
+- Los informes leídos quedan en `data/manual/enap_informes.json`.
+
+**Brent y futuros**:
+
+- Histórico: BCCh `F019.PPB.PRE.41AB.M` (**promedio** mensual; el Excel usaba
+  el cierre de mes de Bloomberg).
+- Futuros: curvas de Bloomberg (manual: hoja "Oil", columnas C/D/E con la
+  fecha en la fila 3). Se muestran la última, la de ~1 mes antes y la más
+  antigua guardada.
+
+**Estrecho de Ormuz**:
+
+- Buques diarios este→oeste y oeste→este (Bloomberg `TRHECCCD` /
+  `TRHWCCCD Index`, manual: hoja "Hormuz").
+- Barras apiladas y línea total.
+
+## Inversión: catastro CBC (`charts/cbc.py`)
+
+Ver `README.md` (historial CBC4 + PDF trimestral, ajuste por TCN observado del
+BCCh al cierre de cada trimestre).
+
+---
+
+## Formato de las láminas
+
+- **Plantillas**: `make_templates.py` toma el formato de cada gráfico de un
+  deck de referencia (`referencias/`, `Laminas CBC 3T2026.pptx`) y lo
+  normaliza:
+  - colores de tema → RGB fijo;
+  - Times New Roman con la escala de `style.py`;
+  - título en dos párrafos (título / unidad);
+  - ejes sin mínimos ni máximos fijos, sin datos viejos guardados;
+  - celdas vacías como hueco, y área de dibujo automática.
+- **Ejes de los gráficos de líneas**: el builder fija límites "redondos"
+  (`util.axis_bounds`) para que no partan de 0.
+- **Generador** (`artifact/pptx.js`, en el navegador):
+  - escribe los datos en la plantilla y en la planilla embebida (fechas como
+    fechas);
+  - aplica el eje;
+  - arma las tablas, de dos modos: por filas, o de estructura fija rellenada
+    celda a celda.
+
+## Agregar un gráfico nuevo
+
+1. Agregar el gráfico de referencia a `referencias/` (el .pptx con su formato)
+   y registrarlo en `make_templates.py`. Luego correr
+   `python3 dashboard/make_templates.py`.
+2. Escribir su builder en `charts/<tema>.py` (devuelve un spec: categorías,
+   series, títulos, fuente) y validarlo contra el Excel.
+3. Agregar su ficha en `charts/__init__.py` (tema por defecto y parámetros
+   con sus opciones).
+4. Si tiene datos manuales, agregar su hoja a `importar_excel.py`.
+5. Correr `python3 dashboard/update.py` y republicar
+   `artifact/dist/index.html`.

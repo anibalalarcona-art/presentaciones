@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""
+Actualiza el dashboard: consulta todas las fuentes públicas, completa los
+combustibles con el informe semanal de ENAP y vuelve a exportar la página
+(artifact/dist/index.html), lista para republicar el artefacto.
+
+    python3 dashboard/update.py              # todo
+    python3 dashboard/update.py --sin-red    # sólo re-exporta con lo ya guardado
+    python3 dashboard/update.py --excel "Gráficos 13112026.xlsx"   # además importa datos de Bloomberg
+
+Cada fuente se intenta por separado: si una falla (red, credenciales, API
+caída) se informa y se sigue con las demás; los gráficos de esa fuente
+quedan con su último dato guardado.
+
+Requisitos: credenciales del BCCh (BCCH_USER / BCCH_PASS o config.local.json)
+y, para ENAP, tesseract-ocr con idioma español.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+import export_artifact  # noqa: E402
+import importar_excel  # noqa: E402
+from charts import actividad, cambiario, energia, fiscal, inflacion, laboral  # noqa: E402
+from sources import bcch, enap, series  # noqa: E402
+
+
+def fuentes_bcch():
+    out = list(fiscal.FUENTES_BCCH) + list(cambiario.FUENTES_BCCH) + list(energia.FUENTES_BCCH)
+    out.append((inflacion.S_IPC, "2022-01-01"))
+    for y in actividad.anos_disponibles():
+        out.append((actividad.eee_id(y), f"{int(y) - 3}-01-01"))
+    vistos, unicos = set(), []
+    for sid, desde in out:
+        if sid not in vistos:
+            vistos.add(sid)
+            unicos.append((sid, desde))
+    return unicos
+
+
+def paso(nombre, fn, log):
+    try:
+        r = fn()
+        log.append(f"  ok  {nombre}" + (f": {r}" if r else ""))
+    except Exception as e:  # una fuente caída no detiene a las demás
+        log.append(f"  !!  {nombre}: {type(e).__name__}: {e}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sin-red", action="store_true", help="no consulta fuentes; sólo re-exporta")
+    ap.add_argument("--excel", action="append", default=[], help="Excel de trabajo con datos de Bloomberg")
+    args = ap.parse_args()
+    log = []
+    for x in args.excel:
+        for line in importar_excel.importar(x):
+            log.append(f"  ok  {line}")
+    if not args.sin_red:
+        for sid, desde in fuentes_bcch():
+            paso(f"BCCh {sid}", lambda sid=sid, desde=desde: max(series.bcch(sid, desde=desde, refresh=True)), log)
+        paso("BCCh dólar observado (hoy)", lambda: bcch.latest(refresh=True)["fecha"], log)
+        for df in laboral.FUENTES_INE:
+            paso(f"INE {df}", lambda df=df: max(series.ine(df, refresh=True)), log)
+        paso("BIS tipo de cambio real", lambda: max(series.bis_reer(refresh=True, desde="2010-01")["CL"]), log)
+        paso("ENAP informe semanal", enap.actualizar, log)
+    print("\n".join(log))
+    export_artifact.main()
+
+
+if __name__ == "__main__":
+    main()

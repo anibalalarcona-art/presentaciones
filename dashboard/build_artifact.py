@@ -25,6 +25,13 @@ def build():
     out = ART / "dist" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
+    # copia para abrir directo en el navegador (doble clic): documento completo
+    # con su codificación, que en claude.ai pone la plataforma
+    (ART / "dist" / "local.html").write_text(
+        '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        "<style>[hidden]{display:none!important}</style></head><body>" + html + "</body></html>",
+        encoding="utf-8")
     return out
 
 

@@ -32,16 +32,38 @@ import style
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-REF_DECK = REPO / "Laminas CBC 3T2026.pptx"
+REFS = ROOT / "referencias"
+REF_DECK = REPO / "Laminas CBC 3T2026.pptx"   # su layout/tema da el deck base
+D0910 = REFS / "Laminas 09102026.pptx"
+D1111 = REFS / "Laminas 11112026.pptx"
+D1311 = REFS / "Laminas 13112026.pptx"
 
-# (id de plantilla, índice de lámina en REF_DECK, nombre del shape)
+# (id de plantilla, deck, índice de lámina (desde 0), nombre del shape)
 CHART_TEMPLATES = [
-    ("cbc_revision_sectores", 0, "Gráfico 8"),
-    ("cbc_total_3t", 2, "Gráfico 4"),
-    ("cbc_sectores_pie", 2, "Gráfico 7"),
+    ("cbc_revision_sectores", REF_DECK, 0, "Gráfico 8"),
+    ("cbc_total_3t", REF_DECK, 2, "Gráfico 4"),
+    ("cbc_sectores_pie", REF_DECK, 2, "Gráfico 7"),
+    ("combustibles", D1111, 0, "Gráfico 2"),
+    ("fiscal_balance_acumulado", D1111, 1, "Gráfico 1"),
+    ("fiscal_gasto", D1111, 1, "Gráfico 6"),
+    ("fiscal_ingresos_gastos", D1111, 2, "Gráfico 3"),
+    ("fiscal_balance_12m", D1111, 2, "Gráfico 4"),
+    ("pib_proyecciones", D1111, 3, "Gráfico 1"),
+    ("empleo", D1111, 4, "Gráfico 3"),
+    ("ipc_forwards", D1111, 6, "Gráfico 1"),
+    ("ormuz", D0910, 5, "Gráfico 3"),
+    ("brent_futuros", D1311, 0, "Gráfico 6"),
+    ("fx_proyeccion", D1311, 2, "Peso chileno (USDCLP)"),
+    ("paridades_latam", D1311, 5, ("2 Gráfico", 0)),
+    ("paridades_desarrollados", D1311, 5, ("2 Gráfico", 1)),
+    ("paridades_asia", D1311, 5, ("2 Gráfico", 2)),
+    ("paridades_otros", D1311, 5, ("2 Gráfico", 3)),
+    ("tcr", D1311, 7, "Gráfico 1"),
 ]
 TABLE_TEMPLATES = [
-    ("cbc_top10", 1, "Tabla 8"),
+    ("cbc_top10", REF_DECK, 1, "Tabla 8"),
+    ("ipc_forwards_tabla", D1111, 5, "Tabla 3"),
+    ("tipos_de_cambio", D1311, 6, "Tabla 6"),
 ]
 
 NS = {
@@ -115,6 +137,11 @@ def freeze_chart_xml(xml_bytes, scheme):
             if len(parent) == 0:
                 parent.getparent().remove(parent)
     resolve_scheme_colors(root, scheme)
+    title_to_rich(root)
+    free_axes(root)
+    strip_data_cache(root)
+    blanks_as_gap(root)
+    auto_plot_layout(root)
     normalize_chart(root)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
 
@@ -208,6 +235,98 @@ def normalize_base(path):
             out.writestr(info, data)
 
 
+def title_to_rich(root):
+    """Títulos tomados de una celda (c:strRef) -> texto propio (c:rich), para
+    que el constructor pueda escribir título y subtítulo."""
+    title = root.find("c:chart/c:title", NS)
+    if title is None:
+        return
+    tx = title.find("c:tx", NS)
+    if tx is None or tx.find("c:strRef", NS) is None:
+        return
+    text = "".join(v.text or "" for v in tx.iterfind(".//c:v", NS))
+    defrpr = title.find("c:txPr//a:defRPr", NS)
+    rich = etree.SubElement(etree.Element("x"), f"{{{NS['c']}}}rich")
+    etree.SubElement(rich, f"{{{A}}}bodyPr")
+    etree.SubElement(rich, f"{{{A}}}lstStyle")
+    p = etree.SubElement(rich, f"{{{A}}}p")
+    ppr = etree.SubElement(p, f"{{{A}}}pPr")
+    ppr.append(etree.fromstring(etree.tostring(defrpr)) if defrpr is not None else etree.Element(f"{{{A}}}defRPr"))
+    r = etree.SubElement(p, f"{{{A}}}r")
+    etree.SubElement(r, f"{{{A}}}rPr").set("lang", "es-CL")
+    etree.SubElement(r, f"{{{A}}}t").text = text
+    for ch in list(tx):
+        tx.remove(ch)
+    tx.append(rich)
+
+
+def strip_data_cache(root):
+    """Sin los datos viejos de la plantilla (el constructor escribe los
+    nuevos): achica mucho los gráficos diarios (paridades: 2.000+ puntos)."""
+    for tag in ("cat", "val"):
+        for el in root.iterfind(f".//c:ser/c:{tag}", NS):
+            for pt in el.iterfind(".//c:pt", NS):
+                pt.getparent().remove(pt)
+            for cnt in el.iterfind(".//c:ptCount", NS):
+                cnt.set("val", "0")
+
+
+def auto_plot_layout(root):
+    """Área de dibujo con posición automática: la manual del deck original
+    estaba pensada para el tamaño de ese gráfico, y con 2-4 gráficos por
+    lámina dejaba sin espacio a los rótulos del eje."""
+    layout = root.find("c:chart/c:plotArea/c:layout", NS)
+    if layout is not None:
+        for ml in layout.findall("c:manualLayout", NS):
+            layout.remove(ml)
+
+
+def blanks_as_gap(root):
+    """Meses sin dato como hueco (en el deck original algunas líneas caían a 0)."""
+    chart = root.find("c:chart", NS)
+    el = chart.find("c:dispBlanksAs", NS)
+    if el is None:
+        el = etree.Element(f"{{{NS['c']}}}dispBlanksAs")
+        anchor = next((ch for ch in chart if etree.QName(ch).localname in ("showDLblsOverMax", "extLst")), None)
+        if anchor is not None:
+            anchor.addprevious(el)
+        else:
+            chart.append(el)
+    el.set("val", "gap")
+
+
+def free_axes(root):
+    """Sin mínimos/máximos fijos: con datos nuevos el eje se ajusta solo (los
+    del deck original estaban fijados a las fechas/valores de ese mes)."""
+    for scaling in root.iterfind(".//c:scaling", NS):
+        for tag in ("min", "max"):
+            for el in scaling.findall(f"c:{tag}", NS):
+                scaling.remove(el)
+
+
+def rel_by_id(z, part, rid):
+    rels_path = join(dirname(part), "_rels", part.split("/")[-1] + ".rels")
+    for m in re.finditer(r"<Relationship ([^>]*)/>", z.read(rels_path).decode("utf-8")):
+        attrs = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+        if attrs["Id"] == rid:
+            return normpath(join(dirname(part), attrs["Target"]))
+    raise KeyError(rid)
+
+
+def find_shape(slide, name):
+    """name: el nombre del shape, o (nombre, n) para el n-ésimo con ese nombre."""
+    def walk(shapes):  # incluye los shapes dentro de grupos
+        for sh in shapes:
+            yield sh
+            if sh.shape_type == 6:  # MSO_SHAPE_TYPE.GROUP
+                yield from walk(sh.shapes)
+
+    n = 0
+    if isinstance(name, tuple):
+        name, n = name
+    return [sh for sh in walk(slide.shapes) if sh.name == name][n]
+
+
 def slide_parts_in_order(z):
     """Rutas de las láminas en el orden de la presentación, tal como están en
     el zip (python-pptx renombra slideN.xml en memoria al cargar)."""
@@ -226,24 +345,32 @@ def main():
     out_charts.mkdir(parents=True, exist_ok=True)
     out_tables.mkdir(parents=True, exist_ok=True)
 
-    z = zipfile.ZipFile(REF_DECK)
-    zip_slide_parts = slide_parts_in_order(z)
-    prs = Presentation(str(REF_DECK))
-    slides = list(prs.slides)
+    decks = {}
 
-    for tid, slide_idx, shape_name in CHART_TEMPLATES:
+    def deck(path):
+        if path not in decks:
+            z = zipfile.ZipFile(path)
+            prs = Presentation(str(path))
+            decks[path] = (z, slide_parts_in_order(z), prs, list(prs.slides))
+        return decks[path]
+
+    for tid, path, slide_idx, shape_name in CHART_TEMPLATES:
+        z, zip_slide_parts, _, slides = deck(path)
         slide = slides[slide_idx]
-        shape = next(sh for sh in slide.shapes if sh.name == shape_name)
-        chart_part = shape.chart_part.partname.lstrip("/")
+        shape = find_shape(slide, shape_name)
+        # python-pptx renombra las partes en memoria: se lee la del zip por la relación de la lámina
+        rid = shape._element.find(".//c:chart", NS).get(f"{{{NS['r']}}}id")
+        chart_part = rel_by_id(z, zip_slide_parts[slide_idx], rid)
         slide_part = zip_slide_parts[slide_idx]
         scheme = read_clr_scheme(theme_for_chart(z, chart_part, slide_part))
         frozen = freeze_chart_xml(z.read(chart_part), scheme)
         (out_charts / f"{tid}.xml").write_bytes(frozen)
         print(f"chart  {tid:24s} <- {chart_part} (accent1={scheme['accent1']})")
 
-    for tid, slide_idx, shape_name in TABLE_TEMPLATES:
+    for tid, path, slide_idx, shape_name in TABLE_TEMPLATES:
+        z, zip_slide_parts, _, slides = deck(path)
         slide = slides[slide_idx]
-        shape = next(sh for sh in slide.shapes if sh.name == shape_name)
+        shape = find_shape(slide, shape_name)
         layout_part = rel_target(z, zip_slide_parts[slide_idx], "/slideLayout")
         master_part = rel_target(z, layout_part, "/slideMaster")
         scheme = read_clr_scheme(z.read(rel_target(z, master_part, "/theme")))
@@ -253,6 +380,7 @@ def main():
         (out_tables / f"{tid}.xml").write_bytes(etree.tostring(el, encoding="UTF-8"))
         print(f"table  {tid:24s} <- lámina {slide_idx + 1}")
 
+    _, _, prs, _ = deck(REF_DECK)
     # base: el mismo deck sin láminas (python-pptx sólo escribe las partes
     # alcanzables desde las relaciones, así que gráficos/notas huérfanos se van)
     sld_id_lst = prs.slides._sldIdLst
