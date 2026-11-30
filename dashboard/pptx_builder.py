@@ -36,6 +36,7 @@ from pptx.oxml import parse_xml
 from pptx.util import Emu, Pt
 
 import charts
+import style
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = ROOT / "templates"
@@ -55,12 +56,8 @@ CHART_TYPES = {
     "pie": XL_CHART_TYPE.PIE,
 }
 
-# Área útil de la lámina "1 Columna" (EMU): entre la flecha de la izquierda,
-# el círculo azul de la derecha, el título y la nota de fuente.
-CONTENT = {"left": 700_000, "top": 1_500_000, "right": 10_100_000, "bottom": 6_180_000}
-TABLE_AREA = {"left": 668_519, "right": 11_792_933}
-SUBTITLE_SHIFT = 450_000
-GAP = 250_000
+# Fuente, tamaños y geometría de la lámina: ver style.py
+FRAME = style.LAYOUT["frame"]
 
 # Orden de hijos de <c:chartSpace> según el esquema (externalData va antes de estos)
 AFTER_EXTERNAL_DATA = ("printSettings", "userShapes", "extLst")
@@ -79,18 +76,21 @@ def _layout(prs):
     raise BuildError(f"La plantilla base no tiene el layout '{LAYOUT_NAME}'.")
 
 
-def _set_text(shape, text):
+def _set_text(shape, text, role):
+    """Texto con la fuente y el tamaño de su rol en style.SIZES."""
     tf = shape.text_frame
     tf.text = text
-
-
-def _set_title(shape, text):
-    """Como en las láminas Valtin: 20 pt, color de acento 1 del tema (azul)."""
-    _set_text(shape, text)
-    for p in shape.text_frame.paragraphs:
+    for p in tf.paragraphs:
         for r in p.runs:
-            r.font.size = Pt(20)
-            r.font.color.theme_color = MSO_THEME_COLOR.ACCENT_1
+            r.font.size = Pt(style.SIZES[role] / 100)
+            r.font.name = style.FONT
+            rpr = r._r.get_or_add_rPr()
+            cs = rpr.find("a:cs", NS)
+            if cs is None:
+                cs = etree.SubElement(rpr, f"{A}cs")
+            cs.set("typeface", style.FONT)
+            if role == "slide_title":  # como en las láminas Valtin: azul de acento 1
+                r.font.color.theme_color = MSO_THEME_COLOR.ACCENT_1
 
 
 def merge_sources(texts):
@@ -108,20 +108,10 @@ def merge_sources(texts):
 
 
 def _boxes(n, top):
-    left, right, bottom = CONTENT["left"], CONTENT["right"], CONTENT["bottom"]
-    w, h = right - left, bottom - top
-    if n == 1:
-        return [(left, top, w, h)]
-    if n == 2:
-        cw = (w - GAP) // 2
-        return [(left, top, cw, h), (left + cw + GAP, top, cw, h)]
-    if n == 3:
-        cw = (w - 2 * GAP) // 3
-        return [(left + i * (cw + GAP), top, cw, h) for i in range(3)]
-    if n == 4:
-        cw, ch = (w - GAP) // 2, (h - GAP) // 2
-        return [(left + (i % 2) * (cw + GAP), top + (i // 2) * (ch + GAP), cw, ch) for i in range(4)]
-    raise BuildError("Una lámina admite entre 1 y 4 gráficos.")
+    try:
+        return style.boxes(n, top)
+    except ValueError as e:
+        raise BuildError(str(e)) from None
 
 
 # ------------------------------------------------------------------ gráficos
@@ -293,11 +283,25 @@ def add_table(slide, spec, top):
             fill_cell(tc, text)
         tbl.append(tr)
 
-    height = int(header.get("h")) + int(proto.get("h")) * len(spec["rows"])
+    # ancho: se ajusta al área de contenido y se centra
+    grid = tbl.findall("a:tblGrid/a:gridCol", NS)
+    frame_w = FRAME["right"] - FRAME["left"]
+    width = sum(int(gc.get("w")) for gc in grid)
+    if width > frame_w:
+        k = frame_w / width
+        for gc in grid:
+            gc.set("w", str(int(int(gc.get("w")) * k)))
+        width = sum(int(gc.get("w")) for gc in grid)
+    # alto: filas compactadas si no caben (PowerPoint las agranda si el texto lo pide)
+    header_h = int(header.get("h"))
+    fit = (FRAME["bottom"] - top - header_h) // max(len(spec["rows"]), 1)
+    row_h = max(style.LAYOUT["table_min_row"], min(int(proto.get("h")), fit))
+    for tr in tbl.findall("a:tr", NS)[1:]:
+        tr.set("h", str(row_h))
+    height = header_h + row_h * len(spec["rows"])
     xfrm = gf.find("p:xfrm", NS)
-    xfrm.find("a:off", NS).set("x", str(TABLE_AREA["left"]))
+    xfrm.find("a:off", NS).set("x", str(FRAME["left"] + (frame_w - width) // 2))
     xfrm.find("a:off", NS).set("y", str(top))
-    width = sum(int(gc.get("w")) for gc in tbl.findall("a:tblGrid/a:gridCol", NS))
     xfrm.find("a:ext", NS).set("cx", str(width))
     xfrm.find("a:ext", NS).set("cy", str(height))
     cnv = gf.find("p:nvGraphicFramePr/p:cNvPr", NS)
@@ -332,20 +336,20 @@ def build_presentation(deck):
 
         slide = prs.slides.add_slide(layout)
         ph = {p.placeholder_format.idx: p for p in slide.placeholders}
-        _set_title(ph[0], sdef.get("title") or items[0].get("slide_title", ""))
-        _set_text(ph[15], sdef.get("source") or merge_sources([s.get("source") for s in items]))
+        _set_text(ph[0], sdef.get("title") or items[0].get("slide_title", ""), "slide_title")
+        _set_text(ph[15], sdef.get("source") or merge_sources([s.get("source") for s in items]), "source")
         subtitle, key = sdef.get("subtitle", "").strip(), sdef.get("key_message", "").strip()
         if subtitle:
-            _set_text(ph[14], subtitle)
+            _set_text(ph[14], subtitle, "slide_subtitle")
         if key:
-            _set_text(ph[12], key)
+            _set_text(ph[12], key, "key_message")
         for idx in [2] + ([] if subtitle else [14]) + ([] if key else [12]):
             if idx in ph:
                 ph[idx]._element.getparent().remove(ph[idx]._element)
 
-        top = CONTENT["top"] + (SUBTITLE_SHIFT if subtitle else 0)
+        top = FRAME["top"] + (style.LAYOUT["subtitle_shift"] if subtitle else 0)
         if tables:
-            add_table(slide, tables[0], top - (0 if subtitle else 220_000))
+            add_table(slide, tables[0], top)
         else:
             for spec, box in zip(items, _boxes(len(items), top)):
                 add_chart(slide, spec, box)

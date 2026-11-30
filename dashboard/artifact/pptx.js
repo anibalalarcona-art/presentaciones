@@ -34,11 +34,8 @@
   const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const LAYOUT_NAME = "1 Columna";
 
-  // Área útil de la lámina "1 Columna" (EMU), igual que en pptx_builder.py
-  const CONTENT = { left: 700000, top: 1500000, right: 10100000, bottom: 6180000 };
-  const TABLE_LEFT = 668519;
-  const SUBTITLE_SHIFT = 450000;
-  const GAP = 250000;
+  // Fuente, tamaños y geometría: vienen de dashboard/style.py (bundle.json)
+  let STYLE = null;
   const AFTER_EXTERNAL_DATA = ["printSettings", "userShapes", "extLst"];
 
   class BuildError extends Error {}
@@ -253,16 +250,18 @@
   }
 
   /* ------------------------------------------------------------ láminas */
+  /** Igual que style.boxes(): cajas del mismo tamaño repartidas parejo en el
+   *  área de contenido; 1 gráfico la ocupa entera. */
   function boxes(n, top) {
-    const { left, right, bottom } = CONTENT;
-    const w = right - left, h = bottom - top;
-    const half = (x) => Math.floor(x);
-    if (n === 1) return [[left, top, w, h]];
-    if (n === 2) { const cw = half((w - GAP) / 2); return [[left, top, cw, h], [left + cw + GAP, top, cw, h]]; }
-    if (n === 3) { const cw = half((w - 2 * GAP) / 3); return [0, 1, 2].map((i) => [left + i * (cw + GAP), top, cw, h]); }
+    const f = STYLE.layout.frame, gap = STYLE.layout.gap;
+    const left = f.left, w = f.right - f.left, h = f.bottom - top;
+    if (n >= 1 && n <= 3) {
+      const cw = Math.floor((w - (n - 1) * gap) / n);
+      return Array.from({ length: n }, (_, i) => [left + i * (cw + gap), top, cw, h]);
+    }
     if (n === 4) {
-      const cw = half((w - GAP) / 2), ch = half((h - GAP) / 2);
-      return [0, 1, 2, 3].map((i) => [left + (i % 2) * (cw + GAP), top + Math.floor(i / 2) * (ch + GAP), cw, ch]);
+      const cw = Math.floor((w - gap) / 2), ch = Math.floor((h - gap) / 2);
+      return [0, 1, 2, 3].map((i) => [left + (i % 2) * (cw + gap), top + Math.floor(i / 2) * (ch + gap), cw, ch]);
     }
     throw new BuildError("Una lámina admite entre 1 y 4 gráficos.");
   }
@@ -279,10 +278,11 @@
     return out.filter((s) => !/^fuente/i.test(s)).concat(out.filter((s) => /^fuente/i.test(s))).join(" ");
   }
 
-  function placeholder(id, ph, text, title) {
-    const rpr = title
-      ? '<a:rPr lang="es-CL" sz="2000"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:rPr>'
-      : '<a:rPr lang="es-CL"/>';
+  function placeholder(id, ph, text, role) {
+    const title = role === "slide_title";
+    const font = `<a:latin typeface="${esc(STYLE.font)}"/><a:cs typeface="${esc(STYLE.font)}"/>`;
+    const fill = title ? '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>' : "";
+    const rpr = `<a:rPr lang="es-CL" sz="${STYLE.sizes[role]}">${fill}${font}</a:rPr>`;
     const para = text ? `<a:p><a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>` : "<a:p/>";
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${title ? "Título" : "Marcador de texto"} ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` +
       `<p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
@@ -330,10 +330,22 @@
       kids(tr, NS.a, "tc").forEach((tc, i) => fillCell(tc, row[i]));
       tbl.appendChild(tr);
     }
-    const height = +header.getAttribute("h") + +proto.getAttribute("h") * spec.rows.length;
-    const width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
+    // ancho: se ajusta al área de contenido y se centra
+    const f = STYLE.layout.frame, frameW = f.right - f.left;
+    let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
+    if (width > frameW) {
+      const k = frameW / width;
+      gridCols.forEach((g) => g.setAttribute("w", Math.floor(+g.getAttribute("w") * k)));
+      width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
+    }
+    // alto: filas compactadas si no caben (PowerPoint las agranda si el texto lo pide)
+    const headerH = +header.getAttribute("h");
+    const fit = Math.floor((f.bottom - top - headerH) / Math.max(spec.rows.length, 1));
+    const rowH = Math.max(STYLE.layout.table_min_row, Math.min(+proto.getAttribute("h"), fit));
+    kids(tbl, NS.a, "tr").slice(1).forEach((tr) => tr.setAttribute("h", rowH));
+    const height = headerH + rowH * spec.rows.length;
     const xfrm = kid(gf, NS.p, "xfrm");
-    kid(xfrm, NS.a, "off").setAttribute("x", TABLE_LEFT);
+    kid(xfrm, NS.a, "off").setAttribute("x", f.left + Math.floor((frameW - width) / 2));
     kid(xfrm, NS.a, "off").setAttribute("y", top);
     kid(xfrm, NS.a, "ext").setAttribute("cx", width);
     kid(xfrm, NS.a, "ext").setAttribute("cy", height);
@@ -365,6 +377,8 @@
    */
   async function build(deck, templates) {
     if (!deck.slides || !deck.slides.length) throw new BuildError("La presentación no tiene láminas.");
+    if (!templates.style) throw new BuildError("Faltan los datos de estilo (vuelve a exportar el dashboard).");
+    STYLE = templates.style;
     const zip = await JSZip.loadAsync(templates.base_pptx, { base64: true });
     // JSZip crea por defecto entradas de carpeta, que algunos servicios en la nube rechazan
     const put = (name, data) => zip.file(name, data, { createFolders: false });
@@ -405,15 +419,15 @@
       const key = (sdef.key_message || "").trim();
       const source = (sdef.source || "").trim() || mergeSources(items.map((s) => s.source));
       let shapeId = 2;
-      const shapes = [placeholder(shapeId++, '<p:ph type="title"/>', sdef.title || items[0].slide_title || "", true)];
-      if (key) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="12" sz="half"/>', key));
-      if (subtitle) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="14" sz="half"/>', subtitle));
-      shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source));
+      const shapes = [placeholder(shapeId++, '<p:ph type="title"/>', sdef.title || items[0].slide_title || "", "slide_title")];
+      if (key) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="12" sz="half"/>', key, "key_message"));
+      if (subtitle) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="14" sz="half"/>', subtitle, "slide_subtitle"));
+      shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source, "source"));
 
       const rels = [["rId1", REL.layout, layout]];
-      const top = CONTENT.top + (subtitle ? SUBTITLE_SHIFT : 0);
+      const top = STYLE.layout.frame.top + (subtitle ? STYLE.layout.subtitle_shift : 0);
       if (tables.length) {
-        shapes.push(tableFrame(tables[0], templates, shapeId++, top - (subtitle ? 0 : 220000)));
+        shapes.push(tableFrame(tables[0], templates, shapeId++, top));
       } else {
         boxes(items.length, top).forEach((box, k) => {
           const spec = items[k];

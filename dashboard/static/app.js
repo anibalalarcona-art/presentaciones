@@ -2,7 +2,7 @@
 "use strict";
 
 Chart.register(ChartDataLabels);
-Chart.defaults.font.family = '"Poppins", system-ui, sans-serif';
+Chart.defaults.font.family = '"Times New Roman", Times, serif'; // como en el PowerPoint
 Chart.defaults.plugins.datalabels.display = false;
 
 const state = {

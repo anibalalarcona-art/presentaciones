@@ -10,6 +10,9 @@ partir de un deck de referencia ya armado en PowerPoint:
                                     lo reciba), sin vínculo a Excel externo
   templates/tables/<id>.xml         el graphicFrame de una tabla
 
+Todo queda normalizado al estilo de style.py: una sola fuente (también en el
+tema, masters y layouts del deck base) y una escala de tamaños homogénea.
+
 Para agregar un gráfico nuevo al catálogo: se arma una vez en PowerPoint con
 el formato deseado, se registra aquí (deck, lámina, nombre del shape) y se
 corre este script de nuevo.
@@ -24,6 +27,8 @@ from posixpath import dirname, join, normpath
 
 from lxml import etree
 from pptx import Presentation
+
+import style
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -110,7 +115,97 @@ def freeze_chart_xml(xml_bytes, scheme):
             if len(parent) == 0:
                 parent.getparent().remove(parent)
     resolve_scheme_colors(root, scheme)
+    normalize_chart(root)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+# ------------------------------------------------------------------ estilo
+A = NS["a"]
+RUN_PROPS = ("defRPr", "rPr", "endParaRPr")
+# hijos de a:rPr que van DESPUÉS de latin / cs según el esquema
+AFTER = {
+    "latin": ("ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"),
+    "cs": ("sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"),
+}
+
+
+def set_run_font(rpr, size=None, bold=None):
+    """Fuente única (latin y cs) y, si se indica, tamaño y negrita."""
+    if size:
+        rpr.set("sz", str(size))
+    if bold is not None:
+        rpr.set("b", "1" if bold else "0")
+    for tag in ("latin", "cs"):
+        el = rpr.find(f"a:{tag}", NS)
+        if el is None:
+            el = etree.Element(f"{{{A}}}{tag}")
+            anchor = next((ch for ch in rpr if etree.QName(ch).localname in AFTER[tag]), None)
+            if anchor is not None:
+                anchor.addprevious(el)
+            else:
+                rpr.append(el)
+        el.attrib.clear()
+        el.set("typeface", style.FONT)
+
+
+def run_props(el):
+    return [x for x in el.iter() if isinstance(x.tag, str) and x.tag.startswith(f"{{{A}}}") and etree.QName(x).localname in RUN_PROPS]
+
+
+def normalize_chart(root):
+    """Título del gráfico en dos párrafos (título en negrita / subtítulo) y el
+    resto del texto en un solo tamaño."""
+    sz = style.SIZES
+    title = root.find("c:chart/c:title", NS)
+    in_title = set()
+    if title is not None:
+        rich = title.find("c:tx/c:rich", NS)
+        if rich is not None:
+            paras = rich.findall("a:p", NS)
+            if len(paras) == 1:  # el constructor escribe el subtítulo en el 2° párrafo
+                second = etree.fromstring(etree.tostring(paras[0]))
+                paras[0].addnext(second)
+                paras.append(second)
+            for i, p in enumerate(paras):
+                is_title = i == 0
+                for rpr in run_props(p):
+                    set_run_font(rpr, sz["chart_title"] if is_title else sz["chart_subtitle"], is_title)
+        tx_pr = title.find("c:txPr", NS)
+        if tx_pr is not None:
+            for rpr in run_props(tx_pr):
+                set_run_font(rpr, sz["chart_title"], True)
+        in_title = set(run_props(title))
+    for rpr in run_props(root):
+        if rpr not in in_title:
+            set_run_font(rpr, sz["chart_text"])
+    # rótulos de datos en una sola línea: con el gráfico angosto (2-4 por
+    # lámina) PowerPoint los partía letra a letra ("Inmobiliari / o; 8.6")
+    for body in root.iterfind(".//c:dLbls//a:bodyPr", NS):
+        body.set("wrap", "none")
+
+
+def normalize_table(el):
+    for rpr in run_props(el):
+        set_run_font(rpr, style.SIZES["table"])
+
+
+FONT_RE = re.compile(r'<a:(latin|cs) typeface="([^"]*)"[^>]*?/>')
+BASE_FONT_PARTS = re.compile(r"ppt/(theme|slideMasters|slideLayouts|notesMasters|handoutMasters)/[^/]+\.xml$")
+
+
+def normalize_base(path):
+    """Tema, masters y layouts del deck base con la fuente única."""
+    def fix(m):
+        return m.group(0) if m.group(2).startswith("+") else f'<a:{m.group(1)} typeface="{style.FONT}"/>'
+
+    src = zipfile.ZipFile(path)
+    items = [(info, src.read(info.filename)) for info in src.infolist()]
+    src.close()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
+        for info, data in items:
+            if BASE_FONT_PARTS.match(info.filename):
+                data = FONT_RE.sub(fix, data.decode("utf-8")).encode("utf-8")
+            out.writestr(info, data)
 
 
 def slide_parts_in_order(z):
@@ -154,6 +249,7 @@ def main():
         scheme = read_clr_scheme(z.read(rel_target(z, master_part, "/theme")))
         el = etree.fromstring(etree.tostring(shape._element))
         resolve_scheme_colors(el, scheme)
+        normalize_table(el)
         (out_tables / f"{tid}.xml").write_bytes(etree.tostring(el, encoding="UTF-8"))
         print(f"table  {tid:24s} <- lámina {slide_idx + 1}")
 
@@ -164,6 +260,7 @@ def main():
         prs.part.drop_rel(sld_id.rId)
         sld_id_lst.remove(sld_id)
     prs.save(str(ROOT / "templates" / "valtin_base.pptx"))
+    normalize_base(ROOT / "templates" / "valtin_base.pptx")
     print("base   templates/valtin_base.pptx")
 
 

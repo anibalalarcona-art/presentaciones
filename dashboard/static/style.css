@@ -62,7 +62,7 @@ button, input, select { font: inherit; color: inherit; }
 .stamp.err { color: var(--red); }
 .card.loading .card-body::after { content: "Cargando…"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.7); color: var(--muted); }
 
-.vtable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.vtable { width: 100%; border-collapse: collapse; font: 13px/1.35 "Times New Roman", Times, serif; }
 .vtable th { background: #0070c0; color: #fff; text-align: left; padding: 6px 6px; font-weight: 600; }
 .vtable td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .vtable td.num, .vtable th.num { text-align: right; }

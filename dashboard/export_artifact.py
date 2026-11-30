@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 import build_artifact  # noqa: E402
 import charts  # noqa: E402
 import store  # noqa: E402
+import style  # noqa: E402
 from charts import cbc  # noqa: E402
 from sources import bcch  # noqa: E402
 
@@ -105,6 +106,7 @@ def main():
             "base_pptx": base64.b64encode((TEMPLATES / "valtin_base.pptx").read_bytes()).decode(),
             "charts": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "charts").glob("*.xml"))},
             "tables": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "tables").glob("*.xml"))},
+            "style": style.as_dict(),
         },
     }
     OUT.parent.mkdir(exist_ok=True)

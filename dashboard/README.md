@@ -107,6 +107,8 @@ Recargar todo desde cero: `python3 dashboard/seed.py` (historial CBC4 +
 - `app.py` — servidor local (sólo biblioteca estándar) y API
 - `charts/` — catálogo y builders de cada gráfico
 - `sources/` — lectores de fuentes: PDF CBC, historial CBC4, BCCh
+- `style.py` — fuente (Times New Roman), escala de tamaños y geometría de las
+  láminas; lo usan ambos constructores y `make_templates.py`
 - `pptx_builder.py` — arma el .pptx: `add_chart` de python-pptx crea el
   gráfico y su Excel embebido, se reemplaza su XML por la plantilla Valtin
   congelada y `replace_data` escribe las series nuevas sin tocar el formato
