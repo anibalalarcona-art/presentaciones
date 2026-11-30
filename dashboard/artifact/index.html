@@ -1,0 +1,177 @@
+<title>Dashboard Valtin</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: herramienta interna de una consultora económica
+   IDEA la mesa de armado de un deck Valtin: catálogo a la izquierda, láminas a la derecha
+   PICTURE los propios gráficos, en vivo y con el formato del deck
+   COLOUR blanco, tinta azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
+   TYPE Poppins (la del deck) para todo
+   LAYOUT laptop: catálogo 1fr + panel de presentación 400px pegajoso; teléfono: catálogo y luego panel */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f6fb,#0e1220);--card:light-dark(#ffffff,#161b2e);--ink:light-dark(#1d2433,#e6e9f2);
+  --muted:light-dark(#5d6679,#a2a9bb);--line:light-dark(#e1e5ef,#2a3150);--soft:light-dark(#edeffe,#1f2647);
+  --navy:#171578;--blue:light-dark(#0334ce,#5b7cff);--blue-ink:#ffffff;--red:light-dark(#c4271b,#ff6b5e);
+  --warn-bg:light-dark(#fef0c7,#4a3510);--warn-ink:light-dark(#7a2e0e,#fcd9a0);--slide:light-dark(#fafbff,#121729);
+  --grid:light-dark(#eef0f6,#232a45)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--navy);z-index:30}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px max(24px,env(safe-area-inset-right,0px)) 12px max(24px,env(safe-area-inset-left,0px));background:var(--navy);color:#fff}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand-name{font-weight:700;font-size:16px}
+.brand-sub{opacity:.75}
+.status{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.chip.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:transparent}
+.how{font-size:13px}
+.how summary{cursor:pointer;color:#c9d3ff}
+.how p{position:absolute;right:max(24px,env(safe-area-inset-right,0px));margin:8px 0 0;max-width:min(420px,90vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.btn{border:1px solid transparent;border-radius:8px;padding:7px 14px;cursor:pointer;background:var(--card);color:var(--ink);white-space:nowrap;min-height:36px}
+.btn.primary{background:var(--blue);color:var(--blue-ink)}
+.btn.primary:hover{filter:brightness(.92)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.small{padding:4px 10px;font-size:13px;min-height:32px}
+.btn.wide{width:100%}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.icon:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;padding-block:20px 40px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));align-items:start}
+.catalog{display:flex;flex-direction:column;gap:22px}
+.group-title{margin:4px 0 10px;font-size:15px;font-weight:600;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column}
+.card.wide{grid-column:1/-1}
+.card-head{padding:12px 14px 2px}
+.card-head h3{margin:0;font-size:15px;font-weight:600}
+.card-head .src{font-size:12px;color:var(--muted)}
+.card-title-preview{padding:2px 14px 0;font-size:13px;color:var(--muted)}
+.card-body{padding:8px 14px;position:relative}
+.chart-box{position:relative;height:300px}
+.card.wide .chart-box{height:340px}
+.card-foot{margin-top:auto;padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.params{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto}
+.params label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.params select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-width:90px;background:var(--card);min-height:32px}
+.stamp{font-size:12px;color:var(--muted);width:100%}
+.stamp.err{color:var(--red)}
+.table-scroll{overflow-x:auto}
+.vtable{width:100%;border-collapse:collapse;font-size:12.5px}
+.vtable th{background:#0070c0;color:#fff;text-align:left;padding:6px;font-weight:600}
+.vtable td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.vtable .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vtable td.missing{color:var(--red);font-weight:600}
+.deck{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:12px}
+.deck-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.deck-head h2{margin:0;font-size:18px;color:var(--blue)}
+.field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.field input,.field select{border:1px solid var(--line);border-radius:7px;padding:7px 8px;color:var(--ink);background:var(--card);font-size:14px}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.grow{flex:1}
+.muted{color:var(--muted)}
+.center{text-align:center}
+.slides{display:flex;flex-direction:column;gap:10px}
+.slide{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px}
+.slide-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.slide-tools{display:flex;gap:2px}
+.icon{border:0;background:transparent;cursor:pointer;padding:4px 8px;border-radius:5px;color:var(--muted);min-width:30px;min-height:30px}
+.icon:hover{background:var(--soft);color:var(--ink)}
+.slide details summary{cursor:pointer;font-size:12.5px;color:var(--blue)}
+.slide details[open] summary{margin-bottom:6px}
+.slide details .field{margin-top:6px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 8px;display:flex;flex-direction:column;gap:5px}
+.item-head{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:600;align-items:center}
+.item-head>span:first-child{flex:1}
+.item-head .slide-tools{flex-shrink:0}
+.item input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
+.preview{display:grid;gap:4px;background:var(--card);border:1px dashed var(--line);border-radius:6px;padding:5px;height:64px}
+.preview div{background:var(--soft);border-radius:3px;display:grid;place-items:center;font-size:10px;color:var(--blue);text-align:center;padding:2px;overflow:hidden}
+.preview.n2{grid-template-columns:1fr 1fr}
+.preview.n3{grid-template-columns:1fr 1fr 1fr}
+.preview.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.deck-actions{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.presets select{flex:1;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--card);min-height:32px}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:min(560px,90vw);z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:var(--red);color:#fff}
+@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.deck{position:static;max-height:none}}
+@media (max-width:600px){.topbar{position:static}.deck{top:0}.layout,.topbar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">Valtin Consulting</span>
+    <span class="brand-sub">Dashboard de gráficos</span>
+  </div>
+  <div class="status">
+    <span id="st-cbc" class="chip">CBC: cargando…</span>
+    <span id="st-tcn" class="chip">Dólar observado: …</span>
+    <details class="how">
+      <summary>¿Cómo se actualiza?</summary>
+      <p>Los datos se calculan desde las fuentes oficiales (catastro CBC y dólar observado del Banco Central) y se publican en esta página. Para traer datos nuevos, pídeselo a Claude en el chat o súbele el PDF del nuevo catastro CBC: vuelve a calcular todos los gráficos y actualiza esta misma página. <span id="st-gen"></span></p>
+    </details>
+  </div>
+</header>
+
+<div class="layout">
+  <main id="catalog" class="catalog" aria-live="polite">
+    <p class="muted">Cargando gráficos…</p>
+  </main>
+
+  <aside class="deck" aria-label="Presentación">
+    <div class="deck-head">
+      <h2>Presentación</h2>
+      <span id="deck-count" class="muted"></span>
+    </div>
+    <label class="field">
+      <span>Nombre del archivo</span>
+      <input id="deck-name" type="text" placeholder="Presentación Valtin">
+    </label>
+    <div class="row">
+      <label class="field grow">
+        <span>Gráficos por lámina</span>
+        <select id="per-slide">
+          <option value="1">1</option><option value="2">2</option>
+          <option value="3">3</option><option value="4">4</option>
+        </select>
+      </label>
+      <button id="btn-repack" class="btn ghost small" type="button" title="Reparte todos los gráficos según la cantidad por lámina">Reorganizar</button>
+    </div>
+
+    <div id="slides" class="slides"></div>
+    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>+ Presentación</b> de cada tarjeta.</p>
+
+    <div class="deck-actions">
+      <button id="btn-build" class="btn primary wide" type="button">Generar PowerPoint</button>
+      <div class="row presets">
+        <select id="preset-select" aria-label="Presentaciones guardadas"><option value="">Presentaciones guardadas…</option></select>
+        <button id="btn-preset-load" class="btn ghost small" type="button">Abrir</button>
+        <button id="btn-preset-del" class="btn ghost small danger" type="button" title="Eliminar la presentación guardada">✕</button>
+      </div>
+      <div class="row">
+        <input id="preset-name" class="grow" type="text" placeholder="Nombre para guardar" aria-label="Nombre para guardar la presentación" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--card)">
+        <button id="btn-preset-save" class="btn ghost small" type="button">Guardar</button>
+      </div>
+      <div id="confirm" class="confirm" hidden></div>
+      <button id="btn-clear" class="btn ghost small wide" type="button">Vaciar presentación</button>
+    </div>
+  </aside>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="pptx.js"></script>
+<script src="app.js"></script>

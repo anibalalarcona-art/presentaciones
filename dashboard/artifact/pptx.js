@@ -1,0 +1,461 @@
+/* Generador de presentaciones Valtin en el navegador.
+ *
+ * Port de dashboard/pptx_builder.py: parte del deck base Valtin (masters y
+ * layouts), crea una lámina "1 Columna" por cada lámina pedida y en ella
+ * gráficos NATIVOS de PowerPoint con su planilla Excel EMBEBIDA, usando como
+ * formato las plantillas congeladas del deck de referencia. Igual que
+ * python-pptx replace_data(): se reescriben sólo los datos de cada serie
+ * (c:tx, c:cat, c:val) y la planilla, sin tocar el formato.
+ *
+ * Requiere JSZip y SheetJS (XLSX) cargados como globales.
+ */
+(function (global) {
+  "use strict";
+
+  const NS = {
+    a: "http://schemas.openxmlformats.org/drawingml/2006/main",
+    c: "http://schemas.openxmlformats.org/drawingml/2006/chart",
+    r: "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    p: "http://schemas.openxmlformats.org/presentationml/2006/main",
+    ct: "http://schemas.openxmlformats.org/package/2006/content-types",
+    pr: "http://schemas.openxmlformats.org/package/2006/relationships",
+  };
+  const REL = {
+    slide: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+    layout: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+    chart: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+    pkg: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/package",
+  };
+  const CT = {
+    slide: "application/vnd.openxmlformats-officedocument.presentationml.slide+xml",
+    chart: "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  };
+  const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const LAYOUT_NAME = "1 Columna";
+
+  // Área útil de la lámina "1 Columna" (EMU), igual que en pptx_builder.py
+  const CONTENT = { left: 700000, top: 1500000, right: 10100000, bottom: 6180000 };
+  const TABLE_LEFT = 668519;
+  const SUBTITLE_SHIFT = 450000;
+  const GAP = 250000;
+  const AFTER_EXTERNAL_DATA = ["printSettings", "userShapes", "extLst"];
+
+  class BuildError extends Error {}
+
+  /* ------------------------------------------------------------ utilidades XML */
+  const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  function parse(xml) {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const err = doc.getElementsByTagName("parsererror")[0];
+    if (err) throw new BuildError("XML inválido: " + err.textContent.slice(0, 200));
+    return doc;
+  }
+  const serialize = (doc) => XML_DECL + new XMLSerializer().serializeToString(doc.documentElement);
+
+  /** Hijos directos con un nombre local (y namespace) dados. */
+  function kids(el, ns, name) {
+    const out = [];
+    for (let n = el.firstElementChild; n; n = n.nextElementSibling) if (n.namespaceURI === ns && n.localName === name) out.push(n);
+    return out;
+  }
+  const kid = (el, ns, name) => kids(el, ns, name)[0] || null;
+  /** Ruta de hijos directos, p.ej. path(cs, "c:chart/c:title/c:tx/c:rich"). */
+  function path(el, p) {
+    let cur = el;
+    for (const step of p.split("/")) {
+      const [pre, name] = step.split(":");
+      cur = cur && kid(cur, NS[pre], name);
+    }
+    return cur;
+  }
+  /** Parsea un fragmento con los prefijos a/c/r y lo devuelve importado en `doc`. */
+  function frag(doc, xml) {
+    const w = parse(`<w xmlns:a="${NS.a}" xmlns:c="${NS.c}" xmlns:r="${NS.r}">${xml}</w>`).documentElement;
+    return doc.importNode(w.firstElementChild, true);
+  }
+  function el(doc, ns, qname, attrs = {}) {
+    const n = doc.createElementNS(NS[ns], qname);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  }
+
+  function colLetter(i) { // 0 -> A
+    let s = "";
+    for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s;
+    return s;
+  }
+
+  /* ------------------------------------------------------------ datos del gráfico */
+  /** Categorías planas o de dos niveles ({group, items}) -> hojas y grupos. */
+  function flatCats(spec) {
+    const cats = spec.categories || [];
+    if (cats.length && typeof cats[0] === "object") {
+      const leaves = [], parents = [];
+      for (const g of cats) {
+        parents.push({ idx: leaves.length, label: String(g.group) });
+        for (const it of g.items) leaves.push(String(it));
+      }
+      return { depth: 2, leaves, parents };
+    }
+    return { depth: 1, leaves: cats.map(String), parents: [] };
+  }
+
+  /** Planilla embebida con el mismo diseño que python-pptx. */
+  function workbook(spec) {
+    const { depth, leaves, parents } = flatCats(spec);
+    const fmt = spec.number_format || "General";
+    const ws = {};
+    const put = (r, c, v, z) => {
+      if (v === null || v === undefined) return;
+      const cell = typeof v === "number" ? { t: "n", v } : { t: "s", v: String(v) };
+      if (z && cell.t === "n") cell.z = z;
+      ws[colLetter(c) + (r + 1)] = cell;
+    };
+    spec.series.forEach((s, j) => put(0, depth + j, s.name));
+    const parentAt = new Map(parents.map((p) => [p.idx, p.label]));
+    leaves.forEach((leaf, i) => {
+      if (depth === 2) { put(i + 1, 0, parentAt.get(i)); put(i + 1, 1, leaf); }
+      else put(i + 1, 0, leaf);
+      spec.series.forEach((s, j) => put(i + 1, depth + j, s.values[i], fmt));
+    });
+    ws["!ref"] = `A1:${colLetter(depth + spec.series.length - 1)}${leaves.length + 1}`;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    return XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  }
+
+  function catXml(spec) {
+    const { depth, leaves, parents } = flatCats(spec);
+    const n = leaves.length;
+    const pts = (arr) => arr.map((v, i) => `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`).join("");
+    if (depth === 1) {
+      return `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${pts(leaves)}</c:strCache></c:strRef></c:cat>`;
+    }
+    const par = parents.map((p) => `<c:pt idx="${p.idx}"><c:v>${esc(p.label)}</c:v></c:pt>`).join("");
+    return `<c:cat><c:multiLvlStrRef><c:f>Sheet1!$A$2:$B$${n + 1}</c:f><c:multiLvlStrCache><c:ptCount val="${n}"/>` +
+      `<c:lvl>${pts(leaves)}</c:lvl><c:lvl>${par}</c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>`;
+  }
+
+  function writeSeries(doc, spec) {
+    const sers = Array.from(doc.getElementsByTagNameNS(NS.c, "ser"));
+    if (!sers.length) throw new BuildError(`La plantilla ${spec.template} no tiene series.`);
+    while (sers.length < spec.series.length) {
+      const last = sers[sers.length - 1];
+      const copy = last.cloneNode(true);
+      last.parentNode.insertBefore(copy, last.nextSibling);
+      sers.push(copy);
+    }
+    while (sers.length > spec.series.length) sers.pop().remove();
+
+    const { depth, leaves } = flatCats(spec);
+    const n = leaves.length;
+    const fmt = esc(spec.number_format || "General");
+    const cat = catXml(spec);
+    spec.series.forEach((s, j) => {
+      const ser = sers[j];
+      const col = colLetter(depth + j);
+      kid(ser, NS.c, "idx").setAttribute("val", j);
+      kid(ser, NS.c, "order").setAttribute("val", j);
+      const tx = frag(doc, `<c:tx><c:strRef><c:f>Sheet1!$${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${esc(s.name)}</c:v></c:pt></c:strCache></c:strRef></c:tx>`);
+      const pts = s.values.map((v, i) => (v === null || v === undefined ? "" : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`)).join("");
+      const val = frag(doc, `<c:val><c:numRef><c:f>Sheet1!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>${fmt}</c:formatCode><c:ptCount val="${n}"/>${pts}</c:numCache></c:numRef></c:val>`);
+      replaceOrInsert(ser, "tx", tx, ["spPr", "explosion", "invertIfNegative", "pictureOptions", "dPt", "dLbls", "trendline", "errBars", "cat", "val"]);
+      replaceOrInsert(ser, "cat", frag(doc, cat), ["val", "smooth", "shape", "extLst"]);
+      replaceOrInsert(ser, "val", val, ["smooth", "shape", "extLst"]);
+    });
+  }
+
+  /** Reemplaza el hijo <c:name>; si no existe lo inserta antes del primero de `before`. */
+  function replaceOrInsert(parent, name, node, before) {
+    const old = kid(parent, NS.c, name);
+    if (old) return parent.replaceChild(node, old);
+    for (const b of before) {
+      const anchor = kid(parent, NS.c, b);
+      if (anchor) return parent.insertBefore(node, anchor);
+    }
+    parent.appendChild(node);
+  }
+
+  function setChartTitle(doc, title, subtitle) {
+    const rich = path(doc.documentElement, "c:chart/c:title/c:tx/c:rich");
+    if (!rich) return;
+    const paras = kids(rich, NS.a, "p");
+    const setRuns = (p, texts) => {
+      const runs = kids(p, NS.a, "r");
+      const proto = runs[0] ? runs[0].cloneNode(true) : null;
+      runs.forEach((r) => r.remove());
+      kids(p, NS.a, "br").forEach((b) => b.remove());
+      const end = kid(p, NS.a, "endParaRPr");
+      for (const t of texts) {
+        let r;
+        if (proto) r = proto.cloneNode(true);
+        else { r = el(doc, "a", "a:r"); r.appendChild(el(doc, "a", "a:t")); }
+        kid(r, NS.a, "t").textContent = t;
+        if (end) p.insertBefore(r, end); else p.appendChild(r);
+      }
+    };
+    if (paras.length >= 2) {
+      setRuns(paras[0], [title]);
+      if (subtitle) setRuns(paras[paras.length - 1], [subtitle]);
+      else paras[paras.length - 1].remove();
+      paras.slice(1, -1).forEach((p) => p.remove());
+    } else {
+      setRuns(paras[0], subtitle ? [title + " ", subtitle] : [title]);
+    }
+  }
+
+  function setPointColors(doc, ser, colors, pie) {
+    const tpl = kid(ser, NS.c, "dPt");
+    kids(ser, NS.c, "dPt").forEach((d) => d.remove());
+    let anchor = null;
+    for (const t of ["dLbls", "trendline", "errBars", "cat", "val", "smooth", "shape", "extLst"]) {
+      anchor = kid(ser, NS.c, t);
+      if (anchor) break;
+    }
+    colors.forEach((color, idx) => {
+      if (!color) return;
+      let d;
+      if (tpl) {
+        d = tpl.cloneNode(true);
+        kid(d, NS.c, "idx").setAttribute("val", idx);
+        const sf = path(d, "c:spPr/a:solidFill");
+        while (sf.firstChild) sf.removeChild(sf.firstChild);
+        sf.appendChild(el(doc, "a", "a:srgbClr", { val: color }));
+      } else {
+        d = frag(doc, `<c:dPt><c:idx val="${idx}"/>${pie ? "" : '<c:invertIfNegative val="0"/>'}<c:bubble3D val="0"/>` +
+          `<c:spPr><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:dPt>`);
+      }
+      if (anchor) ser.insertBefore(d, anchor); else ser.appendChild(d);
+    });
+  }
+
+  function chartPartXml(spec, templates) {
+    const tpl = templates.charts[spec.template];
+    if (!tpl) throw new BuildError(`No hay plantilla de gráfico "${spec.template}".`);
+    const doc = parse(tpl);
+    const cs = doc.documentElement;
+    const ext = frag(doc, '<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>');
+    let anchor = null;
+    for (let n = cs.firstElementChild; n; n = n.nextElementSibling) if (AFTER_EXTERNAL_DATA.includes(n.localName)) { anchor = n; break; }
+    if (anchor) cs.insertBefore(ext, anchor); else cs.appendChild(ext);
+
+    writeSeries(doc, spec);
+    setChartTitle(doc, spec.title || "", spec.subtitle || "");
+    const sers = Array.from(doc.getElementsByTagNameNS(NS.c, "ser"));
+    if (spec.highlight_last && sers.length) {
+      const n = spec.series[0].values.length;
+      setPointColors(doc, sers[0], Array(n - 1).fill(null).concat([spec.highlight_last]), false);
+    }
+    if (spec.point_colors && sers.length) setPointColors(doc, sers[0], spec.point_colors, spec.chart_type === "pie");
+    return serialize(doc);
+  }
+
+  /* ------------------------------------------------------------ láminas */
+  function boxes(n, top) {
+    const { left, right, bottom } = CONTENT;
+    const w = right - left, h = bottom - top;
+    const half = (x) => Math.floor(x);
+    if (n === 1) return [[left, top, w, h]];
+    if (n === 2) { const cw = half((w - GAP) / 2); return [[left, top, cw, h], [left + cw + GAP, top, cw, h]]; }
+    if (n === 3) { const cw = half((w - 2 * GAP) / 3); return [0, 1, 2].map((i) => [left + i * (cw + GAP), top, cw, h]); }
+    if (n === 4) {
+      const cw = half((w - GAP) / 2), ch = half((h - GAP) / 2);
+      return [0, 1, 2, 3].map((i) => [left + (i % 2) * (cw + GAP), top + Math.floor(i / 2) * (ch + GAP), cw, ch]);
+    }
+    throw new BuildError("Una lámina admite entre 1 y 4 gráficos.");
+  }
+
+  function mergeSources(texts) {
+    const seen = new Set(), out = [];
+    for (const t of texts) {
+      for (const sent of String(t || "").trim().split(/(?<=\.)\s+/)) {
+        const k = sent.trim().toLowerCase();
+        if (k && !seen.has(k)) { seen.add(k); out.push(sent.trim()); }
+      }
+    }
+    return out.filter((s) => !/^fuente/i.test(s)).concat(out.filter((s) => /^fuente/i.test(s))).join(" ");
+  }
+
+  function placeholder(id, ph, text, title) {
+    const rpr = title
+      ? '<a:rPr lang="es-CL" sz="2000"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:rPr>'
+      : '<a:rPr lang="es-CL"/>';
+    const para = text ? `<a:p><a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>` : "<a:p/>";
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${title ? "Título" : "Marcador de texto"} ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` +
+      `<p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
+  }
+
+  function chartFrame(id, name, rid, [x, y, cx, cy]) {
+    return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="${esc(name.slice(0, 60))}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
+      `<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">` +
+      `<c:chart xmlns:c="${NS.c}" r:id="${rid}"/></a:graphicData></a:graphic></p:graphicFrame>`;
+  }
+
+  function tableFrame(spec, templates, id, top) {
+    const tpl = templates.tables[spec.template];
+    if (!tpl) throw new BuildError(`No hay plantilla de tabla "${spec.template}".`);
+    const doc = parse(tpl);
+    const gf = doc.documentElement;
+    const tbl = gf.getElementsByTagNameNS(NS.a, "tbl")[0];
+    const trs = kids(tbl, NS.a, "tr");
+    const [header, proto] = trs;
+    trs.slice(1).forEach((tr) => tr.remove());
+    const gridCols = kids(kid(tbl, NS.a, "tblGrid"), NS.a, "gridCol");
+    if (spec.columns.length !== gridCols.length) {
+      throw new BuildError(`La plantilla ${spec.template} tiene ${gridCols.length} columnas y la tabla trae ${spec.columns.length}.`);
+    }
+    const fillCell = (tc, text) => {
+      const body = kid(tc, NS.a, "txBody");
+      const paras = kids(body, NS.a, "p");
+      paras.slice(1).forEach((p) => p.remove());
+      const p = paras[0];
+      const runs = kids(p, NS.a, "r");
+      runs.slice(1).forEach((r) => r.remove());
+      if (runs.length) kid(runs[0], NS.a, "t").textContent = String(text);
+      else {
+        const r = el(doc, "a", "a:r");
+        const t = el(doc, "a", "a:t");
+        t.textContent = String(text);
+        r.appendChild(t);
+        const end = kid(p, NS.a, "endParaRPr");
+        if (end) p.insertBefore(r, end); else p.appendChild(r);
+      }
+    };
+    kids(header, NS.a, "tc").forEach((tc, i) => fillCell(tc, spec.columns[i]));
+    for (const row of spec.rows) {
+      const tr = proto.cloneNode(true);
+      kids(tr, NS.a, "tc").forEach((tc, i) => fillCell(tc, row[i]));
+      tbl.appendChild(tr);
+    }
+    const height = +header.getAttribute("h") + +proto.getAttribute("h") * spec.rows.length;
+    const width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
+    const xfrm = kid(gf, NS.p, "xfrm");
+    kid(xfrm, NS.a, "off").setAttribute("x", TABLE_LEFT);
+    kid(xfrm, NS.a, "off").setAttribute("y", top);
+    kid(xfrm, NS.a, "ext").setAttribute("cx", width);
+    kid(xfrm, NS.a, "ext").setAttribute("cy", height);
+    const cnv = path(gf, "p:nvGraphicFramePr/p:cNvPr");
+    cnv.setAttribute("id", id);
+    cnv.setAttribute("name", String(spec.title || "Tabla").slice(0, 60));
+    kids(cnv, NS.a, "extLst").forEach((x) => x.remove());
+    return new XMLSerializer().serializeToString(gf);
+  }
+
+  /* ------------------------------------------------------------ paquete */
+  function relsDoc(rels) {
+    return XML_DECL + `<Relationships xmlns="${NS.pr}">` +
+      rels.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type}" Target="${esc(target)}"/>`).join("") + "</Relationships>";
+  }
+
+  async function findLayout(zip) {
+    for (const name of Object.keys(zip.files)) {
+      if (!/^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(name)) continue;
+      const xml = await zip.file(name).async("string");
+      if (xml.includes(`name="${LAYOUT_NAME}"`)) return name.replace("ppt/", "../");
+    }
+    throw new BuildError(`La plantilla base no tiene el layout "${LAYOUT_NAME}".`);
+  }
+
+  /**
+   * deck: {slides: [{title, subtitle, key_message, source, items: [spec...]}]}
+   * Cada item ya viene como spec resuelto (con title/subtitle finales).
+   */
+  async function build(deck, templates) {
+    if (!deck.slides || !deck.slides.length) throw new BuildError("La presentación no tiene láminas.");
+    const zip = await JSZip.loadAsync(templates.base_pptx, { base64: true });
+    // JSZip crea por defecto entradas de carpeta, que algunos servicios en la nube rechazan
+    const put = (name, data) => zip.file(name, data, { createFolders: false });
+    const layout = await findLayout(zip);
+
+    const pres = parse(await zip.file("ppt/presentation.xml").async("string"));
+    const presRels = parse(await zip.file("ppt/_rels/presentation.xml.rels").async("string"));
+    const types = parse(await zip.file("[Content_Types].xml").async("string"));
+
+    let nextRid = 1 + Math.max(0, ...Array.from(presRels.documentElement.children).map((r) => parseInt(r.getAttribute("Id").replace(/\D/g, ""), 10) || 0));
+    const sldIdLst = pres.getElementsByTagNameNS(NS.p, "sldIdLst")[0];
+    let nextSldId = 1 + Math.max(255, ...Array.from(sldIdLst.children).map((s) => +s.getAttribute("id")));
+
+    const addOverride = (part, type) => {
+      const o = types.createElementNS(NS.ct, "Override");
+      o.setAttribute("PartName", part);
+      o.setAttribute("ContentType", type);
+      types.documentElement.appendChild(o);
+    };
+    const hasDefault = (ext) => Array.from(types.documentElement.children).some((d) => d.localName === "Default" && d.getAttribute("Extension").toLowerCase() === ext);
+    if (!hasDefault("xlsx")) {
+      const d = types.createElementNS(NS.ct, "Default");
+      d.setAttribute("Extension", "xlsx");
+      d.setAttribute("ContentType", CT.xlsx);
+      types.documentElement.insertBefore(d, types.documentElement.firstElementChild);
+    }
+
+    let chartNo = 0;
+    deck.slides.forEach((sdef, si) => {
+      const items = sdef.items || [];
+      if (!items.length) throw new BuildError(`La lámina ${si + 1} no tiene gráficos.`);
+      const tables = items.filter((s) => s.kind === "table");
+      if (tables.length && items.length > 1) throw new BuildError(`Lámina ${si + 1}: una tabla va sola en su lámina.`);
+      if (items.length > 4) throw new BuildError(`La lámina ${si + 1} tiene más de 4 gráficos.`);
+
+      const slideNo = si + 1;
+      const subtitle = (sdef.subtitle || "").trim();
+      const key = (sdef.key_message || "").trim();
+      const source = (sdef.source || "").trim() || mergeSources(items.map((s) => s.source));
+      let shapeId = 2;
+      const shapes = [placeholder(shapeId++, '<p:ph type="title"/>', sdef.title || items[0].slide_title || "", true)];
+      if (key) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="12" sz="half"/>', key));
+      if (subtitle) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="14" sz="half"/>', subtitle));
+      shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source));
+
+      const rels = [["rId1", REL.layout, layout]];
+      const top = CONTENT.top + (subtitle ? SUBTITLE_SHIFT : 0);
+      if (tables.length) {
+        shapes.push(tableFrame(tables[0], templates, shapeId++, top - (subtitle ? 0 : 220000)));
+      } else {
+        boxes(items.length, top).forEach((box, k) => {
+          const spec = items[k];
+          chartNo += 1;
+          const rid = `rId${k + 2}`;
+          rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
+          put(`ppt/charts/chart${chartNo}.xml`, chartPartXml(spec, templates));
+          put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
+          put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec));
+          addOverride(`/ppt/charts/chart${chartNo}.xml`, CT.chart);
+          shapes.push(chartFrame(shapeId++, spec.nombre || spec.id || "Gráfico", rid, box));
+        });
+      }
+
+      const slideXml = XML_DECL +
+        `<p:sld xmlns:a="${NS.a}" xmlns:p="${NS.p}" xmlns:r="${NS.r}"><p:cSld><p:spTree>` +
+        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+        shapes.join("") + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+      put(`ppt/slides/slide${slideNo}.xml`, slideXml);
+      put(`ppt/slides/_rels/slide${slideNo}.xml.rels`, relsDoc(rels));
+      addOverride(`/ppt/slides/slide${slideNo}.xml`, CT.slide);
+
+      const rid = `rId${nextRid++}`;
+      const rel = presRels.createElementNS(NS.pr, "Relationship");
+      rel.setAttribute("Id", rid);
+      rel.setAttribute("Type", REL.slide);
+      rel.setAttribute("Target", `slides/slide${slideNo}.xml`);
+      presRels.documentElement.appendChild(rel);
+      const sid = pres.createElementNS(NS.p, "p:sldId");
+      sid.setAttribute("id", nextSldId++);
+      sid.setAttributeNS(NS.r, "r:id", rid);
+      sldIdLst.appendChild(sid);
+    });
+
+    put("ppt/presentation.xml", serialize(pres));
+    put("ppt/_rels/presentation.xml.rels", serialize(presRels));
+    put("[Content_Types].xml", serialize(types));
+    return zip.generateAsync({
+      type: "blob",
+      compression: "DEFLATE",
+      mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    });
+  }
+
+  global.ValtinPptx = { build, mergeSources, BuildError };
+})(window);

@@ -30,6 +30,22 @@ sube al repositorio):
 Sin credenciales el dashboard funciona igual con los tipos de cambio ya
 guardados; sólo falla el botón "Actualizar" de los gráficos que consultan el BCCh.
 
+## Versión en Claude (artefacto)
+
+El mismo dashboard está publicado como artefacto en claude.ai (carpeta
+`artifact/`): gráficos en vivo, armado de láminas y descarga del `.pptx`, todo
+en el navegador. No consulta fuentes por sí solo; para actualizarlo:
+
+```bash
+python3 dashboard/export_artifact.py --refresh-tcn
+```
+
+recalcula todas las combinaciones de parámetros en `artifact/bundle.json`
+(con las plantillas Valtin adentro) y luego se vuelve a publicar el artefacto.
+`artifact/pptx.js` es el port a JavaScript de `pptx_builder.py`: produce los
+mismos gráficos (XML y planilla embebida) que la versión Python. Las
+presentaciones guardadas viven en la base de datos del artefacto.
+
 ## Uso
 
 - **Tarjetas**: cada gráfico se dibuja con sus datos actuales. "Actualizar"
