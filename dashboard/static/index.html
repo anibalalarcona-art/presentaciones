@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Valtin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">VALTIN CONSULTING</span>
+    <span class="brand-sub">Dashboard de gráficos</span>
+  </div>
+  <div class="topbar-actions">
+    <span id="cbc-status" class="chip">CBC: cargando…</span>
+    <button id="btn-projects" class="btn ghost" title="Completar nombre, inversión total, tipología, origen y etapa de los proyectos">Datos de proyectos</button>
+    <label class="btn primary" title="Lee un Reporte Trimestral Quinquenio de la CBC y actualiza todos sus gráficos">
+      Cargar catastro CBC (PDF)
+      <input id="pdf-input" type="file" accept="application/pdf,.pdf" hidden>
+    </label>
+  </div>
+</header>
+
+<div class="layout">
+  <main id="catalog" class="catalog" aria-live="polite"></main>
+
+  <aside class="deck" aria-label="Presentación">
+    <div class="deck-head">
+      <h2>Presentación</h2>
+      <span id="deck-count" class="muted"></span>
+    </div>
+    <label class="field">
+      <span>Nombre del archivo</span>
+      <input id="deck-name" type="text" placeholder="Presentación Valtin">
+    </label>
+    <div class="row">
+      <label class="field grow">
+        <span>Gráficos por lámina</span>
+        <select id="per-slide">
+          <option value="1">1</option><option value="2">2</option>
+          <option value="3">3</option><option value="4">4</option>
+        </select>
+      </label>
+      <button id="btn-repack" class="btn ghost small" title="Reparte todos los gráficos seleccionados según la cantidad por lámina">Reorganizar</button>
+    </div>
+
+    <div id="slides" class="slides"></div>
+    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>+ Presentación</b> de cada tarjeta.</p>
+
+    <div class="deck-actions">
+      <button id="btn-build" class="btn primary wide">Generar PowerPoint</button>
+      <div class="row presets">
+        <select id="preset-select" aria-label="Presentaciones guardadas"><option value="">Presentaciones guardadas…</option></select>
+        <button id="btn-preset-load" class="btn ghost small">Abrir</button>
+        <button id="btn-preset-save" class="btn ghost small">Guardar</button>
+        <button id="btn-preset-del" class="btn ghost small danger" title="Eliminar la presentación guardada">✕</button>
+      </div>
+      <button id="btn-clear" class="btn ghost small wide">Vaciar presentación</button>
+    </div>
+  </aside>
+</div>
+
+<dialog id="projects-dialog">
+  <form method="dialog" class="dialog-body">
+    <h3>Datos de proyectos del último catastro</h3>
+    <p class="muted">El PDF de la CBC no publica en tabla el nombre corto, la inversión total, la tipología, el origen ni la etapa de cada proyecto. Lo que completes aquí se guarda y se reutiliza en los próximos catastros.</p>
+    <div class="table-wrap"><table id="projects-table" class="edit-table"></table></div>
+    <div class="row end"><button class="btn primary" value="close">Cerrar</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/chartjs-plugin-datalabels.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

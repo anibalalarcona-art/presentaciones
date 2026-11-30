@@ -1,0 +1,100 @@
+{
+ "projects": [
+  {
+   "aliases": [
+    "NUEVA CONCENTRADORA, OBRAS ELÉCTRICAS, ACTUALIZACIÓN MOVIMIENTO…"
+   ],
+   "display": "NUEVA CONCENTRADORA, MINERA ESCONDIDA",
+   "etapa": "Ing. Básica",
+   "origen": "Privada",
+   "tipologia": "Concentrador (celdas de flotación, espesador, secador)",
+   "total": 5850
+  },
+  {
+   "aliases": [
+    "CONTINUIDAD OPERACIONAL MINERA EL ABRA Y DESARROLLO DE PLANTA CO…"
+   ],
+   "display": "CONTINUIDAD OPERACIONAL, MINERA EL ABRA",
+   "etapa": "Ing. Básica",
+   "origen": "Privada",
+   "tipologia": "Planta mineral de cobre sulfurado",
+   "total": 7500
+  },
+  {
+   "aliases": [],
+   "display": "DESARROLLO FUTURO DMH",
+   "etapa": "Ing. Detalle",
+   "origen": "Estatal",
+   "tipologia": "Complejo minero de superficie",
+   "total": 2800
+  },
+  {
+   "aliases": [],
+   "display": "LOS BRONCES INTEGRADO",
+   "etapa": "Construcción",
+   "origen": "Privado",
+   "tipologia": "Complejo minero subterráneo",
+   "total": 3500
+  },
+  {
+   "aliases": [],
+   "display": "PROYECTO SANTO DOMINGO",
+   "etapa": "Ing. Detalle",
+   "origen": "Privado",
+   "tipologia": "Complejo minero de superficie",
+   "total": 2365
+  },
+  {
+   "aliases": [],
+   "display": "CONSTRUCCIÓN LÍNEA 9 METRO S.A.",
+   "etapa": "Construcción",
+   "origen": "Estatal",
+   "tipologia": "Línea de Metro (infraestructura ferroviaria urbana)",
+   "total": 2733
+  },
+  {
+   "aliases": [],
+   "display": "NUEVA CENTINELA",
+   "etapa": "Construcción",
+   "origen": "Privado",
+   "tipologia": "Planta mineral de cobre sulfurado",
+   "total": 4020
+  },
+  {
+   "aliases": [],
+   "display": "PROYECTO MINERO LOBO MARTE",
+   "etapa": "Ing. Básica",
+   "origen": "Privada",
+   "tipologia": "Planta de procesos de otros minerales",
+   "total": 1500
+  },
+  {
+   "aliases": [
+    "EXTENSIÓN VIDA ÚTIL DE MINERA LOS PELAMBRES (EVU)"
+   ],
+   "display": "EXTENSIÓN VIDA ÚTIL, LOS PELAMBRES",
+   "etapa": "Ing. Detalle",
+   "origen": "Privado",
+   "tipologia": "Desarrollo de minas",
+   "total": 2000
+  },
+  {
+   "aliases": [
+    "LÍNEA DE TRANSMISIÓN HVDC KIMAL - LO AGUIRRE"
+   ],
+   "display": "LINEA DE TRANSMISIÓN HVDC KIMAL - LO AGUIRRE",
+   "etapa": "Construcción",
+   "origen": "Privado",
+   "tipologia": "Líneas de transmisión sobre 220V",
+   "total": 1480
+  },
+  {
+   "aliases": [],
+   "display": "MODIFICACIONES OPERACIONALES EN ESCONDIDA",
+   "etapa": "Ing. Detalle",
+   "origen": "Privado",
+   "tipologia": "Concentrador (celdas de flotación, espesador, secador)",
+   "total": 2351
+  }
+ ]
+}
