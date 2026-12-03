@@ -160,39 +160,62 @@ def _horizonte(h):
     return h
 
 
-def monedas_proyeccion():
-    datos = manual.load("fx_proyecciones", {}) or {}
-    if not datos:
-        return []
-    ult = datos[max(datos)]
-    orden = ["USDCLP", "USDBRL", "USDCOP", "USDMXN", "USDARS", "EURUSD", "GBPUSD", "DXY", "USDCNY", "USDJPY",
-             "USDKRW", "USDCAD", "USDSEK", "USDDKK", "USDNOK"]
-    claves = sorted(ult["monedas"], key=lambda k: orden.index(k) if k in orden else 99)
-    return [[k, f"{ult['monedas'][k]['nombre']} ({k})"] for k in claves]
-
-
+ORDEN_FX = ["USDCLP", "USDBRL", "USDCOP", "USDMXN", "USDARS", "EURUSD", "GBPUSD", "DXY", "USDCNY", "USDJPY",
+            "USDKRW", "USDCAD", "USDSEK", "USDDKK", "USDNOK"]
+NOMBRES_FX = {"USDCLP": "Peso chileno", "USDBRL": "Real brasilero", "USDCOP": "Peso colombiano",
+              "USDMXN": "Peso mexicano", "USDARS": "Peso argentino", "EURUSD": "Euro", "GBPUSD": "Libra esterlina",
+              "DXY": "DXY", "USDCNY": "Yuan chino", "USDJPY": "Yen japonés", "USDKRW": "Won coreano",
+              "USDCAD": "Dólar canadiense", "USDSEK": "Corona sueca", "USDDKK": "Corona danesa", "USDNOK": "Corona noruega"}
 SERIES_FX = ["Forward 1 mes", "Forward actual", "Bloomberg 1 mes", "Bloomberg actual"]
 APRECIA = {"EURUSD", "GBPUSD", "DXY"}
 
 
+def monedas_proyeccion():
+    bloques = manual.load("fx_bloques", {}) or {}
+    claves = sorted(bloques, key=lambda k: ORDEN_FX.index(k) if k in ORDEN_FX else 99)
+    return [[k, f"{NOMBRES_FX.get(k, k)} ({k})"] for k in claves]
+
+
+def _bloques(moneda):
+    """Exportación FXFC más reciente y la de ~1 mes antes (la más cercana a 30
+    días atrás, con al menos 20 días de diferencia)."""
+    bl = (manual.load("fx_bloques", {}) or {}).get(moneda)
+    if not bl:
+        raise RuntimeError(f"No hay pronósticos de {moneda} (importa la planilla de Bloomberg).")
+    fechas = sorted(bl)
+    ult = fechas[-1]
+    antes = [f for f in fechas if (d(ult) - d(f)).days >= 20]
+    previa = min(antes, key=lambda f: abs((d(ult) - d(f)).days - 30)) if antes else None
+    return ult, bl[ult], previa, (bl[previa] if previa else None)
+
+
 def proyeccion(moneda="USDCLP"):
-    datos = manual.load("fx_proyecciones", {}) or {}
-    if not datos:
-        raise RuntimeError("No hay proyecciones de tipo de cambio (importa el Excel con la hoja 'Resumen').")
-    fecha = max(datos)
-    blk = datos[fecha]
-    m = blk["monedas"][moneda]
+    """Forward y mediana de analistas (pantalla FXFC de Bloomberg) para el spot
+    y los 4 trimestres siguientes, hoy y hace un mes."""
+    ult, b1, previa, b0 = _bloques(moneda)
+    hz = [h for h in b1["horizontes"] if str(h).upper().startswith("Q")][:4]
+
+    def fila(b, campo):
+        if not b:
+            return [None] * (len(hz) + 1)
+        idx = {h: i for i, h in enumerate(b["horizontes"])}
+        return [b["spot"]] + [b[campo][idx[h]] if h in idx and idx[h] < len(b[campo]) else None for h in hz]
+
+    vals = {"Forward 1 mes": fila(b0, "forward"), "Forward actual": fila(b1, "forward"),
+            "Bloomberg 1 mes": fila(b0, "mediana"), "Bloomberg actual": fila(b1, "mediana")}
     star = "*" if moneda in APRECIA else ""
+    nota_1m = f" (1 mes: dato al {fecha_txt(previa)})" if previa else ""
     return {
         "kind": "chart", "chart_type": "line", "template": "fx_proyeccion",
-        "title": f"{m['nombre']} ({moneda}){star}", "subtitle": "",
+        "title": f"{NOMBRES_FX.get(moneda, moneda)} ({moneda}){star}", "subtitle": "",
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
-        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. Fuente: Bloomberg, al {fecha_txt(fecha)}.",
-        "categories": ["spot"] + [_horizonte(h) for h in blk["horizontes"]],
-        "series": [{"name": s, "values": [r(v, 4) for v in m.get(s, [None] * 5)]} for s in SERIES_FX],
-        "number_format": "#,##0.00" if max(v or 0 for v in m["Forward actual"]) < 100 else "#,##0",
-        "as_of": fecha_txt(fecha), "params": {"moneda": moneda},
-        "axis": axis_bounds(*[m.get(s) or [] for s in SERIES_FX]),
+        "source": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
+                   f"Fuente: Bloomberg (FXFC: forward y mediana de analistas), al {fecha_txt(ult)}{nota_1m}."),
+        "categories": ["spot"] + [_horizonte(h) for h in hz],
+        "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in SERIES_FX],
+        "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
+        "as_of": fecha_txt(ult), "params": {"moneda": moneda},
+        "axis": axis_bounds(*vals.values()),
     }
 
 

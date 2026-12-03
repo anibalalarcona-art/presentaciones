@@ -339,7 +339,11 @@
       const cw = Math.floor((w - gap) / 2), ch = Math.floor((h - gap) / 2);
       return [0, 1, 2, 3].map((i) => [left + (i % 2) * (cw + gap), top + Math.floor(i / 2) * (ch + gap), cw, ch]);
     }
-    throw new BuildError("Una lámina admite entre 1 y 4 gráficos.");
+    if (n === 5 || n === 6) { // grilla de 3 x 2
+      const cw = Math.floor((w - 2 * gap) / 3), ch = Math.floor((h - gap) / 2);
+      return Array.from({ length: n }, (_, i) => [left + (i % 3) * (cw + gap), top + Math.floor(i / 3) * (ch + gap), cw, ch]);
+    }
+    throw new BuildError("Una lámina admite entre 1 y 6 gráficos.");
   }
 
   function mergeSources(texts) {
@@ -356,9 +360,11 @@
 
   function placeholder(id, ph, text, role) {
     const title = role === "slide_title";
-    const font = `<a:latin typeface="${esc(STYLE.font)}"/><a:cs typeface="${esc(STYLE.font)}"/>`;
+    // sin fuente explícita: hereda la del layout Valtin (Verdana); el título,
+    // como en las láminas originales, en negrita y azul de acento
+    const font = STYLE.font ? `<a:latin typeface="${esc(STYLE.font)}"/><a:cs typeface="${esc(STYLE.font)}"/>` : "";
     const fill = title ? '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>' : "";
-    const rpr = `<a:rPr lang="es-CL" sz="${STYLE.sizes[role]}">${fill}${font}</a:rPr>`;
+    const rpr = `<a:rPr lang="es-CL" sz="${STYLE.sizes[role]}"${title ? ' b="1"' : ""}>${fill}${font}</a:rPr>`;
     const para = text ? `<a:p><a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>` : "<a:p/>";
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${title ? "Título" : "Marcador de texto"} ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` +
       `<p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
@@ -542,7 +548,7 @@
       if (!items.length) throw new BuildError(`La lámina ${si + 1} no tiene gráficos.`);
       const tables = items.filter((s) => s.kind === "table");
       if (tables.length && items.length > 1) throw new BuildError(`Lámina ${si + 1}: una tabla va sola en su lámina.`);
-      if (items.length > 4) throw new BuildError(`La lámina ${si + 1} tiene más de 4 gráficos.`);
+      if (items.length > 6) throw new BuildError(`La lámina ${si + 1} tiene más de 6 gráficos.`);
 
       const slideNo = si + 1;
       const subtitle = (sdef.subtitle || "").trim();
@@ -602,5 +608,6 @@
     });
   }
 
-  global.ValtinPptx = { build, mergeSources, BuildError };
+  // boxes() y la geometría también los usa la vista previa de las láminas
+  global.ValtinPptx = { build, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
 })(window);

@@ -71,6 +71,11 @@ def template_style(tid):
         g = ser.getparent().find("c:grouping", NS)
         if g is not None and g.get("val") in ("stacked", "percentStacked"):
             st["stacked"] = True
+        # rótulos de datos: en la serie o, si no los define, en el grupo del gráfico
+        sv = ser.find("c:dLbls/c:showVal", NS)
+        if sv is None:
+            sv = ser.getparent().find("c:dLbls/c:showVal", NS)
+        st["labels"] = sv is not None and sv.get("val") in ("1", "true")
         bd = ser.getparent().find("c:barDir", NS)
         if bd is not None and bd.get("val") == "bar":
             st["horizontal"] = True
@@ -128,6 +133,8 @@ def main():
             "charts": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "charts").glob("*.xml"))},
             "tables": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "tables").glob("*.xml"))},
             "style": style.as_dict(),
+            # fondo del layout "1 Columna" (render del deck base) para la vista previa de las láminas
+            "preview_bg": "data:image/jpeg;base64," + base64.b64encode((TEMPLATES / "preview_bg.jpg").read_bytes()).decode(),
         },
     }
     OUT.parent.mkdir(exist_ok=True)

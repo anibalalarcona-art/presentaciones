@@ -17,18 +17,30 @@ Cómo se calcula cada gráfico: **[METODOLOGIA.md](METODOLOGIA.md)**.
 
 En la página:
 
-- **Temas**: los gráficos se agrupan por tema. El selector "Tema" de cada
-  tarjeta lo mueve a otro tema o a uno nuevo. La organización queda guardada
-  en la página (en Claude, para todos sus usuarios).
+- **Pestañas a la izquierda**: Fiscal, Tipo de cambio, Inflación,
+  Internacionales, Empleo, Inversión y Actividad.
+  - "Mover a pestaña" lleva un gráfico a otra pestaña o a una nueva; también
+    se pueden crear pestañas con "Nuevo tema".
+  - La organización queda guardada en la página (en Claude, para todos sus
+    usuarios).
 - **Selectores** de cada tarjeta: cambian período, moneda, región, base,
   etc.
-- **+ Presentación**: agrega el gráfico al panel derecho.
-  - "Gráficos por lámina" (1 a 4) define cómo se agrupan, y "Reorganizar"
-    reparte de nuevo todo lo agregado.
-  - En cada lámina se editan el título, el subtítulo, el mensaje clave (el
-    círculo azul) y la fuente. En cada gráfico, su título y subtítulo.
+- **Botones de cada gráfico**: "Agregar" lo pone en la lámina activa
+  (marcada en azul en el panel) si tiene espacio; "+ Nueva lámina" lo pone
+  en una lámina nueva. Un clic en una lámina la deja activa.
+- **Gráficos por lámina**: cada lámina tiene sus botones 1 a 6. Si se baja
+  la cantidad, lo que sobra pasa a láminas nuevas. Arriba se elige la
+  cantidad para las láminas nuevas, y "Reorganizar" reparte todo de nuevo.
+- **Vista previa**: cada lámina se ve como saldrá en PowerPoint (fondo
+  Valtin, títulos, fuente y gráficos en su posición real). "Ver
+  presentación" las muestra en grande.
+- En cada lámina se editan el título, el subtítulo, el mensaje clave (el
+  círculo azul) y la fuente; en cada gráfico, su título y subtítulo.
 - **Generar PowerPoint**: descarga el `.pptx`. "Guardar" deja la selección
   como presentación reutilizable.
+- **Tipografía**: la original de las láminas Valtin (Verdana en los textos,
+  Arial en los gráficos, la propia de cada tabla). `style.FONT` permite
+  imponer otra.
 
 ## Actualizar los datos
 
@@ -54,13 +66,22 @@ Para ENAP también se necesita el OCR `tesseract-ocr` con idioma español
 
 Hay dos fuentes que se cargan a mano:
 
-- **Datos de Bloomberg**: los Excel de trabajo, con las mismas hojas de
-  siempre ("Oil", "Gráfico fwr", "Resumen", "Hormuz", "PIB 2027",
-  "Combustibles"). Se cargan así:
+- **Datos de Bloomberg**: la planilla única
+  `bloomberg/Datos Bloomberg - Dashboard Valtin.xlsx` (la genera
+  `bloomberg_excel.py`). Trae una pestaña por gráfico:
+  - Brent y Ormuz con las mismas fórmulas BDH/BDP de los Excel de trabajo;
+  - IPC forwards y PIB consenso para pegar;
+  - una pestaña por moneda para pegar la exportación de FXFC.
+
+  Se refresca en un PC con Bloomberg, se guarda y se carga así:
 
   ```bash
-  python3 dashboard/update.py --excel "Gráficos 13112026.xlsx"
+  python3 dashboard/update.py --excel "Datos Bloomberg - Dashboard Valtin.xlsx"
   ```
+
+  También se siguen leyendo los Excel de trabajo antiguos (hojas "Oil",
+  "Gráfico fwr", "Resumen", "Hormuz", "PIB 2027", "Combustibles" y las
+  hojas por moneda).
 
 - **Catastro CBC nuevo**:
 

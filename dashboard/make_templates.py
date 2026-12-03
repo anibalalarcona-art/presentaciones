@@ -157,11 +157,13 @@ AFTER = {
 
 
 def set_run_font(rpr, size=None, bold=None):
-    """Fuente única (latin y cs) y, si se indica, tamaño y negrita."""
+    """Tamaño y negrita (si se indican) y, si style.FONT lo pide, fuente única."""
     if size:
         rpr.set("sz", str(size))
     if bold is not None:
         rpr.set("b", "1" if bold else "0")
+    if not style.FONT:  # se conserva la tipografía original de la plantilla
+        return
     for tag in ("latin", "cs"):
         el = rpr.find(f"a:{tag}", NS)
         if el is None:
@@ -222,6 +224,9 @@ BASE_FONT_PARTS = re.compile(r"ppt/(theme|slideMasters|slideLayouts|notesMasters
 
 def normalize_base(path):
     """Tema, masters y layouts del deck base con la fuente única."""
+    if not style.FONT:  # tipografía original del deck
+        return
+
     def fix(m):
         return m.group(0) if m.group(2).startswith("+") else f'<a:{m.group(1)} typeface="{style.FONT}"/>'
 

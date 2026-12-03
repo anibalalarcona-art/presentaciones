@@ -58,7 +58,12 @@ def _curvas_brent():
 
 
 def brent(desde="2018-01"):
-    hist = {d(k).replace(day=1): v for k, v in series.bcch(S_BRENT).items()}
+    # histórico: cierre de mes de Bloomberg (CO1 Comdty) si está cargado; si no, promedio mensual del BCCh
+    bbg = manual.load("brent_historico", {}) or {}
+    if bbg:
+        hist, fuente_hist = {d(k): v for k, v in bbg.items()}, "Brent: cierre de mes (Bloomberg, CO1)"
+    else:
+        hist, fuente_hist = {d(k).replace(day=1): v for k, v in series.bcch(S_BRENT).items()}, "Brent: promedio mensual (BCCh)"
     curvas, fechas = _curvas_brent()
     fin = max([max(d(k) for k in curvas[f]) for f in fechas] + [max(hist)])
     meses, m = [], d(f"{desde}-01")
@@ -73,8 +78,7 @@ def brent(desde="2018-01"):
         "kind": "chart", "chart_type": "line", "template": "brent_futuros",
         "title": "Precio petróleo Brent y futuros (US$/bbl)", "subtitle": "",
         "slide_title": "Futuros petróleo",
-        "source": (f"Brent: promedio mensual (BCCh). Futuros: Bloomberg, al {fecha_txt(fechas[0])}."
-                   if fechas else "Fuente: BCCh."),
+        "source": f"{fuente_hist}. Futuros: Bloomberg, al {fecha_txt(fechas[0])}." if fechas else f"{fuente_hist}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses], "series": sers,
         "number_format": "0.0", "as_of": f"Brent {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
     }

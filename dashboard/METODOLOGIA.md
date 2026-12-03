@@ -136,8 +136,17 @@ Gráficos:
 - **Tabla de variaciones**: spot y variación a 1 semana, 1, 3, 6 y 12 meses
   y en el año, contra el último dato en o antes de cada fecha. Va en rojo si
   la moneda se deprecia frente al dólar y en azul si se aprecia.
-- **Proyecciones** (Bloomberg, manual: hoja "Resumen"): forward y mediana de
-  analistas, actual y de hace un mes, spot + 4 trimestres (Q4 26 → dic-26).
+- **Proyecciones** (Bloomberg, pantalla FXFC exportada a Excel; una pestaña
+  por moneda en la planilla de Bloomberg):
+  - de cada exportación se guardan la fecha, los horizontes, la mediana de
+    analistas, el forward y el spot (`data/manual/fx_bloques.json`);
+  - el gráfico usa la exportación más reciente ("actual") y la más cercana a
+    30 días antes ("1 mes"), para el spot y los 4 trimestres siguientes
+    (Q4 26 → dic-26);
+  - validado contra la hoja "Resumen": el forward actual, el de hace un mes
+    y la mediana actual calzan exacto. La "Bloomberg 1 mes" de esa hoja
+    estaba escrita a mano y no coincidía con la exportación del 13-oct
+    (969 vs 940 en dic-26); ahora sale de la exportación.
 - **TCR** (BIS `WS_EER`, real, canasta amplia, mensual):
   - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan
     como unidades por dólar, para que un aumento indique depreciación. Europa,
@@ -165,8 +174,11 @@ Gráficos:
 
 **Brent y futuros**:
 
-- Histórico: BCCh `F019.PPB.PRE.41AB.M` (**promedio** mensual; el Excel usaba
-  el cierre de mes de Bloomberg).
+- Histórico: cierre de mes de Bloomberg (`CO1 Comdty`, BDH mensual, como en
+  la hoja "Oil"). Si no está cargado, se usa el promedio mensual del BCCh
+  (`F019.PPB.PRE.41AB.M`).
+- Curva de futuros en la planilla de Bloomberg: contratos genéricos
+  `CO1`…`CO40 Comdty` (PX_LAST y FUT_MONTH_YR, el mes de cada contrato).
 - Futuros: curvas de Bloomberg (manual: hoja "Oil", columnas C/D/E con la
   fecha en la fila 3). Se muestran la última, la de ~1 mes antes y la más
   antigua guardada.

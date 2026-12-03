@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""
+Genera la planilla única con TODO lo que el dashboard toma de Bloomberg:
+    dashboard/bloomberg/Datos Bloomberg - Dashboard Valtin.xlsx
+
+Una pestaña por gráfico. Donde los Excel de trabajo tenían fórmulas de
+Bloomberg se usan las mismas (tickers y opciones de BDH); donde pegaban
+valores desde una pantalla de Bloomberg, la pestaña trae el último dato como
+ejemplo y el lugar exacto donde pegar. Se refresca en un PC con Bloomberg
+(Bloomberg > Refresh Workbook), se guarda y se carga con:
+    python3 dashboard/update.py --excel "Datos Bloomberg - Dashboard Valtin.xlsx"
+
+Uso:
+    python3 dashboard/bloomberg_excel.py
+"""
+import datetime
+import sys
+from pathlib import Path
+
+import openpyxl
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import manual  # noqa: E402
+from charts.cambiario import NOMBRES_FX, ORDEN_FX  # noqa: E402
+
+OUT = ROOT / "bloomberg" / "Datos Bloomberg - Dashboard Valtin.xlsx"
+REF_FX = ROOT / "referencias" / "Graficos 13112026.xlsx"
+
+AZUL = PatternFill("solid", fgColor="0334CE")
+CELESTE = PatternFill("solid", fgColor="EDEFFE")
+AMARILLO = PatternFill("solid", fgColor="FFF2CC")
+BLANCO_B = Font(bold=True, color="FFFFFF")
+B = Font(bold=True)
+GRIS = Font(italic=True, color="666666")
+FECHA = "dd-mm-yyyy"
+
+
+def titulo(ws, texto, nota):
+    ws["A1"].value = None
+    ws.sheet_properties.tabColor = "0334CE"
+    return texto, nota
+
+
+def cabecera(ws, fila, textos, col0=1):
+    for i, t in enumerate(textos):
+        c = ws.cell(row=fila, column=col0 + i, value=t)
+        c.font, c.fill = BLANCO_B, AZUL
+
+
+def anchos(ws, w):
+    for i, x in enumerate(w, 1):
+        ws.column_dimensions[get_column_letter(i)].width = x
+
+
+# ------------------------------------------------------------------ pestañas
+def hoja_instrucciones(wb):
+    ws = wb.active
+    ws.title = "Instrucciones"
+    ws["A1"] = "Datos de Bloomberg para el Dashboard Valtin"
+    ws["A1"].font = Font(bold=True, size=14, color="0334CE")
+    pasos = [
+        "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
+        "2. Pestañas con fórmulas (Brent, Ormuz): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
+        "3. Pestañas para pegar (celdas amarillas): reemplazar con el dato nuevo, como se indica en cada una.",
+        "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
+        "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
+    ]
+    for i, t in enumerate(pasos, 3):
+        ws.cell(row=i, column=1, value=t)
+    fila = 10
+    cabecera(ws, fila, ["Pestaña", "Gráfico del dashboard", "Contenido", "Cómo se actualiza", "Tickers / pantalla"])
+    filas = [
+        ("Brent", "Brent y curvas de futuros", "Histórico mensual (cierre) y curva de futuros",
+         "Fórmulas: Refresh", "CO1 Comdty (BDH mensual); CO1..CO40 Comdty (BDP PX_LAST, FUT_MONTH_YR)"),
+        ("Ormuz", "Buques en el Estrecho de Ormuz", "Buques diarios este→oeste y oeste→este",
+         "Fórmulas: Refresh", "TRHECCCD Index, TRHWCCCD Index (BDH diario)"),
+        ("IPC forwards", "IPC efectivo y forwards; tabla de forwards", "Variación mensual del IPC implícita en los forwards",
+         "Pegar la curva (meses y var. % m/m) en A4:B; C1 queda con la fecha de hoy", "Misma fuente que la hoja FRW / Gráfico fwr"),
+        ("PIB consenso", "Proyecciones de crecimiento del PIB", "Consenso Bloomberg, FMI e IPoM por mes",
+         "Agregar una fila por mes (Bloomberg; FMI e IPoM cuando publican)", "Consenso de economistas Bloomberg (ECFC)"),
+    ] + [(f"FX {p}", "Proyección de tipo de cambio y forwards", f"{NOMBRES_FX[p]}: mediana de analistas y forward",
+          "Exportar FXFC a Excel y pegar en A1 (reemplaza todo)", f"FXFC {p}") for p in ORDEN_FX]
+    for i, f in enumerate(filas, fila + 1):
+        for j, v in enumerate(f, 1):
+            ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
+    ws.cell(row=fila + len(filas) + 2, column=1,
+            value="No se incluyen paridades, tipo de cambio nominal ni TCR: el dashboard los toma del Banco Central y del BIS.").font = GRIS
+    anchos(ws, [16, 38, 44, 48, 52])
+
+
+def hoja_brent(wb):
+    ws = wb.create_sheet("Brent")
+    # histórico: misma fórmula que la hoja "Oil"
+    ws["A1"], ws["B1"] = "Start Date", datetime.date(2018, 1, 1)
+    ws["A2"] = "End Date"
+    ws["B3"], ws["B4"], ws["A6"], ws["B6"] = "Brent", "CO1 Comdty", "Dates", "PX_LAST"
+    ws["B1"].number_format = FECHA
+    ws["B5"] = '=_xll.BFieldInfo(B$6)'
+    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=120")'
+    for r in range(7, 140):
+        ws.cell(row=r, column=1).number_format = FECHA
+    # curva de futuros: contratos genéricos
+    ws["E3"] = "Curva de futuros del Brent (contratos genéricos)"
+    ws["E3"].font = B
+    ws["E4"], ws["F4"] = "Fecha del dato", "=TODAY()"
+    ws["F4"].number_format = FECHA
+    cabecera(ws, 6, ["n", "Ticker", "Contrato", "PX_LAST"], col0=5)
+    for i in range(1, 41):
+        r = 6 + i
+        ws.cell(row=r, column=5, value=i)
+        ws.cell(row=r, column=6, value=f'="CO"&E{r}&" Comdty"')
+        ws.cell(row=r, column=7, value=f'=_xll.BDP(F{r},"FUT_MONTH_YR")')
+        ws.cell(row=r, column=8, value=f'=_xll.BDP(F{r},"PX_LAST")')
+    anchos(ws, [12, 10, 2, 2, 14, 14, 12, 10])
+
+
+def hoja_ormuz(wb):
+    ws = wb.create_sheet("Ormuz")
+    # misma estructura y fórmulas que la hoja "Hormuz"
+    ws["A1"], ws["B1"] = "Start Date", "=TODAY()-760"
+    ws["A2"] = "End Date"
+    ws["B1"].number_format = FECHA
+    ws["B3"], ws["C3"], ws["D3"] = "Este a Oeste", "Oeste a Este", "Total"
+    ws["B4"], ws["C4"] = "TRHECCCD Index", "TRHWCCCD Index"
+    ws["B5"], ws["C5"] = '=_xll.BFieldInfo(B$6)', '=_xll.BFieldInfo(C$6)'
+    ws["A6"], ws["B6"], ws["C6"] = "Dates", "PX_LAST", "PX_LAST"
+    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","CDR=5D","Days=A","Dts=S","cols=2;rows=760")'
+    ws["C7"] = '=_xll.BDH(C$4,C$6,$B1,$B2,"Dir=V","CDR=5D","Days=A","Dts=H","cols=1;rows=760")'
+    for r in range(7, 800):
+        ws.cell(row=r, column=1).number_format = FECHA
+        ws.cell(row=r, column=4, value=f'=IF(B{r}="","",B{r}+C{r})')
+    anchos(ws, [12, 16, 16, 10])
+
+
+def hoja_ipc(wb):
+    ws = wb.create_sheet("IPC forwards")
+    ws["A1"], ws["C1"] = "Fecha del dato", "=TODAY()"
+    ws["C1"].number_format = FECHA
+    ws["A2"] = "Pegar en A4:B la curva de Bloomberg: mes y variación % mensual implícita (igual que en la hoja FRW)."
+    ws["A2"].font = GRIS
+    cabecera(ws, 3, ["Mes", "Var. %, m/m"])
+    curvas = manual.load("ipc_forwards", {}) or {}
+    if curvas:
+        ult = curvas[max(curvas)]
+        meses = sorted(k for k, v in ult.items() if v < 20)  # sin el ancla (nivel del índice)
+        for i, m in enumerate(meses, 4):
+            ws.cell(row=i, column=1, value=datetime.date.fromisoformat(m)).number_format = "mmm-yy"
+            ws.cell(row=i, column=2, value=ult[m]).number_format = "0.000"
+    for r in range(4, 40):
+        for c in (1, 2):
+            ws.cell(row=r, column=c).fill = AMARILLO
+    anchos(ws, [14, 14, 12])
+
+
+def hoja_pib(wb):
+    ws = wb.create_sheet("PIB consenso")
+    datos = manual.load("pib_proyecciones", {}) or {}
+    ano = max(datos) if datos else str(datetime.date.today().year + 1)
+    ws["A1"], ws["B1"] = "Año proyectado", int(ano)
+    ws["A2"] = ("Una fila por mes. Bloomberg: consenso de economistas (ECFC). FMI: WEO (abr/oct) y Article IV (jul). "
+                "BCCh: punto medio del rango del IPoM. La EEE la toma el dashboard del Banco Central.")
+    ws["A2"].font = GRIS
+    cabecera(ws, 3, ["Mes", "Bloomberg", "FMI", "BCCh (IPoM)"])
+    for i, (m, v) in enumerate(sorted(datos.get(ano, {}).items()), 4):
+        ws.cell(row=i, column=1, value=datetime.date.fromisoformat(m)).number_format = "mmm-yy"
+        for j, k in enumerate(["Bloomberg", "FMI", "BCCh"], 2):
+            if v.get(k) is not None:
+                ws.cell(row=i, column=j, value=v[k])
+    ult = 4 + len(datos.get(ano, {}))
+    for r in range(ult, ult + 6):
+        for c in range(1, 5):
+            ws.cell(row=r, column=c).fill = AMARILLO
+    anchos(ws, [12, 12, 10, 12])
+
+
+def hojas_fx(wb):
+    """Una pestaña por par con la última exportación FXFC (como ejemplo del formato)."""
+    ref = openpyxl.load_workbook(REF_FX, read_only=True, data_only=True)
+    por_par = {}
+    for name in ref.sheetnames:
+        filas = [list(r) for r in ref[name].iter_rows(max_col=13, values_only=True)]
+        if filas and filas[0] and filas[0][0] == "Forecast":
+            inicios = [i for i, r in enumerate(filas) if r and r[0] == "Forecast"]
+            por_par[filas[0][1]] = filas[inicios[-1]:]  # último bloque exportado
+    for par in ORDEN_FX:
+        ws = wb.create_sheet(f"FX {par}")
+        for i, fila in enumerate(por_par.get(par, [["Forecast", par]]), 1):
+            for j, v in enumerate(fila, 1):
+                if v is not None:
+                    ws.cell(row=i, column=j, value=v)
+        ws.sheet_properties.tabColor = "FFC000"
+        anchos(ws, [34, 12, 28, 4] + [10] * 9)
+
+
+def main():
+    wb = openpyxl.Workbook()
+    hoja_instrucciones(wb)
+    hoja_brent(wb)
+    hoja_ormuz(wb)
+    hoja_ipc(wb)
+    hoja_pib(wb)
+    hojas_fx(wb)
+    OUT.parent.mkdir(exist_ok=True)
+    wb.save(OUT)
+    print(f"{OUT.relative_to(ROOT.parent)}: {len(wb.sheetnames)} pestañas")
+
+
+if __name__ == "__main__":
+    main()

@@ -4,11 +4,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: herramienta interna de una consultora económica
-   IDEA la mesa de armado de un deck Valtin: catálogo a la izquierda, láminas a la derecha
-   PICTURE los propios gráficos, en vivo y con el formato del deck
-   COLOUR blanco, tinta azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
-   TYPE Poppins (la del deck) para todo
-   LAYOUT laptop: catálogo 1fr + panel de presentación 400px pegajoso; teléfono: catálogo y luego panel */
+   IDEA la mesa de armado de un deck Valtin: temas a la izquierda, gráficos al centro, láminas a la derecha
+   PICTURE los propios gráficos y las láminas tal como saldrán en PowerPoint
+   COLOUR blanco, azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
+   TYPE Poppins en la interfaz; en las láminas, las del deck (Verdana y Arial)
+   LAYOUT laptop: pestañas 190px + gráficos 1fr + presentación 440px; teléfono: pestañas en fila, luego gráficos y presentación */
 /* colores sin light-dark() para que funcione también en Safari antiguos */
 :root{color-scheme:light;
   --bg:#f4f6fb;--card:#ffffff;--ink:#1d2433;--muted:#5d6679;--line:#e1e5ef;--soft:#edeffe;
@@ -45,17 +45,28 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .btn.small{padding:4px 10px;font-size:13px;min-height:32px}
 .btn.wide{width:100%}
 .btn.danger{color:var(--red)}
-.btn:disabled{opacity:.55;cursor:progress}
-.btn:focus-visible,input:focus-visible,select:focus-visible,.icon:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;padding-block:20px 40px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));align-items:start}
-.catalog{display:flex;flex-direction:column;gap:22px}
-.group-title{margin:4px 0 10px;font-size:15px;font-weight:600;color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:16px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.icon:focus-visible,.tab:focus-visible,.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* ---- tres columnas: pestañas | gráficos | presentación ---- */
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr) 440px;gap:20px;padding-block:20px 40px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));align-items:start}
+.tabs{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);display:flex;flex-direction:column;gap:4px}
+.tab{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:8px;padding:9px 12px;background:transparent;color:var(--ink);cursor:pointer;font-weight:500}
+.tab:hover{background:var(--soft)}
+.tab.active{background:var(--blue);color:var(--blue-ink)}
+.tab .count{font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}
+.tabs-new{display:flex;gap:4px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.tabs-new input{flex:1;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:var(--card);font-size:13px}
+.catalog-col{display:flex;flex-direction:column;gap:12px}
+.tab-title{display:flex;align-items:center;gap:10px;margin:0;font-size:20px;color:var(--ink)}
+.vacio{margin:0;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column}
 .card.wide{grid-column:1/-1}
-.card-head{padding:12px 14px 2px}
+.card-head{padding:12px 14px 2px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .card-head h3{margin:0;font-size:15px;font-weight:600}
 .card-head .src{font-size:12px;color:var(--muted)}
+.card-add{display:flex;gap:6px;flex-shrink:0}
 .card-title-preview{padding:2px 14px 0;font-size:13px;color:var(--muted)}
 .card-body{padding:8px 14px;position:relative}
 .chart-box{position:relative;height:300px}
@@ -63,40 +74,41 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .card-foot{margin-top:auto;padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .params{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto}
 .params label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
-.params select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-width:90px;background:var(--card);min-height:32px}
+.params select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-width:90px;max-width:220px;background:var(--card);min-height:32px}
+.nuevo-tema{display:inline-flex;gap:4px;align-items:center}
+.nuevo-tema input{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--card);font-size:13px;width:140px}
 .stamp{font-size:12px;color:var(--muted);width:100%}
 .stamp.err{color:var(--red)}
 .table-scroll{overflow-x:auto}
-.vtable{width:100%;border-collapse:collapse;font:13px/1.35 "Times New Roman",Times,serif}
+.vtable{width:100%;border-collapse:collapse;font-size:12.5px}
 .vtable th{background:#0070c0;color:#fff;text-align:left;padding:6px;font-weight:600}
 .vtable td{padding:5px 6px;border-bottom:1px solid var(--line)}
 .vtable .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .vtable td.missing{color:var(--red);font-weight:600}
 .vtable tr.section td{background:var(--soft);font-weight:700;color:var(--ink)}
 .vtable tr.bold td{font-weight:700}
-.main-col{display:flex;flex-direction:column;gap:14px}
-.temas-nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.tema-link{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13px}
-.tema-link:hover{border-color:var(--blue)}
-.tema-link .count{font-size:11px;color:var(--muted)}
-.nuevo-tema-nav,.nuevo-tema{display:inline-flex;gap:4px;align-items:center}
-.nuevo-tema-nav input,.nuevo-tema input{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--card);font-size:13px;width:150px}
-.tema{scroll-margin-top:84px}
-.group-title{display:flex;align-items:center;gap:8px}
-.vacio{margin:0 0 8px}
-.tema-sel select{max-width:190px}
+
+/* ---- panel de presentación ---- */
 .deck{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:12px}
-.deck-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.deck-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .deck-head h2{margin:0;font-size:18px;color:var(--blue)}
 .field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .field input,.field select{border:1px solid var(--line);border-radius:7px;padding:7px 8px;color:var(--ink);background:var(--card);font-size:14px}
-.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grow{flex:1}
 .muted{color:var(--muted)}
 .center{text-align:center}
-.slides{display:flex;flex-direction:column;gap:10px}
-.slide{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px}
-.slide-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);background:var(--card);padding:4px 0;width:32px;min-height:30px;cursor:pointer;font-variant-numeric:tabular-nums;font-size:13px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--blue);color:var(--blue-ink);font-weight:600}
+.seg-label{font-size:12px;color:var(--muted)}
+.slides{display:flex;flex-direction:column;gap:12px}
+.slide{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px;cursor:default}
+.slide.activa{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.slide-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.slide-head b{color:var(--ink)}
+.slide-head .activa-tag{color:var(--blue);font-weight:600}
 .slide-tools{display:flex;gap:2px}
 .icon{border:0;background:transparent;cursor:pointer;padding:4px 8px;border-radius:5px;color:var(--muted);min-width:30px;min-height:30px}
 .icon:hover{background:var(--soft);color:var(--ink)}
@@ -108,19 +120,39 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .item-head>span:first-child{flex:1}
 .item-head .slide-tools{flex-shrink:0}
 .item input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
-.preview{display:grid;gap:4px;background:var(--card);border:1px dashed var(--line);border-radius:6px;padding:5px;height:64px}
-.preview div{background:var(--soft);border-radius:3px;display:grid;place-items:center;font-size:10px;color:var(--blue);text-align:center;padding:2px;overflow:hidden}
-.preview.n2{grid-template-columns:1fr 1fr}
-.preview.n3{grid-template-columns:1fr 1fr 1fr}
-.preview.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .deck-actions{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .presets select{flex:1;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--card);min-height:32px}
 .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:8px;padding:8px 10px}
-.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:min(560px,90vw);z-index:50}
+
+/* ---- lámina Valtin (vista previa): 960 x 540 "puntos", escalada ---- */
+.sl-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
+.sl{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:#fff center/100% 100% no-repeat;color:#000;font-family:Verdana,Geneva,sans-serif}
+.sl-t{position:absolute;display:flex;overflow:hidden;line-height:1.15}
+.sl-title{align-items:center;color:#0334ce;font-weight:700;font-size:20px}
+.sl-sub{align-items:center;font-size:14px}
+.sl-key{align-items:center;color:#fff;font-size:14px}
+.sl-src{align-items:flex-start;font-size:10px;padding-top:4px}
+.sl-box{position:absolute}
+.sl-box canvas{display:block}
+.sl-table{position:absolute;font-family:Arial,Helvetica,sans-serif}
+.sl-table table{border-collapse:collapse;width:100%;font-size:9px;line-height:1.1}
+.sl-table th{background:#0070c0;color:#fff;padding:2px 4px;text-align:right}
+.sl-table th:first-child{text-align:left}
+.sl-table td{padding:1px 4px;border-bottom:1px solid #e3e3e3;color:#121212}
+.sl-table tr.section td{background:#969696;font-weight:700}
+.sl-table tr.bold td{font-weight:700}
+.sl-table .num{text-align:right}
+.viewer{position:fixed;inset:0;z-index:60;background:rgba(10,14,30,.95);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.viewer-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:1100px;margin:0 auto 14px;color:#fff;z-index:1}
+.viewer-head h2{margin:0;font-size:18px}
+.viewer-list{display:flex;flex-direction:column;gap:22px;max-width:1100px;margin:0 auto}
+.viewer-list .sl-num{color:#c9d3ff;font-size:13px;margin-bottom:6px}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:min(560px,90vw);z-index:80}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--red);color:#fff}
-@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.deck{position:static;max-height:none}}
-@media (max-width:600px){.topbar{position:static}.deck{top:0}.layout,.topbar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}}
+@media (max-width:1280px){.layout{grid-template-columns:170px minmax(0,1fr) 380px}}
+@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.tabs{position:static;flex-direction:row;flex-wrap:wrap}.tab{width:auto}.tabs-new{border-top:0;margin-top:0;padding-top:0}.deck{position:static;max-height:none}}
+@media (max-width:600px){.topbar{position:static}.layout,.topbar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}.card-head{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 
@@ -136,7 +168,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <summary>¿Cómo se actualiza?</summary>
       <div class="how-body">
         <p>Las fuentes públicas (Banco Central, INE, BIS, ENAP y el catastro CBC) se consultan directamente: pídele a Claude en el chat que actualice el dashboard y se recalculan todos los gráficos en esta misma página.</p>
-        <p>Los datos de Bloomberg (futuros, forwards, proyecciones de tipo de cambio y de PIB, Ormuz) se cargan desde tu Excel de trabajo: súbelo al chat con las mismas hojas de siempre.</p>
+        <p>Los datos de Bloomberg vienen de la planilla "Datos Bloomberg - Dashboard Valtin.xlsx": refréscala en un PC con Bloomberg y súbela al chat.</p>
         <p class="muted">Datos cargados a mano:</p>
         <ul id="st-manual" class="muted"></ul>
       </div>
@@ -145,42 +177,44 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 </header>
 
 <div class="layout">
-  <div class="main-col">
-  <nav id="temas-nav" class="temas-nav" aria-label="Temas"></nav>
-  <main id="catalog" class="catalog" aria-live="polite">
-    <p class="muted">Cargando gráficos…</p>
+  <nav class="tabs" aria-label="Temas">
+    <div id="tabs" role="tablist" aria-orientation="vertical"></div>
+    <div class="tabs-new">
+      <input id="nt-nav" type="text" placeholder="Nuevo tema" aria-label="Nombre del tema nuevo">
+      <button id="btn-nuevo-tema" class="btn ghost small" type="button">Crear</button>
+    </div>
+  </nav>
+
+  <main class="catalog-col" aria-live="polite">
+    <h2 id="tab-title" class="tab-title">Cargando gráficos…</h2>
+    <div id="catalog" class="cards"></div>
   </main>
-  </div>
 
   <aside class="deck" aria-label="Presentación">
     <div class="deck-head">
       <h2>Presentación</h2>
       <span id="deck-count" class="muted"></span>
+      <button id="btn-ver" class="btn ghost small" type="button">Ver presentación</button>
     </div>
     <label class="field">
       <span>Nombre del archivo</span>
       <input id="deck-name" type="text" placeholder="Presentación Valtin">
     </label>
     <div class="row">
-      <label class="field grow">
-        <span>Gráficos por lámina</span>
-        <select id="per-slide">
-          <option value="1">1</option><option value="2">2</option>
-          <option value="3">3</option><option value="4">4</option>
-        </select>
-      </label>
-      <button id="btn-repack" class="btn ghost small" type="button" title="Reparte todos los gráficos según la cantidad por lámina">Reorganizar</button>
+      <span class="seg-label">Gráficos por lámina nueva</span>
+      <div id="per-slide" class="seg" role="group" aria-label="Gráficos por lámina nueva"></div>
+      <button id="btn-repack" class="btn ghost small" type="button" title="Reparte todos los gráficos con esa cantidad por lámina">Reorganizar</button>
     </div>
 
     <div id="slides" class="slides"></div>
-    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>+ Presentación</b> de cada tarjeta.</p>
+    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>Agregar</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
 
     <div class="deck-actions">
       <button id="btn-build" class="btn primary wide" type="button">Generar PowerPoint</button>
       <div class="row presets">
         <select id="preset-select" aria-label="Presentaciones guardadas"><option value="">Presentaciones guardadas…</option></select>
         <button id="btn-preset-load" class="btn ghost small" type="button">Abrir</button>
-        <button id="btn-preset-del" class="btn ghost small danger" type="button" title="Eliminar la presentación guardada">✕</button>
+        <button id="btn-preset-del" class="btn ghost small danger" type="button" title="Eliminar la presentación guardada" aria-label="Eliminar la presentación guardada">✕</button>
       </div>
       <div class="row">
         <input id="preset-name" class="grow" type="text" placeholder="Nombre para guardar" aria-label="Nombre para guardar la presentación" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--card)">
@@ -190,6 +224,17 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <button id="btn-clear" class="btn ghost small wide" type="button">Vaciar presentación</button>
     </div>
   </aside>
+</div>
+
+<div id="viewer" class="viewer" hidden role="dialog" aria-label="Vista previa de la presentación">
+  <div class="viewer-head">
+    <h2 id="viewer-title">Vista previa</h2>
+    <div class="row">
+      <button id="btn-build-2" class="btn primary small" type="button">Generar PowerPoint</button>
+      <button id="btn-cerrar" class="btn small" type="button">Cerrar</button>
+    </div>
+  </div>
+  <div id="viewer-list" class="viewer-list"></div>
 </div>
 
 <div id="toast" class="toast" role="status"></div>
