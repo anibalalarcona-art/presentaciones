@@ -47,12 +47,16 @@ En la página:
   vaciar.
 - **Vista previa**: cada lámina se ve como saldrá en PowerPoint (fondo
   Valtin, títulos, fuente y gráficos en su posición real), en alta
-  resolución: la lámina se escala con `zoom` (el navegador vuelve a dibujar
-  textos y gráficos al tamaño final; con `transform` Safari se veía
-  borroso), los gráficos se pintan a la densidad de la pantalla por la
-  escala (mín. 2×, también en las tarjetas) y se repintan si cambia el
-  tamaño, y los fondos son PNG de las plantillas (`render_fondos.py`:
-  4800 px de ancho la lámina, 400 ppp el informe).
+  resolución:
+  - textos, tablas y fondo se escalan con `zoom`, que los vuelve a dibujar
+    al tamaño final (con `transform`, Safari los agrandaba borrosos);
+  - los gráficos van en una capa aparte, del tamaño real en pantalla, y se
+    pintan a la densidad de la pantalla por la escala (mín. 2×, también en
+    las tarjetas). Si cambia el tamaño, se vuelven a pintar;
+  - al pasar el mouse se ven las cifras, también en las vistas previas;
+  - las páginas del informe se muestran de a una, hasta 920 px de ancho;
+  - los fondos son PNG de las plantillas (`render_fondos.py`: 4800 px de
+    ancho la lámina, 400 ppp el informe).
 - Los gráficos de la presentación llevan **fondo blanco** propio, así el
   fondo de la lámina no se ve detrás de los gráficos chicos (p.ej. las
   proyecciones de tipo de cambio).

@@ -150,7 +150,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .preview-head .muted{font-size:13px}
 .preview-list{display:flex;flex-direction:column;gap:26px;max-width:1240px;margin:0 auto}
 .preview-list .sl-num,.pages .sl-num{color:var(--muted);font-size:13px;margin-bottom:6px}
-.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(560px,100%),1fr));gap:26px;max-width:1600px;margin:0 auto}
+.pages{display:grid;grid-template-columns:minmax(0,920px);justify-content:center;gap:30px;margin:0 auto}  /* una página por fila, grande: el texto del informe se lee a tamaño real */
 .preview-empty{max-width:640px;margin:40px auto;text-align:center;color:var(--muted)}
 
 /* ---- página del informe (vista previa): 720 x 960 px = 7,5" x 10" a 96 ppp, escalada ---- */
@@ -167,6 +167,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .inf-med{position:absolute;left:-30000px;top:0;visibility:hidden;pointer-events:none}
 .pg-box{position:absolute}
 .pg-box canvas{display:block}
+.prev-capa{position:absolute;inset:0;pointer-events:none}
+.prev-capa>div{pointer-events:auto}
+.prev-cv{display:block;width:100%!important;height:100%!important}
 .pg-table{position:absolute;font-family:Inter,Arial,Helvetica,sans-serif}
 .pg-table table{border-collapse:collapse;table-layout:fixed;width:100%}
 .pg-table td{padding:0 2px 0 6px;overflow:hidden;white-space:nowrap;border:1.3px solid #e8edf2;font-size:9.33px}
@@ -197,7 +200,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .prop-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .prop textarea{border:1px solid var(--line);border-radius:7px;padding:7px 8px;font:13px/1.45 "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--card);resize:vertical;min-height:64px}
 .inf-layout{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:24px;max-width:1700px;margin:0 auto;align-items:start}
-.inf-layout .pages{grid-template-columns:repeat(auto-fill,minmax(min(480px,100%),1fr));max-width:none;margin:0}
+.inf-layout .pages{margin:0}
 .inf-editor{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
 .inf-editor h3{margin:0;font-size:15px}
 .inf-editor[hidden]{display:none}

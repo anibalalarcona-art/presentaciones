@@ -223,11 +223,9 @@
       title: { display: !!spec.title, text: spec.title, color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
       subtitle: { display: !!spec.subtitle, text: spec.subtitle, color: "#000", font: font(10), padding: { bottom: 6 } },
     } : {};
-    // vistas previas (lámina/página): tamaño fijo, sin eventos del mouse (la escala la da el zoom)
+    // vistas previas (lámina/página): tamaño de diseño fijo, a la densidad que pide la escala
     // tarjetas: a la densidad de la pantalla, nunca menos de 2 para que el texto se vea nítido
-    const previa = slide;
-    const base = { maintainAspectRatio: false, animation: false, responsive: !previa, devicePixelRatio: previa ? (opt.dpr || 2) : Math.max(2, window.devicePixelRatio || 1) };
-    if (previa) base.events = [];
+    const base = { maintainAspectRatio: false, animation: false, responsive: !slide, devicePixelRatio: slide ? (opt.dpr || 2) : Math.max(2, window.devicePixelRatio || 1) };
     if (spec.chart_type === "pie") {
       const s = spec.series[0];
       return {
@@ -317,7 +315,7 @@
             rotation: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? 0 : -90), clamp: true,
             font: font(slide ? 8 : 10, true), formatter: (v) => nf(dec).format(v),
           } : { display: false },
-          tooltip: { enabled: !slide, filter: (it) => !it.dataset.legendHidden, callbacks: {
+          tooltip: { enabled: true, filter: (it) => !it.dataset.legendHidden, callbacks: {
             title: (items) => {
               const i = items[0].dataIndex;
               if (spec.categories.length && typeof spec.categories[0] === "object") {
@@ -607,30 +605,73 @@
    * el fondo del layout Valtin, con títulos, fuente y gráficos en las mismas
    * posiciones que tendrán en el PowerPoint, y la escala al ancho del contenedor.
    */
-  /** Resolución de los gráficos de las vistas previas: la lámina/página se
-   *  dibuja a tamaño fijo y se agranda con CSS, así que el lienzo se pinta a la
-   *  densidad de la pantalla por esa escala (mín. 2, máx. 4) para que se vea nítido. */
-  function nitidez(wrap, ancho) {
-    const escala = Math.max(1, (wrap.clientWidth || ancho) / ancho);
-    return Math.min(4, Math.max(2, Math.ceil((window.devicePixelRatio || 1) * escala * 2) / 2));
+  /** Vistas previas nítidas. La lámina/página se diseña a tamaño fijo (960 o
+   *  720 px) y se agranda al ancho disponible:
+   *  - textos, tablas y fondo: con `zoom`, que vuelve a dibujarlos al tamaño
+   *    final (con `transform: scale` Safari agranda una imagen ya pintada);
+   *  - gráficos: fuera de la capa con zoom, en una capa propia del tamaño real
+   *    en pantalla, pintados a la densidad de la pantalla por la escala
+   *    (mín. 2, máx. 4). Si el tamaño cambia, se vuelven a pintar. */
+  const ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "2"));
+  const densidad = (k) => Math.min(4, Math.max(2, Math.ceil((window.devicePixelRatio || 1) * k * 2) / 2));
+
+  // el gráfico se dibuja en su tamaño de diseño y se ve más grande o más chico:
+  // el mouse se lleva a las coordenadas de diseño para que el tooltip muestre la cifra correcta
+  const EVENTO_ESCALADO = {
+    id: "eventoEscalado",
+    beforeEvent(chart, args) {
+      const e = args.event, n = e.native;
+      if (!n || n.clientX == null || !chart.canvas) return;
+      const r = chart.canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      e.x = ((n.clientX - r.left) * chart.width) / r.width;
+      e.y = ((n.clientY - r.top) * chart.height) / r.height;
+      const a = chart.chartArea;
+      args.inChartArea = !a || (e.x >= a.left && e.x <= a.right && e.y >= a.top && e.y <= a.bottom);
+    },
+  };
+
+  /** Capa de gráficos de una vista previa. defs: [{caja:[x,y,w,h] en px de diseño, clase, config(dpr)}].
+   *  Devuelve la función que la ajusta a la escala k. */
+  function capaGraficos(wrap, defs, sink) {
+    const capa = el("div", { class: "prev-capa" });
+    wrap.append(capa);
+    const items = defs.map((d) => {
+      const cv = el("canvas", { width: d.caja[2], height: d.caja[3], class: "prev-cv" });
+      const box = el("div", { class: d.clase }, cv);
+      capa.append(box);
+      return { d, cv, box, chart: null, dpr: 0, fin: false };
+    });
+    // para los arreglos de gráficos (destroy / canvas), aunque se vuelvan a crear
+    sink.push(...items.map((it) => ({
+      get canvas() { return it.fin ? null : it.cv; },
+      destroy() { if (it.chart) it.chart.destroy(); it.chart = null; it.fin = true; },
+    })));
+    return (k) => {
+      const dpr = densidad(k);
+      for (const it of items) {
+        if (it.fin) continue;
+        const [x, y, w, h] = it.d.caja;
+        Object.assign(it.box.style, { left: `${x * k}px`, top: `${y * k}px`, width: `${w * k}px`, height: `${h * k}px` });
+        if (!window.Chart || it.dpr === dpr) continue;
+        if (it.chart) it.chart.destroy();
+        it.cv.width = w;
+        it.cv.height = h;
+        const cfg = it.d.config(dpr);
+        cfg.plugins = [...(cfg.plugins || []), EVENTO_ESCALADO];
+        it.chart = new Chart(it.cv, cfg);
+        it.dpr = dpr;
+      }
+    };
   }
 
-  /** Escala la lámina/página al ancho de su contenedor. Con `zoom` (no
-   *  `transform: scale`) el navegador vuelve a dibujar textos y bordes al tamaño
-   *  final; con transform, Safari agranda una imagen ya pintada y se ve borroso.
-   *  Si el contenedor cambia de tamaño, los gráficos se vuelven a pintar con la
-   *  densidad que corresponda. */
-  const ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "2"));
-  function ajustar(wrap, el0, ancho, charts) {
+  function ajustar(wrap, el0, ancho, graficos) {
     const fit = () => {
       const w = wrap.clientWidth;
-      if (!w) return;  // vista oculta: se ajusta al mostrarse
+      if (!w) return;  // vista oculta: se ajusta (y se pintan los gráficos) al mostrarse
       const k = w / ancho;
       if (ZOOM) el0.style.zoom = k; else el0.style.transform = `scale(${k})`;
-      const dpr = nitidez(wrap, ancho);
-      for (const c of charts) {
-        if (c.canvas && c.options.devicePixelRatio !== dpr) { c.options.devicePixelRatio = dpr; c.resize(c.width, c.height); }
-      }
+      graficos(k);
     };
     fit();
     if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
@@ -662,7 +703,7 @@
     const f = st.layout.frame;
     const top = f.top + (subtitle ? st.layout.subtitle_shift : 0);
     const tabla = rs.items.find((x) => x.kind === "table");
-    const propios = [];
+    const defs = [];
     if (tabla) {
       const box = el("div", { class: "sl-table", style: `left:${px(f.left)};top:${px(top)};width:${px(f.right - f.left)}` });
       const numeric = (v) => /^[-+]?[\d.,]+$/.test(String(v || ""));
@@ -673,10 +714,8 @@
       sl.append(box);
     } else if (rs.items.length) {
       (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st)).forEach((b, i) => {
-        const w = Math.round(b[2] * k), h = Math.round(b[3] * k);
-        const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
-        sl.append(el("div", { class: "sl-box", style: `left:${px(b[0])};top:${px(b[1])};width:${w}px;height:${h}px` }, cv));
-        if (window.Chart) propios.push(new Chart(cv, chartConfig(rs.items[i], { slide: true, dpr: nitidez(wrap, 960) })));
+        const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
+        defs.push({ caja, clase: "sl-box", config: (dpr) => chartConfig(rs.items[i], { slide: true, dpr }) });
       });
     }
     for (const pic of rs.pictures) {
@@ -698,8 +737,7 @@
       const src = (state.bundle.templates.media || {})[pic.media];
       if (src) sl.append(el("img", { src, alt: pic.name || "", style: `position:absolute;left:${px(pic.box[0])};top:${px(pic.box[1])};width:${px(pic.box[2])};height:${px(pic.box[3])}` }));
     }
-    sink.push(...propios);
-    ajustar(wrap, sl, 960, propios);
+    ajustar(wrap, sl, 960, capaGraficos(wrap, defs, sink));
   }
 
   function renderDeck() {
@@ -997,7 +1035,7 @@
     const pgEl = el("div", { class: "pg", style: fondo ? `background-image:url(${fondo})` : "" });
     wrap.append(pgEl);
     host.append(wrap);
-    const propios = [];
+    const defs = [];
     const tit = I[pg.tipo].titulo;
     const sz = pg.tipo === "A" ? I.titulo.sz_A / 100 : 14;
     pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px` },
@@ -1017,13 +1055,11 @@
         pgEl.append(box);
         continue;
       }
-      const w = Math.round(o.caja[2] / EMU_PX), h = Math.round(o.caja[3] / EMU_PX);
-      const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
-      pgEl.append(el("div", { class: "pg-box", style: posi(o.caja) }, cv));
-      if (window.Chart) propios.push(new Chart(cv, chartConfig(o.spec, { inf: { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo }, dpr: nitidez(wrap, 720) })));
+      const caja = [Math.round((o.caja[0] / EMU_PX) * 10) / 10, Math.round((o.caja[1] / EMU_PX) * 10) / 10, Math.round(o.caja[2] / EMU_PX), Math.round(o.caja[3] / EMU_PX)];
+      const estilo = { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo };
+      defs.push({ caja, clase: "pg-box", config: (dpr) => chartConfig(o.spec, { inf: estilo, dpr }) });
     }
-    sink.push(...propios);
-    ajustar(wrap, pgEl, 720, propios);
+    ajustar(wrap, pgEl, 720, capaGraficos(wrap, defs, sink));
   }
 
   function avisosEn(host, avisos) {
