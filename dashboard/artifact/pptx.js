@@ -25,6 +25,7 @@
     layout: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
     chart: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
     pkg: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/package",
+    image: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
   };
   const CT = {
     slide: "application/vnd.openxmlformats-officedocument.presentationml.slide+xml",
@@ -384,7 +385,7 @@
    *    combinadas) y spec.cells trae el texto de CADA fila/celda (null = dejar);
    *    spec.cell_colors / spec.cell_bold ajustan color y negrita por celda.
    */
-  function tableFrame(spec, templates, id, top) {
+  function tableFrame(spec, templates, id, top, caja) {
     const tpl = templates.tables[spec.template];
     if (!tpl) throw new BuildError(`No hay plantilla de tabla "${spec.template}".`);
     const doc = parse(tpl);
@@ -430,7 +431,10 @@
     };
 
     let height;
-    const f = STYLE.layout.frame, frameW = f.right - f.left;
+    // caja fija (x, y, ancho, alto) de una lámina agrupada, o el área de contenido del layout
+    const f = caja ? { left: caja[0], right: caja[0] + caja[2], top: caja[1], bottom: caja[1] + caja[3] } : STYLE.layout.frame;
+    const frameW = f.right - f.left;
+    if (caja) top = caja[1];
     if (spec.mode === "fill") {
       const trs = kids(tbl, NS.a, "tr");
       if (spec.cells.length > trs.length) throw new BuildError(`La plantilla ${spec.template} tiene ${trs.length} filas y la tabla trae ${spec.cells.length}.`);
@@ -475,7 +479,7 @@
 
     // ancho: se ajusta al área de contenido y se centra
     let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
-    if (width > frameW) {
+    if (width > frameW || caja) {  // en una caja fija la tabla toma justo su ancho
       const k = frameW / width;
       gridCols.forEach((g) => g.setAttribute("w", Math.floor(+g.getAttribute("w") * k)));
       width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
@@ -517,7 +521,7 @@
     STYLE = templates.style;
     const zip = await JSZip.loadAsync(templates.base_pptx, { base64: true });
     // JSZip crea por defecto entradas de carpeta, que algunos servicios en la nube rechazan
-    const put = (name, data) => zip.file(name, data, { createFolders: false });
+    const put = (name, data, base64) => zip.file(name, data, { createFolders: false, base64: !!base64 });
     const layout = await findLayout(zip);
 
     const pres = parse(await zip.file("ppt/presentation.xml").async("string"));
@@ -542,7 +546,13 @@
       types.documentElement.insertBefore(d, types.documentElement.firstElementChild);
     }
 
-    let chartNo = 0;
+    let chartNo = 0, mediaNo = 0;
+    if (!hasDefault("png")) {
+      const dpng = types.createElementNS(NS.ct, "Default");
+      dpng.setAttribute("Extension", "png");
+      dpng.setAttribute("ContentType", "image/png");
+      types.documentElement.insertBefore(dpng, types.documentElement.firstElementChild);
+    }
     deck.slides.forEach((sdef, si) => {
       const items = sdef.items || [];
       if (!items.length) throw new BuildError(`La lámina ${si + 1} no tiene gráficos.`);
@@ -562,10 +572,11 @@
 
       const rels = [["rId1", REL.layout, layout]];
       const top = STYLE.layout.frame.top + (subtitle ? STYLE.layout.subtitle_shift : 0);
+      const fijas = Array.isArray(sdef.boxes) && sdef.boxes.length === items.length ? sdef.boxes : null;
       if (tables.length) {
-        shapes.push(tableFrame(tables[0], templates, shapeId++, top));
+        shapes.push(tableFrame(tables[0], templates, shapeId++, top, fijas ? fijas[0] : null));
       } else {
-        boxes(items.length, top).forEach((box, k) => {
+        (fijas || boxes(items.length, top)).forEach((box, k) => {
           const spec = items[k];
           chartNo += 1;
           const rid = `rId${k + 2}`;
@@ -577,6 +588,21 @@
           shapes.push(chartFrame(shapeId++, spec.nombre || spec.id || "Gráfico", rid, box));
         });
       }
+
+      // imágenes fijas (p.ej. la leyenda compartida de las proyecciones de tipo de cambio)
+      (fijas ? sdef.pictures || [] : []).forEach((pic, k) => {
+        const src = (templates.media || {})[pic.media];
+        if (!src) return;
+        mediaNo += 1;
+        const rid = `rIdImg${k + 1}`;
+        const file = `image_v${mediaNo}.png`;
+        put(`ppt/media/${file}`, src.split(",")[1], true);
+        rels.push([rid, REL.image, `../media/${file}`]);
+        const [x, y, cx, cy] = pic.box;
+        shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${shapeId++}" name="${esc(pic.name || "Imagen")}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+          `<p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+          `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+      });
 
       const slideXml = XML_DECL +
         `<p:sld xmlns:a="${NS.a}" xmlns:p="${NS.p}" xmlns:r="${NS.r}"><p:cSld><p:spTree>` +

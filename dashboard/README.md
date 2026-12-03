@@ -31,6 +31,16 @@ En la página:
 - **Gráficos por lámina**: cada lámina tiene sus botones 1 a 6. Si se baja
   la cantidad, lo que sobra pasa a láminas nuevas. Arriba se elige la
   cantidad para las láminas nuevas, y "Reorganizar" reparte todo de nuevo.
+- **Láminas agrupadas** (pestaña Tipo de cambio): las 7 láminas de la
+  presentación de tipo de cambio con su disposición original (`secciones.py`):
+  - proyecciones en 3 láminas de 5 monedas con la leyenda compartida;
+  - paridades 2×2;
+  - tabla de tipos de cambio;
+  - TCR a 5 y 10 años.
+
+  Se agregan de a una o la sección completa, después de la lámina activa. Si
+  se cambia la cantidad de gráficos de una de esas láminas, vuelve a la
+  disposición automática.
 - **Vista previa**: cada lámina se ve como saldrá en PowerPoint (fondo
   Valtin, títulos, fuente y gráficos en su posición real). "Ver
   presentación" las muestra en grande.

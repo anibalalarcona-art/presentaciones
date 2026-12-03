@@ -215,6 +215,27 @@ BCCh al cierre de cada trimestre).
   - arma las tablas, de dos modos: por filas, o de estructura fija rellenada
     celda a celda.
 
+## Láminas agrupadas (`secciones.py`)
+
+Conjuntos de gráficos que van juntos, con la posición exacta de cada gráfico
+tomada de la presentación de referencia. Para tipo de cambio se usan las
+láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
+
+| Lámina | Contenido | Disposición |
+|---|---|---|
+| Proyecciones Latam | USDCLP, USDBRL, USDCOP, USDMXN, USDARS | 5 gráficos en fila + leyenda compartida (imagen `templates/media/leyenda_fx.png`) |
+| Proyecciones desarrollados y Asia | EURUSD, GBPUSD, DXY, USDCNY, USDJPY | Igual |
+| Proyecciones otros | USDKRW, USDCAD, USDSEK, USDDKK, USDNOK | Igual |
+| Paridades | Desarrollados y Otros desarrollados arriba, Latam y Asia abajo | 2×2 |
+| Tabla de tipos de cambio | | Caja original |
+| TCR 5 años y TCR 10 años | | Gráfico centrado |
+
+- **Nota al pie**: cada lámina lleva la nota del deck (por ejemplo, "*Aumento
+  indica apreciación. Para Yuan y Yen, aumento indica depreciación."), seguida
+  de las fuentes de sus gráficos.
+- **Agregar otra sección**: una entrada en `SECCIONES` con sus cajas (EMU) y
+  correr el export.
+
 ## Agregar un gráfico nuevo
 
 1. Agregar el gráfico de referencia a `referencias/` (el .pptx con su formato)

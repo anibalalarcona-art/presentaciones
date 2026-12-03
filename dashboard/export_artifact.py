@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 import build_artifact  # noqa: E402
 import charts  # noqa: E402
 import manual  # noqa: E402
+import secciones  # noqa: E402
 import style  # noqa: E402
 
 OUT = ROOT / "artifact" / "bundle.json"
@@ -93,6 +94,27 @@ def enrich(spec, styles):
     return spec
 
 
+def validar_secciones(specs):
+    """Las láminas agrupadas, sin los gráficos que no tengan datos para esos parámetros."""
+    out = []
+    for sec in secciones.SECCIONES:
+        laminas = []
+        for lam in sec["laminas"]:
+            items, boxes = [], []
+            for (cid, prm), box in zip(lam["items"], lam["boxes"]):
+                c = charts.BY_ID[cid]
+                full = {p["name"]: str(prm.get(p["name"], charts.default_of(p) or "")) for p in c["params"]}
+                if key(full) in specs.get(cid, {}):
+                    items.append({"chart_id": cid, "params": {k: v for k, v in prm.items()}})
+                    boxes.append(box)
+                else:
+                    print(f"  ! lámina '{lam['nombre']}': sin datos para {cid} {prm}")
+            if items:
+                laminas.append({**{k: v for k, v in lam.items() if k not in ("items", "boxes")}, "items": items, "boxes": boxes})
+        out.append({**{k: v for k, v in sec.items() if k != "laminas"}, "laminas": laminas})
+    return out
+
+
 # ------------------------------------------------------------------ export
 def main():
     styles = {p.stem: template_style(p.stem) for p in sorted((TEMPLATES / "charts").glob("*.xml"))}
@@ -127,12 +149,16 @@ def main():
         "catalog": catalog,
         "specs": specs,
         "errores": errores,
+        "secciones": validar_secciones(specs),
         "manuales": manuales,
         "templates": {
             "base_pptx": base64.b64encode((TEMPLATES / "valtin_base.pptx").read_bytes()).decode(),
             "charts": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "charts").glob("*.xml"))},
             "tables": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "tables").glob("*.xml"))},
             "style": style.as_dict(),
+            # imágenes fijas de las láminas agrupadas (p.ej. la leyenda de las proyecciones de tipo de cambio)
+            "media": {p.stem: "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
+                      for p in sorted((TEMPLATES / "media").glob("*.png"))},
             # fondo del layout "1 Columna" (render del deck base) para la vista previa de las láminas
             "preview_bg": "data:image/jpeg;base64," + base64.b64encode((TEMPLATES / "preview_bg.jpg").read_bytes()).decode(),
         },

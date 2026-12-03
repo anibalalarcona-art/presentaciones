@@ -418,8 +418,42 @@
       $("catalog").replaceChildren(el("p", { class: "vacio", text: "Pestaña vacía: usa \"Mover a pestaña\" en cualquier gráfico para traerlo aquí." }));
       return;
     }
-    $("catalog").replaceChildren(...defs.map(buildCard));
+    $("catalog").replaceChildren(...seccionesDe(tema).map(panelSeccion), ...defs.map(buildCard));
     for (const c of defs) renderCard(c.id);
+  }
+
+  /* ---------------------------------------------------------------- láminas agrupadas */
+  const seccionesDe = (tema) => (state.bundle.secciones || []).filter((s) => s.tema === tema && s.laminas.length);
+
+  function panelSeccion(sec) {
+    const n = sec.laminas.reduce((a, l) => a + l.items.length, 0);
+    return el("section", { class: "card wide grupos" }, [
+      el("div", { class: "card-head" }, [
+        el("div", {}, [el("h3", { text: "Láminas agrupadas" }),
+          el("div", { class: "src", text: `Como en la presentación de referencia: ${sec.laminas.length} láminas, ${n} gráficos. Se agregan después de la lámina activa.` })]),
+        el("div", { class: "card-add" }, el("button", { class: "btn primary small", type: "button", text: `Agregar sección completa (${sec.laminas.length} láminas)`, onclick: () => addGrupos(sec.laminas) })),
+      ]),
+      el("div", { class: "grupos-list" }, sec.laminas.map((lam) => el("button", {
+        class: "grupo", type: "button", title: lam.title, onclick: () => addGrupos([lam]),
+      }, [el("span", { class: "grupo-n", text: String(lam.items.length) }), el("span", { text: lam.nombre })]))),
+    ]);
+  }
+
+  function addGrupos(laminas) {
+    const d = state.deck;
+    let pos = d.slides.length ? Math.min(d.activa + 1, d.slides.length) : 0;
+    for (const lam of laminas) {
+      d.slides.splice(pos, 0, {
+        title: lam.title || "", subtitle: "", key_message: "", source: "", nota: lam.nota || "",
+        cap: lam.items.length, grupo: lam.id, boxes: clone(lam.boxes), pictures: clone(lam.pictures || []),
+        items: lam.items.map((it) => ({ chart_id: it.chart_id, params: { ...it.params }, title: "", subtitle: "" })),
+      });
+      pos += 1;
+    }
+    d.activa = pos - 1;
+    saveDeck();
+    renderDeck();
+    toast(laminas.length > 1 ? `Agregadas ${laminas.length} láminas` : `Agregada: ${laminas[0].nombre}`);
   }
 
   /* ---------------------------------------------------------------- armado de la presentación */
@@ -448,6 +482,8 @@
     const d = state.deck;
     const s = d.slides[si];
     s.cap = n;
+    delete s.boxes;     // la disposición original de una lámina agrupada deja de aplicar
+    delete s.pictures;
     const sobran = s.items.splice(n);
     const nuevas = [];
     for (let i = 0; i < sobran.length; i += n) nuevas.push(newSlide(sobran.slice(i, i + n), n));
@@ -512,17 +548,31 @@
   /* ---------------------------------------------------------------- vista previa de láminas (formato Valtin) */
   /** Lámina con sus especificaciones finales (títulos editados aplicados), como la arma el PowerPoint. */
   function resolvedSlide(s) {
+    const items = s.items.map((it) => {
+      const spec = clone(specFor(it.chart_id, it.params));
+      spec.id = it.chart_id;
+      spec.nombre = def(it.chart_id).nombre;
+      if (it.title) spec.title = it.title;
+      if (it.subtitle) spec.subtitle = it.subtitle;
+      return spec;
+    });
+    const fijas = fijasDe(s);
     return {
-      title: s.title, subtitle: s.subtitle, key_message: s.key_message, source: s.source,
-      items: s.items.map((it) => {
-        const spec = clone(specFor(it.chart_id, it.params));
-        spec.id = it.chart_id;
-        spec.nombre = def(it.chart_id).nombre;
-        if (it.title) spec.title = it.title;
-        if (it.subtitle) spec.subtitle = it.subtitle;
-        return spec;
-      }),
+      title: s.title, subtitle: s.subtitle, key_message: s.key_message,
+      source: (s.source || "").trim() || fuenteAgrupada(s, items),
+      boxes: fijas ? s.boxes : null, pictures: fijas ? s.pictures || [] : [],
+      items,
     };
+  }
+
+  /** Disposición original de una lámina agrupada, mientras conserve sus gráficos. */
+  const fijasDe = (s) => (Array.isArray(s.boxes) && s.boxes.length === s.items.length ? s.boxes : null);
+
+  /** Lámina agrupada: su nota y luego las fuentes de sus gráficos (sin repetir). */
+  function fuenteAgrupada(s, items) {
+    if (!s.nota) return "";
+    const fuentes = ValtinPptx.mergeSources(items.map((x) => x.source)).split(/(?=Fuente)/).filter((x) => /^Fuente/.test(x)).map((x) => x.trim());
+    return [s.nota, ...new Set(fuentes)].join(" ");
   }
 
   /**
@@ -565,12 +615,16 @@
       box.append(el("table", {}, [el("thead", {}, el("tr", {}, tabla.columns.map((c) => el("th", { text: c })))), el("tbody", {}, filas)]));
       sl.append(box);
     } else if (rs.items.length) {
-      ValtinPptx.boxes(rs.items.length, top, st).forEach((b, i) => {
+      (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st)).forEach((b, i) => {
         const w = Math.round(b[2] * k), h = Math.round(b[3] * k);
         const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
         sl.append(el("div", { class: "sl-box", style: `left:${px(b[0])};top:${px(b[1])};width:${w}px;height:${h}px` }, cv));
         if (window.Chart) sink.push(new Chart(cv, chartConfig(rs.items[i], { slide: true })));
       });
+    }
+    for (const pic of rs.pictures) {
+      const src = (state.bundle.templates.media || {})[pic.media];
+      if (src) sl.append(el("img", { src, alt: pic.name || "", style: `position:absolute;left:${px(pic.box[0])};top:${px(pic.box[1])};width:${px(pic.box[2])};height:${px(pic.box[3])}` }));
     }
     const fit = () => { sl.style.transform = `scale(${wrap.clientWidth / 960})`; };
     fit();
@@ -636,7 +690,7 @@
           el("summary", { text: "Subtítulo, mensaje clave y fuente" }),
           textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo", repintar),
           textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
-          textInput(s, "source", ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
+          textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
         ]),
       ]);
       node.addEventListener("click", (e) => {

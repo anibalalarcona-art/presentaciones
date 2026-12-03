@@ -209,8 +209,8 @@ def proyeccion(moneda="USDCLP"):
         "kind": "chart", "chart_type": "line", "template": "fx_proyeccion",
         "title": f"{NOMBRES_FX.get(moneda, moneda)} ({moneda}){star}", "subtitle": "",
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
-        "source": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
-                   f"Fuente: Bloomberg (FXFC: forward y mediana de analistas), al {fecha_txt(ult)}{nota_1m}."),
+        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. Fuente: Bloomberg, al {fecha_txt(ult)}.",
+        "nota_1m": nota_1m.strip(" ()"),
         "categories": ["spot"] + [_horizonte(h) for h in hz],
         "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in SERIES_FX],
         "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
