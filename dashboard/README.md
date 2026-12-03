@@ -46,7 +46,12 @@ En la página:
   vista previa de cada documento en grande, con sus botones de generar y
   vaciar.
 - **Vista previa**: cada lámina se ve como saldrá en PowerPoint (fondo
-  Valtin, títulos, fuente y gráficos en su posición real).
+  Valtin, títulos, fuente y gráficos en su posición real), en alta
+  resolución: los gráficos se dibujan a la densidad de la pantalla y los
+  fondos son PNG renderizados de las plantillas (`render_fondos.py`).
+- Los gráficos de la presentación llevan **fondo blanco** propio, así el
+  fondo de la lámina no se ve detrás de los gráficos chicos (p.ej. las
+  proyecciones de tipo de cambio).
 - En cada lámina se editan el título, el subtítulo, el mensaje clave (el
   círculo azul) y la fuente; en cada gráfico, su título y subtítulo.
 - **Generar PowerPoint**: descarga el `.pptx`. "Guardar" deja la selección
@@ -56,10 +61,15 @@ En la página:
   2026.pptx`, vertical):
   - "+ Informe" en cualquier gráfico lo agrega al informe; el selector del
     panel lateral cambia entre "Presentación" e "Informe".
-  - Cada gráfico trae un **párrafo propuesto** y una **viñeta de resumen**,
-    redactados con el estilo del informe. Se incorporan o quitan por
-    separado ("Incorporar párrafo", "Incorporar al resumen"), se pueden
-    editar y "Restaurar propuesta" vuelve al texto original.
+  - Cada gráfico trae un **párrafo propuesto**, redactado con el estilo del
+    informe y a la vista en su bloque. **Un botón** lo incorpora al texto o
+    lo quita ("Incorporar párrafo" / "Quitar párrafo"); con él va su viñeta
+    en el resumen de la página 1, salvo que se desmarque "Incluir también su
+    viñeta". "Editar texto" permite cambiar párrafo y viñeta, y "Restaurar
+    propuesta" vuelve al original.
+  - En la vista "Informe de Inflación" los párrafos propuestos quedan en una
+    columna al lado de las páginas, que se actualizan al incorporar, quitar
+    o editar.
   - "+ Párrafo sin gráfico" agrega texto libre.
   - Las figuras y tablas se numeran solas ("Fig. 1:", "Tabla 1:") y el
     texto las cita como "(Figura N)".
@@ -164,6 +174,9 @@ Hay dos fuentes que se cargan a mano:
   (`data/manual/`).
 - `make_templates.py`: extrae y normaliza el formato Valtin de cada gráfico
   desde los decks de `referencias/`, y lo guarda en `templates/`.
+- `render_fondos.py`: renderiza (LibreOffice) los fondos en alta resolución
+  de las vistas previas; sólo hace falta si cambian las plantillas.
+- `charts/redaccion.py`: los párrafos y viñetas propuestos de cada gráfico.
 - `style.py`: escala de tamaños y geometría de las láminas y de las páginas
   del informe.
 - `export_artifact.py` y `build_artifact.py`: calculan todas las variantes y

@@ -161,10 +161,21 @@ Cómo se arma cada texto:
 - **Divisiones**: las de mayor y menor incidencia, y lo acumulado en 12 meses.
 - **Forwards**: el cambio frente a la curva de un mes antes ("aumentaron a /
   disminuyeron a / se mantuvieron en") y el *peak* de la curva.
-- **Combustibles**: el cambio de la última semana y lo acumulado en el año.
+- **Combustibles**: el cambio de la última semana (fechado en la semana en
+  que ENAP lo informó, con "volvieron a subir/bajar" si repite el sentido
+  del cambio anterior) y lo acumulado en el año.
+- **Resto de los gráficos** (`charts/redaccion.py`): PIB, empleo, balance
+  fiscal, gasto e ingresos, paridades y tabla de tipos de cambio,
+  proyecciones FX, TCR, Brent, Ormuz y catastro CBC. Cada uno parte con la
+  conclusión en negrita (último dato y su cambio) y sigue con la
+  comparación pertinente: año anterior, promedio histórico, *forwards*
+  frente a Bloomberg, monedas agrupadas según se aprecian o deprecian, etc.
+  En tipo de cambio, en EUR, GBP y DXY un alza es apreciación; en el resto,
+  depreciación.
 
-Cada propuesta se incorpora o no por separado, se puede editar, y "Restaurar
-propuesta" la recupera.
+Cada propuesta se incorpora o quita con un solo botón (con su viñeta de
+resumen, que se puede excluir), se puede editar, y "Restaurar propuesta" la
+recupera.
 
 ### Armado del documento
 
@@ -277,7 +288,11 @@ BCCh al cierre de cada trimestre).
   - Times New Roman con la escala de `style.py`;
   - título en dos párrafos (título / unidad);
   - ejes sin mínimos ni máximos fijos, sin datos viejos guardados;
-  - celdas vacías como hueco, y área de dibujo automática.
+  - celdas vacías como hueco, y área de dibujo automática;
+  - área del gráfico con relleno blanco, para que el fondo de la lámina no
+    se vea detrás de gráficos chicos;
+  - los gráficos tomados del informe usan, en la presentación, Arial negro
+    y eje con un decimal, como el resto de las láminas.
 - **Ejes de los gráficos de líneas**: el builder fija límites "redondos"
   (`util.axis_bounds`) para que no partan de 0.
 - **Generador** (`artifact/pptx.js`, en el navegador):
@@ -295,7 +310,7 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
 
 | Lámina | Contenido | Disposición |
 |---|---|---|
-| Proyecciones Latam | USDCLP, USDBRL, USDCOP, USDMXN, USDARS | 5 gráficos en fila + leyenda compartida (imagen `templates/media/leyenda_fx.png`) |
+| Proyecciones Latam | USDCLP, USDBRL, USDCOP, USDMXN, USDARS | 5 gráficos en fila + leyenda compartida, dibujada en PowerPoint con líneas y textos (`secciones.LEYENDAS`), nítida a cualquier zoom |
 | Proyecciones desarrollados y Asia | EURUSD, GBPUSD, DXY, USDCNY, USDJPY | Igual |
 | Proyecciones otros | USDKRW, USDCAD, USDSEK, USDDKK, USDNOK | Igual |
 | Paridades | Desarrollados y Otros desarrollados arriba, Latam y Asia abajo | 2×2 |

@@ -178,12 +178,31 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .bloque-head{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px}
 .bloque-head b{color:var(--blue)}
 .bloque-head .nombre{flex:1;font-weight:600}
-.prop{display:flex;flex-direction:column;gap:5px}
-.prop-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
-.prop textarea{border:1px solid var(--line);border-radius:7px;padding:7px 8px;font:13px/1.45 "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--card);resize:vertical;min-height:84px}
-.prop.on textarea{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
-.prop .estado{font-size:12px;font-weight:600}
+.bloque.incluido{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.prop{display:flex;flex-direction:column;gap:8px}
+.prop-acciones{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.prop-acciones .btn{min-width:150px}
+.prop .estado{font-size:12px;font-weight:600;color:var(--muted)}
 .prop.on .estado{color:var(--blue)}
+.prop-txt{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--card);font-size:13px;line-height:1.45;color:var(--ink)}
+.prop-txt p{margin:0;text-align:left;hyphens:none}
+#vista-inf .preview-head{max-width:1700px}
+.prop:not(.on) .prop-txt{border-style:dashed;color:var(--muted)}
+.prop:not(.on) .prop-txt b{color:var(--ink)}
+.prop-chk{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer}
+.prop-chk input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.prop-edit summary{cursor:pointer;font-size:12px;color:var(--blue);font-weight:600;padding:2px 0}
+.prop-edit[open] summary{margin-bottom:6px}
+.prop-campo{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.prop-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.prop textarea{border:1px solid var(--line);border-radius:7px;padding:7px 8px;font:13px/1.45 "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--card);resize:vertical;min-height:64px}
+.inf-layout{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:24px;max-width:1700px;margin:0 auto;align-items:start}
+.inf-layout .pages{grid-template-columns:repeat(auto-fill,minmax(min(480px,100%),1fr));max-width:none;margin:0}
+.inf-editor{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.inf-editor h3{margin:0;font-size:15px}
+.inf-editor[hidden]{display:none}
+.inf-layout:has(.inf-editor[hidden]){grid-template-columns:minmax(0,1fr)}
+@media (max-width:980px){.inf-layout{grid-template-columns:minmax(0,1fr)}.inf-editor{position:static;max-height:none}}
 .ayuda{font-size:12px;color:var(--muted);margin:0}
 .aviso{font-size:13px;background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;margin:0}
 .bloque input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
@@ -192,11 +211,13 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .sl-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
 .sl{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:#fff center/100% 100% no-repeat;color:#000;font-family:Verdana,Geneva,sans-serif}
 .sl-t{position:absolute;display:flex;overflow:hidden;line-height:1.15}
+.sl-ley{position:absolute;display:flex;align-items:center;white-space:nowrap;font:10px Arial,Helvetica,sans-serif;color:#404040}
+.sl-ley svg{flex:none;overflow:visible}
 .sl-title{align-items:center;color:#0334ce;font-weight:700;font-size:20px}
 .sl-sub{align-items:center;font-size:14px}
 .sl-key{align-items:center;color:#fff;font-size:14px}
 .sl-src{align-items:flex-start;font-size:10px;padding-top:4px}
-.sl-box{position:absolute}
+.sl-box{position:absolute;background:#fff}  /* como el área del gráfico en el PowerPoint: tapa el fondo de la lámina */
 .sl-box canvas{display:block}
 .sl-table{position:absolute;font-family:Arial,Helvetica,sans-serif}
 .sl-table table{border-collapse:collapse;width:100%;font-size:9px;line-height:1.1}
@@ -301,7 +322,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     </div>
     <label class="field"><span>Título del informe</span><input id="inf-titulo" type="text"></label>
     <label class="field"><span>Nombre del archivo</span><input id="inf-archivo" type="text"></label>
-    <p class="ayuda">Agrega gráficos con <b>+ Informe</b>. Cada uno trae un párrafo y una viñeta de resumen propuestos: edítalos y usa <b>Incorporar</b> para llevarlos al informe. <b>**negrita**</b>, <i>*cursiva*</i>; {ref} se convierte en "(Figura N)" o "(Tabla N)".</p>
+    <p class="ayuda">Agrega gráficos con <b>+ Informe</b>. Cada uno trae un <b>párrafo propuesto</b> en el estilo del informe: <b>Incorporar párrafo</b> lo lleva al texto (con su viñeta en el resumen) y <b>Quitar párrafo</b> lo saca. "Editar texto" permite ajustarlo.</p>
     <div id="inf-avisos"></div>
     <div id="inf-bloques" class="slides"></div>
     <p id="inf-empty" class="muted center">El informe está vacío. Las figuras van en el orden de la lista: las dos primeras en la página 1, junto al resumen.</p>
@@ -333,8 +354,15 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <button id="btn-clear-inf-2" class="btn ghost danger" type="button">Vaciar informe</button>
     </div>
   </div>
-  <div id="vi-avisos" style="max-width:1240px;margin:0 auto 14px"></div>
-  <div id="inf-pages" class="pages"></div>
+  <div id="vi-avisos" style="max-width:1700px;margin:0 auto 14px"></div>
+  <div class="inf-layout">
+    <aside id="vi-editor" class="inf-editor" aria-label="Párrafos propuestos">
+      <h3>Párrafos propuestos</h3>
+      <p class="ayuda">Un párrafo por gráfico. Incorpóralo o quítalo con su botón; la vista previa se actualiza al lado.</p>
+      <div id="vi-bloques" class="slides"></div>
+    </aside>
+    <div id="inf-pages" class="pages"></div>
+  </div>
 </section>
 
 <div id="confirm" class="confirm" hidden role="alertdialog"></div>

@@ -9,7 +9,8 @@ Cada lámina:
   nota      nota al pie antes de las fuentes (las fuentes salen de los gráficos)
   items     gráficos [chart_id, {parámetros}] en orden
   boxes     posición de cada gráfico (x, y, ancho, alto en EMU), tomada del deck
-  pictures  imágenes fijas (p.ej. la leyenda compartida de las proyecciones)
+  pictures  elementos fijos (p.ej. la leyenda compartida de las proyecciones,
+            que se dibuja nativa según LEYENDAS)
 
 Tipo de cambio: "referencias/Laminas 13112026.pptx", láminas 3 a 9.
 """
@@ -19,6 +20,17 @@ _X0, _Y_FX, _W_FX, _H_FX = 135_359, 1_335_066, 2_347_163, 3_712_786
 _PASO = 2_363_337
 FILA_5 = [[_X0 + i * _PASO, _Y_FX, _W_FX, _H_FX] for i in range(5)]
 LEYENDA_FX = {"media": "leyenda_fx", "box": [1_914_134, 5_047_852, 8_363_732, 402_533], "name": "Leyenda proyecciones"}
+# La leyenda compartida se dibuja con líneas y texto nativos (nítida y editable),
+# con el estilo de las series del gráfico (plantilla fx_proyeccion), en vez de la
+# imagen de 748 px del deck original, que se veía borrosa a ese tamaño.
+LEYENDAS = {
+    "leyenda_fx": [
+        {"texto": "Forward 1 mes", "color": "FF0000", "dash": "sysDash"},
+        {"texto": "Forward actual", "color": "002060", "dash": "sysDash"},
+        {"texto": "Bloomberg 1 mes", "color": "FF0000", "dash": "solid"},
+        {"texto": "Bloomberg actual", "color": "002060", "dash": "solid"},
+    ],
+}
 
 # Paridades: grilla 2x2 (grupo "Grupo 22": x0=1204621, y0=998372)
 _GX, _GY = 1_204_621, 998_372

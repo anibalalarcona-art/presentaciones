@@ -30,6 +30,8 @@ import datetime
 import numpy as np
 
 import manual
+from charts import redaccion
+from charts.redaccion import MESES_LARGO, etiqueta_mes, mes_txt, nf  # noqa: F401
 from charts.util import MESES, add_months, d, mes_label, r
 from sources import series
 
@@ -62,25 +64,6 @@ S_DIV = [f"F074.IPC.IND.DIV{c}.2023.C.M" for c, _ in DIVISIONES]
 FUENTES_BCCH = [(S_SV_MM, "2018-01-01"), (S_SV_AA, "2018-01-01"), (S_EEE_MES, "2018-01-01")] + [(s, "2023-01-01") for s in S_DIV]
 # peso aproximado de los bienes sensibles a eventos de descuentos en la canasta (informe de octubre 2026)
 PESO_SENSIBLES = 0.12
-MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
-               "octubre", "noviembre", "diciembre"]
-
-
-# ------------------------------------------------------------------ formatos de texto
-def nf(x, dec=1, signo=False):
-    """0.4754 -> '0,5' (coma decimal, punto de miles); signo=True antepone '+'."""
-    s = f"{abs(x):,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    if round(x, dec) < 0:
-        s = "-" + s
-    elif signo and round(x, dec) > 0:
-        s = "+" + s
-    return s
-
-
-def mes_txt(m):
-    return MESES_LARGO[d(m).month - 1]
-
-
 def comparacion(efectivo, esperado):
     """Cómo se compara un dato con lo esperado (ambos redondeados a 1 decimal, como se informan)."""
     dif = round(efectivo, 1) - round(esperado, 1)
@@ -219,11 +202,12 @@ def _texto_tabla(m, inc, var, proy):
         mp = add_months(m, 1)
         base = total.get(add_months(mp, -12))
         aa_p = ((total[m] * (1 + proy["total"] / 100)) / base - 1) * 100 if base else None
-        top = max(range(len(DIVISIONES)), key=lambda i: proy["incidencias"][i])
+        tops = sorted(range(len(DIVISIONES)), key=lambda i: proy["incidencias"][i], reverse=True)[:2]
+        quien = " y ".join(f"{CORTO.get(DIVISIONES[i][1], DIVISIONES[i][1])} ({nf(proy['incidencias'][i], 2)} ppts)"
+                           for i in tops if proy["incidencias"][i] > 0.005)
         proy_txt = (f" **Para {mes_txt(mp)} se proyecta una inflación en torno a {nf(proy['total'])}% m/m"
                     + (f" ({nf(aa_p)}% a/a)" if aa_p is not None else "") + "**"
-                    + f", con la mayor incidencia en {CORTO.get(DIVISIONES[top][1], DIVISIONES[top][1])} "
-                    f"({nf(proy['incidencias'][top], 2)} ppts).")
+                    + (f", donde {quien} explicarían la mayor parte del registro." if quien else "."))
     top2 = sorted(range(len(DIVISIONES)), key=lambda i: inc[m][i], reverse=True)[:2]
     nombres = [f"{CORTO.get(DIVISIONES[i][1], DIVISIONES[i][1])} ({nf(inc[m][i], 2)} ppts)" for i in top2]
     resumen = (f"**IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m{comp}.** El registro del mes se explicó "
@@ -272,10 +256,13 @@ def _texto_incidencias(m, inc, var):
               (" restaron" if len(negs) > 1 else " restó") + " al registro del mes."
     # Alimentos y Transporte en los últimos 12 meses
     ult = sorted(inc)[-12:]
-    acum_a = sum(inc[x][0] for x in ult)
-    acum_t = sum(inc[x][6] for x in ult)
-    det += (f" En los últimos doce meses, Alimentos acumula una incidencia de {nf(acum_a, 2)} ppts y "
-            f"Transporte de {nf(acum_t, 2)} ppts.")
+    acum = {i: sum(inc[x][i] for x in ult) for i in (0, 6)}
+    anual = sum(var[x] for x in ult)
+    det += (f" En los últimos doce meses, Transporte y Alimentos acumulan incidencias de {nf(acum[6], 2)} ppts y "
+            f"{nf(acum[0], 2)} ppts, respectivamente")
+    if anual > 0.5:
+        det += f", lo que equivale a cerca de {nf((acum[0] + acum[6]) / anual * 100, 0)}% de la inflación acumulada en el período"
+    det += "."
     resumen = (f"**El IPC de {mes_txt(m)} se explicó {grado} por {nombre(a)} ({nf(vals[a], 2)} ppts) y "
                f"{nombre(b)} ({nf(vals[b], 2)} ppts).**")
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
@@ -301,13 +288,23 @@ def bienes_sensibles(anos=3):
     return spec
 
 
+# eventos de descuentos masivos del calendario chileno (mes -> nombre)
+EVENTOS = {6: "*CyberDay*", 10: "*Cyber Monday*", 11: "*Black Friday*"}
+
+
 def _texto_sensibles(m, datos):
     v = datos[m]
     inc = v * PESO_SENSIBLES
-    verbo = "habrían restado" if inc < 0 else "habrían sumado"
-    lead = (f"Bienes sensibles a eventos de descuentos masivos {verbo} {nf(abs(inc), 2)} ppts al IPC de "
-            f"{mes_txt(m)} {{ref}}.")
-    det = f" Este conjunto de productos registró una variación de {nf(v, 2)}% m/m en el mes"
+    verbo = "habría restado" if inc < 0 else "habría sumado"
+    evento = EVENTOS.get(m.month)
+    if evento:
+        lead = f"Efecto {evento} {verbo} {nf(abs(inc), 2)} ppts en el IPC del mes {{ref}}."
+        det = (f" Como es habitual en los meses de {mes_txt(m)}, el evento de descuentos masivos tuvo un impacto en el "
+               f"IPC: los productos sensibles a este tipo de eventos registraron una variación de {nf(v, 2)}% m/m")
+    else:
+        lead = (f"Bienes sensibles a eventos de descuentos masivos {verbo.replace('habría', 'habrían')} "
+                f"{nf(abs(inc), 2)} ppts al IPC de {mes_txt(m)} {{ref}}.")
+        det = f" Este conjunto de productos registró una variación de {nf(v, 2)}% m/m en el mes"
     prev = datos.get(m.replace(year=m.year - 1))
     if prev is not None:
         if v < 0 and prev < 0:
@@ -323,7 +320,8 @@ def _texto_sensibles(m, datos):
                 f"{nf(prom, 2)}% m/m en los meses de {mes_txt(m)}.")
     det += (f" **Cabe señalar que el conjunto de productos sensibles a este tipo de eventos representaría en torno a "
             f"{nf(PESO_SENSIBLES * 100, 0)}% de la canasta.**")
-    resumen = (f"**Eventos de descuentos masivos {verbo} {nf(abs(inc), 2)} ppts al IPC de {mes_txt(m)}.** "
+    resumen = (f"**{'Efecto ' + evento if evento else 'Eventos de descuentos masivos'} "
+               f"{verbo if evento else verbo.replace('habría', 'habrían')} {nf(abs(inc), 2)} ppts al IPC de {mes_txt(m)}.** "
                f"Los bienes sensibles a estos eventos variaron {nf(v, 2)}% m/m.")
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
 
@@ -351,7 +349,10 @@ def texto_ipc_forwards(spec):
         verbo, mov = "disminuyeron a", "se ubicó en"
     lead = (f"Expectativas de inflación en precios *forwards* {verbo} {nf(hoy)}% para diciembre de {dic.year} {{ref}}.")
     det = ""
-    if antes is not None:
+    if antes is not None and mov == "se mantiene en":
+        det = (f" Hace un mes, el mercado ya proyectaba una inflación de {nf(antes)}% a/a para diciembre de {dic.year}, "
+               f"nivel que no cambió tras el registro de inflación de {mes_txt(m_ef)}.")
+    elif antes is not None:
         det = (f" Hace un mes, el mercado proyectaba una inflación de {nf(antes)}% a/a para diciembre de {dic.year}, "
                f"la que {mov} {nf(hoy)}% a/a tras el registro de inflación de {mes_txt(m_ef)}.")
     fut = [(cats[i], v) for i, v in enumerate(curvas[0]["values"]) if v is not None and cats[i] > m_ef]
@@ -372,81 +373,73 @@ def texto_combustibles(spec):
     cats = [d(c) for c in spec["categories"]]
     g93, g97, die = [s["values"] for s in spec["series"]]
     i = len(cats) - 1
-    j = max((k for k in range(i) if (g93[k], die[k]) != (g93[i], die[i])), default=None)
+
+    def cambio_antes(k):
+        """Último índice < k con precios distintos a los de k (la semana previa al cambio)."""
+        return max((x for x in range(k) if (g93[x], die[x]) != (g93[k], die[k])), default=None)
+
+    j = cambio_antes(i)
     if j is None:
         return None
+    c = j + 1  # semana en que rigen los precios actuales
     d93, ddi = g93[i] - g93[j], die[i] - die[j]
     sube = d93 + ddi > 0
+    j2 = cambio_antes(j)
+    repite = j2 is not None and ((g93[j] - g93[j2]) + (die[j] - die[j2]) > 0) == sube
+    verbo = ("volvieron a subir" if sube else "volvieron a bajar") if repite else ("subieron" if sube else "bajaron")
+    lead = f"Precios mayoristas de combustibles {verbo} el {cats[c].day} de {mes_txt(cats[c])} {{ref}}."
 
-    def cambio(x):
-        return f"subieron ${nf(x, 0)}" if x > 0.5 else f"bajaron ${nf(-x, 0)}" if x < -0.5 else "se mantuvieron"
+    def mov(x, sujeto):
+        if abs(x) <= 0.5:
+            return f"sin cambios en {sujeto}"
+        return f"{'alzas' if x > 0 else 'bajas'} de ${nf(abs(x), 0)} por litro en {sujeto}"
 
-    lead = (f"Precios mayoristas de combustibles {'subieron' if sube else 'bajaron'} el {cats[i].day} de "
-            f"{mes_txt(cats[i])} {{ref}}.")
-    det = (f" Las gasolinas {cambio(d93)} por litro y el diésel {cambio(ddi).replace('subieron', 'subió').replace('bajaron', 'bajó').replace('se mantuvieron', 'se mantuvo')}"
-           f"{' por litro' if abs(ddi) > 0.5 else ''}, con lo que la gasolina 93 se ubicó en ${nf(g93[i], 0)}/lt, la 97 en "
-           f"${nf(g97[i], 0)}/lt y el diésel en ${nf(die[i], 0)}/lt.")
+    def ambos():
+        """'alzas de $39 por litro en las gasolinas y de $88 por litro en el diésel'."""
+        a, b = mov(d93, "las gasolinas"), mov(ddi, "el diésel")
+        if abs(d93) > 0.5 and abs(ddi) > 0.5 and (d93 > 0) == (ddi > 0):
+            b = b.split(" ", 1)[1]
+        return f"{a} y {b}"
+
+    det = (f" ENAP informó {ambos()}, con lo que la gasolina 93 se ubicó en "
+           f"${nf(g93[i], 0)}/lt, la 97 en ${nf(g97[i], 0)}/lt y el diésel en ${nf(die[i], 0)}/lt.")
     ene = next((k for k in range(len(cats)) if cats[k].year == cats[i].year), 0)
     if ene < i:
         a93, adi = g93[i] - g93[ene], die[i] - die[ene]
-        verbo = lambda x: "un alza" if x > 0 else "una baja"  # noqa: E731
-        det += (f" En lo que va de {cats[i].year}, las gasolinas acumulan {verbo(a93)} de ${nf(abs(a93), 0)} por litro"
-                f" y el diésel {verbo(adi)} de ${nf(abs(adi), 0)} por litro.")
-    resumen = (f"**Precios de combustibles {'subieron' if sube else 'bajaron'} el {cats[i].day} de {mes_txt(cats[i])}.** "
-               f"Las gasolinas {cambio(d93)} por litro y el diésel "
-               f"{cambio(ddi).replace('subieron', 'subió').replace('bajaron', 'bajó').replace('se mantuvieron', 'se mantuvo')}"
-               f"{' por litro' if abs(ddi) > 0.5 else ''}.")
+        alza = lambda x: "un alza" if x > 0 else "una baja"  # noqa: E731
+        det += (f" En lo que va de {cats[i].year}, las gasolinas acumulan {alza(a93)} de ${nf(abs(a93), 0)} por litro"
+                f" y el diésel {alza(adi)} de ${nf(abs(adi), 0)} por litro.")
+    resumen = f"**ENAP informó {ambos()} el {cats[c].day} de {mes_txt(cats[c])}.**"
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
 
 
 def texto_tabla_forwards(spec):
-    filas = spec["rows"]
+    filas = [(etiqueta_mes(f[0]), float(f[1]), float(f[2])) for f in spec["rows"] if etiqueta_mes(f[0])]
     if len(filas) < 2:
         return None
     (m1, v1, _), (m2, v2, _) = filas[0], filas[1]
-    dic = next((f for f in filas if f[0].startswith("dic")), None)
-    lead = (f"*Forwards* anticipan una inflación de {v1.replace('.', ',')}% m/m para {m1} y de "
-            f"{v2.replace('.', ',')}% m/m para {m2} {{ref}}.")
-    det = f" Con esto, la inflación anual se ubicaría en {dic[2].replace('.', ',')}% en {dic[0]}." if dic else ""
-    resumen = f"***Forwards* anticipan una inflación de {v1.replace('.', ',')}% m/m para {m1}.**"
+    lead = (f"*Forwards* anticipan una inflación de {nf(v1)}% m/m para {mes_txt(m1)} y de {nf(v2)}% m/m para "
+            f"{mes_txt(m2)} {{ref}}.")
+    det = ""
+    dic = next((f for f in filas if f[0].month == 12), None)
+    if dic:
+        det = f" Con esto, la inflación anual cerraría {dic[0].year} en {nf(dic[2])}%"
+        pico = max(filas, key=lambda f: f[2])
+        if pico[2] > dic[2] + 0.1 and pico[0] > dic[0]:
+            det += f", para luego alcanzar un *peak* de {nf(pico[2])}% en {mes_txt(pico[0])} de {pico[0].year}"
+        det += "."
+    fin = filas[-1]
+    det += f" Hacia {mes_txt(fin[0])} de {fin[0].year}, la inflación anual se ubicaría en {nf(fin[2])}%."
+    resumen = f"***Forwards* anticipan una inflación de {nf(v1)}% m/m para {mes_txt(m1)}.**"
+    if dic:
+        resumen += f" La inflación anual cerraría {dic[0].year} en {nf(dic[2])}%."
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
 
 
-def _decimales(spec):
-    fmt = str(spec.get("number_format") or "0.0")
-    return len(fmt.split(".")[1].rstrip("%")) if "." in fmt else 0
+texto_generico = redaccion.texto_generico
 
 
-def texto_generico(spec):
-    """Para gráficos sin redacción propia: último dato de cada serie (series en
-    el tiempo) o el mayor y el menor valor (categorías)."""
-    titulo = " ".join(x for x in [spec.get("title", ""), spec.get("subtitle", "")] if x)
-    if spec.get("kind") != "chart" or not spec.get("series"):
-        return {"parrafo": f"**{titulo} {{ref}}.**", "resumen": f"**{titulo}.**"}
-    cats = spec.get("categories") or []
-    dec = _decimales(spec)
-    partes = []
-    if spec.get("cat_type") == "date":
-        for s in spec["series"][:3]:
-            idx = [i for i, v in enumerate(s["values"]) if v is not None]
-            if idx:
-                i = idx[-1]
-                partes.append(f"{s['name']} se ubicó en {nf(s['values'][i], dec)} en {mes_txt(cats[i])} de {d(cats[i]).year}")
-    else:
-        hojas = [it for g in cats for it in g["items"]] if cats and isinstance(cats[0], dict) else cats
-        s = spec["series"][0]
-        pares = [(hojas[i], v) for i, v in enumerate(s["values"]) if v is not None and i < len(hojas)]
-        if len(pares) >= 2:
-            hi, lo = max(pares, key=lambda x: x[1]), min(pares, key=lambda x: x[1])
-            partes.append(f"el mayor valor de {s['name']} corresponde a {hi[0]} ({nf(hi[1], dec)}) y el menor a "
-                          f"{lo[0]} ({nf(lo[1], dec)})")
-    det = (" " + "; ".join(partes) + ".") if partes else ""
-    if det:
-        det = det[0] + det[1].upper() + det[2:]
-    return {"parrafo": f"**{titulo} {{ref}}.**{det}", "resumen": f"**{titulo}.**{det}"}
-
-
-TEXTOS = {"ipc_forwards": texto_ipc_forwards, "combustibles": texto_combustibles,
+TEXTOS = {**redaccion.TEXTOS, "ipc_forwards": texto_ipc_forwards, "combustibles": texto_combustibles,
           "ipc_forwards_tabla": texto_tabla_forwards}
 
 # plantillas propias del informe para gráficos de otras secciones (formato del Reporte de Inflación)

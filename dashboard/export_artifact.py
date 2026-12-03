@@ -64,12 +64,13 @@ def _color(el):
 
 def template_style(tid, carpeta=TEMPLATES / "charts"):
     root = etree.parse(str(carpeta / f"{tid}.xml")).getroot()
+    leyenda = root.find(".//c:legend", NS) is not None  # p.ej. las proyecciones de FX no la tienen
     sers = []
     for ser in root.iter(f"{{{NS['c']}}}ser"):
         group = etree.QName(ser.getparent()).localname.replace("Chart", "")
         sp = ser.find("c:spPr", NS)
         ln = sp.find("a:ln", NS) if sp is not None else None
-        st = {"type": {"bar": "bar", "line": "line", "area": "area", "pie": "pie"}.get(group, "line")}
+        st = {"type": {"bar": "bar", "line": "line", "area": "area", "pie": "pie"}.get(group, "line"), "leyenda": leyenda}
         if st["type"] == "line":
             st["color"] = _color(ln)
             dash = ln.find("a:prstDash", NS) if ln is not None else None
@@ -133,7 +134,9 @@ def informe_chart_style(tid):
         if c is not None:
             tcolor = c.get("val")
             break
-    return {"sz": _sz(txt) or (min(sizes) if sizes else 7), "titulo_sz": _sz(tit_r) or _sz(tit_d) or _sz(txt) or 9,
+    cat_fmt = root.find("c:chart/c:plotArea/c:dateAx/c:numFmt", NS)
+    anual = cat_fmt is not None and cat_fmt.get("formatCode") == "yyyy"  # eje X sólo con años
+    return {"anual": anual, "sz": _sz(txt) or (min(sizes) if sizes else 7), "titulo_sz": _sz(tit_r) or _sz(tit_d) or _sz(txt) or 9,
             "color": color.get("val") if color is not None else "2B587A", "titulo_color": tcolor}
 
 
@@ -162,8 +165,8 @@ def informe_bundle():
         "tables": {p.stem: p.read_text(encoding="utf-8") for p in sorted((INF / "tables").glob("*.xml"))},
         "chart_style": {t: {**informe_chart_style(t), **meta["charts"].get(t, {})} for t in charts_},
         "table_style": {p.stem: informe_table_style(p.stem) for p in sorted((INF / "tables").glob("*.xml"))},
-        "fondos": {p.stem: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
-                   for p in sorted(INF.glob("fondo_*.jpg"))},
+        "fondos": {p.stem: "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
+                   for p in sorted(INF.glob("fondo_*.png"))},
     }
 
 
@@ -244,11 +247,13 @@ def main():
             "charts": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "charts").glob("*.xml"))},
             "tables": {p.stem: p.read_text(encoding="utf-8") for p in sorted((TEMPLATES / "tables").glob("*.xml"))},
             "style": style.as_dict(),
+            # leyendas nativas de las láminas agrupadas (líneas + texto)
+            "leyendas": secciones.LEYENDAS,
             # imágenes fijas de las láminas agrupadas (p.ej. la leyenda de las proyecciones de tipo de cambio)
             "media": {p.stem: "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
                       for p in sorted((TEMPLATES / "media").glob("*.png"))},
-            # fondo del layout "1 Columna" (render del deck base) para la vista previa de las láminas
-            "preview_bg": "data:image/jpeg;base64," + base64.b64encode((TEMPLATES / "preview_bg.jpg").read_bytes()).decode(),
+            # fondo del layout "1 Columna" (render del deck base, en alta resolución: render_fondos.py)
+            "preview_bg": "data:image/png;base64," + base64.b64encode((TEMPLATES / "preview_bg.png").read_bytes()).decode(),
         },
     }
     OUT.parent.mkdir(exist_ok=True)

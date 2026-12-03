@@ -151,7 +151,7 @@ def resolve_scheme_colors(el, scheme):
         sc.set("val", scheme[name])
 
 
-def freeze_chart_xml(xml_bytes, scheme, informe=False):
+def freeze_chart_xml(xml_bytes, scheme, informe=False, estilo_valtin=False):
     root = etree.fromstring(xml_bytes)
     c = NS["c"]
     for tag in ("externalData", "userShapes"):
@@ -175,7 +175,51 @@ def freeze_chart_xml(xml_bytes, scheme, informe=False):
     else:
         auto_plot_layout(root)
         normalize_chart(root)
+        white_chart_area(root)
+        if estilo_valtin:
+            texto_valtin(root)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def texto_valtin(root):
+    """Gráfico tomado del informe para la presentación: el texto con el estilo de
+    los gráficos Valtin (Arial, negro) y el eje de valores con un decimal, como
+    la vista previa; las series y rótulos de datos mantienen su formato."""
+    a = NS["a"]
+    for el in root.iter(f"{{{a}}}latin", f"{{{a}}}cs", f"{{{a}}}ea"):
+        if el.get("typeface") == "Inter":
+            el.set("typeface", "Arial")
+    for rpr in root.iter(f"{{{a}}}defRPr", f"{{{a}}}rPr", f"{{{a}}}endParaRPr"):
+        clr = rpr.find("a:solidFill/a:srgbClr", NS)
+        if clr is not None and clr.get("val") == "2B587A":
+            clr.set("val", "000000")
+            for ch in list(clr):
+                clr.remove(ch)
+    for nf in root.iterfind("c:chart/c:plotArea/c:valAx/c:numFmt", NS):
+        nf.set("formatCode", "0.0")
+        nf.set("sourceLinked", "0")
+
+
+def white_chart_area(root):
+    """Área del gráfico blanca en la presentación: tapa el fondo de la lámina
+    (p.ej. el semicírculo azul detrás de los gráficos chicos de tipo de cambio),
+    aunque el gráfico venga de un deck con otro fondo (el informe es gris azulado)."""
+    a, c = NS["a"], NS["c"]
+    sp = root.find("c:spPr", NS)
+    if sp is None:
+        sp = etree.Element(f"{{{c}}}spPr")
+        anchor = next((ch for ch in root if etree.QName(ch).localname in ("txPr", "externalData", "printSettings", "userShapes", "extLst")), None)
+        if anchor is not None:
+            anchor.addprevious(sp)
+        else:
+            root.append(sp)
+    for ch in list(sp):
+        if etree.QName(ch).localname in ("noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"):
+            sp.remove(ch)
+    fill = etree.Element(f"{{{a}}}solidFill")
+    etree.SubElement(fill, f"{{{a}}}srgbClr", val="FFFFFF")
+    pos = next((i for i, ch in enumerate(sp) if etree.QName(ch).localname not in ("xfrm", "custGeom", "prstGeom")), len(sp))
+    sp.insert(pos, fill)
 
 
 def fix_auto_colors(root, scheme):
@@ -470,7 +514,7 @@ def main():
         chart_part = rel_by_id(z, zip_slide_parts[slide_idx], rid)
         slide_part = zip_slide_parts[slide_idx]
         scheme = read_clr_scheme(theme_for_chart(z, chart_part, slide_part))
-        frozen = freeze_chart_xml(z.read(chart_part), scheme)
+        frozen = freeze_chart_xml(z.read(chart_part), scheme, estilo_valtin=path == INFORME)
         (out_charts / f"{tid}.xml").write_bytes(frozen)
         print(f"chart  {tid:24s} <- {chart_part} (accent1={scheme['accent1']})")
 

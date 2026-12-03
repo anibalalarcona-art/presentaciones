@@ -371,6 +371,31 @@
       `<p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
   }
 
+  /** Leyenda nativa: una muestra de línea y su texto por serie, repartidas a lo
+   *  ancho de la caja (como la imagen del deck original), agrupadas. */
+  function leyendaXml(pic, items, id0, font) {
+    const [x, y, cx, cy] = pic.box.map(Math.round);
+    const paso = cx / items.length, largo = Math.round(cx * 0.063), sep = Math.round(cx * 0.009);
+    const yc = y + Math.round(cy / 2);
+    let id = id0 + 1;
+    const partes = items.map((it, i) => {
+      const x0 = Math.round(x + i * paso);
+      const linea = `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id++}" name="${esc(it.texto)} (línea)"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
+        `<p:spPr><a:xfrm><a:off x="${x0}" y="${yc}"/><a:ext cx="${largo}" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>` +
+        `<a:ln w="${it.ancho || 28575}" cap="rnd"><a:solidFill><a:srgbClr val="${it.color}"/></a:solidFill><a:prstDash val="${it.dash || "solid"}"/><a:round/></a:ln></p:spPr></p:cxnSp>`;
+      const tx = x0 + largo + sep;
+      const texto = `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="${esc(it.texto)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+        `<p:spPr><a:xfrm><a:off x="${tx}" y="${y}"/><a:ext cx="${Math.round(x + (i + 1) * paso) - tx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+        `<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r>` +
+        `<a:rPr lang="es-CL" sz="${it.sz || 1000}" dirty="0"><a:solidFill><a:srgbClr val="${it.texto_color || "404040"}"/></a:solidFill><a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/></a:rPr>` +
+        `<a:t>${esc(it.texto)}</a:t></a:r></a:p></p:txBody></p:sp>`;
+      return linea + texto;
+    });
+    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id0}" name="${esc(pic.name || "Leyenda")}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+      `<p:grpSpPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/><a:chOff x="${x}" y="${y}"/><a:chExt cx="${cx}" cy="${cy}"/></a:xfrm></p:grpSpPr>` +
+      partes.join("") + "</p:grpSp>";
+  }
+
   function chartFrame(id, name, rid, [x, y, cx, cy]) {
     return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="${esc(name.slice(0, 60))}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
       `<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">` +
@@ -589,8 +614,15 @@
         });
       }
 
-      // imágenes fijas (p.ej. la leyenda compartida de las proyecciones de tipo de cambio)
+      // elementos fijos: la leyenda compartida de las proyecciones de tipo de cambio
+      // se dibuja nativa (líneas + texto); otras imágenes se insertan tal cual
       (fijas ? sdef.pictures || [] : []).forEach((pic, k) => {
+        const ley = (templates.leyendas || {})[pic.media];
+        if (ley) {
+          shapes.push(leyendaXml(pic, ley, shapeId, (templates.style && templates.style.font) || "Arial"));
+          shapeId += 1 + 2 * ley.length;
+          return;
+        }
         const src = (templates.media || {})[pic.media];
         if (!src) return;
         mediaNo += 1;
@@ -660,6 +692,16 @@
   }
 
   /** Texto de un gráfico pensado para la tarjeta azul puesto sobre fondo claro (o al revés). */
+  /** Área del gráfico sin relleno (los gráficos del informe van sobre la página gris azulada). */
+  function areaTransparente(doc) {
+    const sp = kid(doc.documentElement, NS.c, "spPr");
+    if (!sp) return;
+    ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"].map((t) => kid(sp, NS.a, t)).filter(Boolean).forEach((x) => x.remove());
+    const geo = ["xfrm", "custGeom", "prstGeom"].map((t) => kid(sp, NS.a, t)).filter(Boolean).pop();
+    const nf = frag(doc, "<a:noFill/>");
+    sp.insertBefore(nf, geo ? geo.nextSibling : sp.firstChild);
+  }
+
   function recolorText(doc, color, grid) {
     const fills = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
     for (const tag of ["defRPr", "rPr", "endParaRPr"]) {
@@ -767,7 +809,10 @@
         writeSeries(doc, spec);
         setValueAxis(doc, spec.axis);
         if (propia) setChartTitle(doc, o.rotulo, "");
-        else setChartTitle(doc, o.rotulo, spec.subtitle || "");
+        else {
+          setChartTitle(doc, o.rotulo, spec.subtitle || "");
+          areaTransparente(doc);  // plantilla de la presentación (blanca): en el informe, sobre la página
+        }
         if (spec.point_colors) {
           const s0 = doc.getElementsByTagNameNS(NS.c, "ser")[0];
           if (s0) setPointColors(doc, s0, spec.point_colors, spec.chart_type === "pie");
