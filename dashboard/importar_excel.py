@@ -68,7 +68,8 @@ def imp_combustibles(ws, origen):
         if d and all(v is not None for v in vals):
             datos[d.isoformat()] = vals
             n += 1
-    manual.save("combustibles", datos, origen)
+    if n:  # una planilla sin refrescar no pisa el origen del dato
+        manual.save("combustibles", datos, origen)
     return f"combustibles: {n} semanas"
 
 
@@ -81,7 +82,8 @@ def imp_hormuz(ws, origen):
         if d and a is not None and b is not None:
             datos[d.isoformat()] = [a, b]
             n += 1
-    manual.save("ormuz", datos, origen)
+    if n:  # una planilla sin refrescar no pisa el origen del dato
+        manual.save("ormuz", datos, origen)
     return f"ormuz: {n} días"
 
 
