@@ -223,7 +223,11 @@
       title: { display: !!spec.title, text: spec.title, color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
       subtitle: { display: !!spec.subtitle, text: spec.subtitle, color: "#000", font: font(10), padding: { bottom: 6 } },
     } : {};
-    const base = { maintainAspectRatio: false, animation: false, responsive: !slide, devicePixelRatio: slide ? (opt.dpr || 2) : undefined };
+    // vistas previas (lámina/página): tamaño fijo, sin eventos del mouse (la escala la da el zoom)
+    // tarjetas: a la densidad de la pantalla, nunca menos de 2 para que el texto se vea nítido
+    const previa = slide;
+    const base = { maintainAspectRatio: false, animation: false, responsive: !previa, devicePixelRatio: previa ? (opt.dpr || 2) : Math.max(2, window.devicePixelRatio || 1) };
+    if (previa) base.events = [];
     if (spec.chart_type === "pie") {
       const s = spec.series[0];
       return {
@@ -611,6 +615,27 @@
     return Math.min(4, Math.max(2, Math.ceil((window.devicePixelRatio || 1) * escala * 2) / 2));
   }
 
+  /** Escala la lámina/página al ancho de su contenedor. Con `zoom` (no
+   *  `transform: scale`) el navegador vuelve a dibujar textos y bordes al tamaño
+   *  final; con transform, Safari agranda una imagen ya pintada y se ve borroso.
+   *  Si el contenedor cambia de tamaño, los gráficos se vuelven a pintar con la
+   *  densidad que corresponda. */
+  const ZOOM = !!(window.CSS && CSS.supports && CSS.supports("zoom", "2"));
+  function ajustar(wrap, el0, ancho, charts) {
+    const fit = () => {
+      const w = wrap.clientWidth;
+      if (!w) return;  // vista oculta: se ajusta al mostrarse
+      const k = w / ancho;
+      if (ZOOM) el0.style.zoom = k; else el0.style.transform = `scale(${k})`;
+      const dpr = nitidez(wrap, ancho);
+      for (const c of charts) {
+        if (c.canvas && c.options.devicePixelRatio !== dpr) { c.options.devicePixelRatio = dpr; c.resize(c.width, c.height); }
+      }
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+  }
+
   function renderSlide(host, s, sink) {
     const st = STYLE();
     const [SW] = st.layout.slide;
@@ -637,6 +662,7 @@
     const f = st.layout.frame;
     const top = f.top + (subtitle ? st.layout.subtitle_shift : 0);
     const tabla = rs.items.find((x) => x.kind === "table");
+    const propios = [];
     if (tabla) {
       const box = el("div", { class: "sl-table", style: `left:${px(f.left)};top:${px(top)};width:${px(f.right - f.left)}` });
       const numeric = (v) => /^[-+]?[\d.,]+$/.test(String(v || ""));
@@ -650,7 +676,7 @@
         const w = Math.round(b[2] * k), h = Math.round(b[3] * k);
         const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
         sl.append(el("div", { class: "sl-box", style: `left:${px(b[0])};top:${px(b[1])};width:${w}px;height:${h}px` }, cv));
-        if (window.Chart) sink.push(new Chart(cv, chartConfig(rs.items[i], { slide: true, dpr: nitidez(wrap, 960) })));
+        if (window.Chart) propios.push(new Chart(cv, chartConfig(rs.items[i], { slide: true, dpr: nitidez(wrap, 960) })));
       });
     }
     for (const pic of rs.pictures) {
@@ -672,9 +698,8 @@
       const src = (state.bundle.templates.media || {})[pic.media];
       if (src) sl.append(el("img", { src, alt: pic.name || "", style: `position:absolute;left:${px(pic.box[0])};top:${px(pic.box[1])};width:${px(pic.box[2])};height:${px(pic.box[3])}` }));
     }
-    const fit = () => { sl.style.transform = `scale(${wrap.clientWidth / 960})`; };
-    fit();
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+    sink.push(...propios);
+    ajustar(wrap, sl, 960, propios);
   }
 
   function renderDeck() {
@@ -972,6 +997,7 @@
     const pgEl = el("div", { class: "pg", style: fondo ? `background-image:url(${fondo})` : "" });
     wrap.append(pgEl);
     host.append(wrap);
+    const propios = [];
     const tit = I[pg.tipo].titulo;
     const sz = pg.tipo === "A" ? I.titulo.sz_A / 100 : 14;
     pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px` },
@@ -994,11 +1020,10 @@
       const w = Math.round(o.caja[2] / EMU_PX), h = Math.round(o.caja[3] / EMU_PX);
       const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
       pgEl.append(el("div", { class: "pg-box", style: posi(o.caja) }, cv));
-      if (window.Chart) sink.push(new Chart(cv, chartConfig(o.spec, { inf: { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo }, dpr: nitidez(wrap, 720) })));
+      if (window.Chart) propios.push(new Chart(cv, chartConfig(o.spec, { inf: { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo }, dpr: nitidez(wrap, 720) })));
     }
-    const fit = () => { pgEl.style.transform = `scale(${wrap.clientWidth / 720})`; };
-    fit();
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+    sink.push(...propios);
+    ajustar(wrap, pgEl, 720, propios);
   }
 
   function avisosEn(host, avisos) {

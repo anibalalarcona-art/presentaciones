@@ -5,7 +5,7 @@ Fondos de las vistas previas, en alta resolución:
     templates/preview_bg.png                                 (layout "1 Columna" de la presentación)
 
 Toma los layouts de las plantillas, les quita los marcadores y los renderiza con
-LibreOffice (300 ppp para el informe; 3200 px de ancho para la presentación).
+LibreOffice (400 ppp para el informe; 4800 px de ancho para la presentación).
 Sólo hay que correrlo si cambian las plantillas.
 
 Uso:
@@ -60,12 +60,12 @@ def main():
         inf = style.INFORME
         orden = ["A", "B", "C"]
         vacia(T / "informe" / "base.pptx", [inf["layouts"][k] for k in orden], tmp / "inf.pptx")
-        for png, k in zip(render(tmp / "inf.pptx", 300, tmp), orden):
+        for png, k in zip(render(tmp / "inf.pptx", 400, tmp), orden):
             dst = T / "informe" / f"{inf['fondos'][k]}.png"
             Image.open(png).convert("RGB").save(dst, optimize=True)
             print(dst.relative_to(ROOT.parent), Image.open(dst).size)
         ancho = vacia(T / "valtin_base.pptx", ["1 Columna"], tmp / "valtin.pptx", solo_nuevas=True)
-        png = render(tmp / "valtin.pptx", round(3200 / ancho), tmp)[0]
+        png = render(tmp / "valtin.pptx", round(4800 / ancho), tmp)[0]
         Image.open(png).convert("RGB").save(T / "preview_bg.png", optimize=True)
         print((T / "preview_bg.png").relative_to(ROOT.parent), Image.open(T / "preview_bg.png").size)
     finally:
