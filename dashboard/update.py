@@ -24,12 +24,12 @@ sys.path.insert(0, str(ROOT))
 
 import export_artifact  # noqa: E402
 import importar_excel  # noqa: E402
-from charts import actividad, cambiario, energia, fiscal, inflacion, laboral  # noqa: E402
+from charts import actividad, cambiario, energia, fiscal, inflacion, informe_ipc, laboral  # noqa: E402
 from sources import bcch, enap, series  # noqa: E402
 
 
 def fuentes_bcch():
-    out = list(fiscal.FUENTES_BCCH) + list(cambiario.FUENTES_BCCH) + list(energia.FUENTES_BCCH)
+    out = list(fiscal.FUENTES_BCCH) + list(cambiario.FUENTES_BCCH) + list(energia.FUENTES_BCCH) + list(informe_ipc.FUENTES_BCCH)
     out.append((inflacion.S_IPC, "2022-01-01"))
     for y in actividad.anos_disponibles():
         out.append((actividad.eee_id(y), f"{int(y) - 3}-01-01"))

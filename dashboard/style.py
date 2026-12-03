@@ -60,5 +60,44 @@ def boxes(n, top):
     raise ValueError("Una lámina admite entre 1 y 6 gráficos.")
 
 
+# Reporte de Inflación (carta vertical, 7,5" x 10"): posiciones en EMU tomadas
+# del informe de octubre 2026 y de sus layouts. Las usan la vista previa y el
+# generador del .pptx (pptx.js), así la paginación es la misma en ambos.
+#   A  primera página (layout "Texto + 2 objetos"): resumen con viñetas, dos
+#      objetos lado a lado (o uno a lo ancho) y el texto debajo
+#   B  páginas siguientes (layout "Texto-img-objetos"): texto a la izquierda,
+#      un objeto arriba a la derecha y otro abajo sobre la tarjeta azul
+#   C  página con un solo objeto o sólo texto (layout "Texto + objeto")
+INFORME = {
+    "pagina": [6858000, 9144000],
+    "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto"},
+    "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2"},
+    "A": {
+        "titulo": [686496, 321407, 3423491, 465106],
+        "resumen": [575402, 786513, 5756293, 1756954],
+        "objetos": [[575402, 3144545, 2780255, 2701008], [3502344, 3144545, 2780253, 2701008]],
+        "objeto_ancho": [575402, 3144545, 5707197, 2701008],
+        "texto": [575402, 5861785, 5707197, 2646948],
+        "texto_sin_objetos": [575402, 3144545, 5707197, 5364188],
+    },
+    "B": {
+        "titulo": [654369, 323206, 4514398, 421213],
+        "texto": [614612, 847725, 2814388, 3425894],
+        "objetos": [[3522663, 1154113, 2738437, 3119437], [654050, 5403850, 5495925, 2690813]],
+        "tarjeta": 1,  # el segundo objeto va sobre la tarjeta azul del layout
+    },
+    "C": {
+        "titulo": [702494, 294331, 4658777, 421213],
+        "texto": [575402, 847725, 5707197, 4100000],
+        "objetos": [[575402, 5100000, 5707197, 3300000]],
+        "texto_sin_objetos": [575402, 847725, 5707197, 7700000],
+    },
+    # texto del cuerpo: Inter 9,5 pt, interlineado 90 %, 7,5 pt antes de cada párrafo
+    "texto": {"sz": 950, "espacio_antes": 750, "interlineado": 0.9, "margen": [91440, 45720]},
+    "titulo": {"negrita": "Reporte ", "color": "06269B", "sz_A": 1600},
+    "colores": {"texto_grafico": "2B587A", "texto_tarjeta": "E8EDF2", "grilla_clara": "C9D3DF"},
+}
+
+
 def as_dict():
-    return {"font": FONT, "sizes": SIZES, "layout": LAYOUT}
+    return {"font": FONT, "sizes": SIZES, "layout": LAYOUT, "informe": INFORME}

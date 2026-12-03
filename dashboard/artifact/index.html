@@ -1,14 +1,15 @@
 <title>Dashboard Valtin</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: herramienta interna de una consultora económica
    IDEA la mesa de armado de un deck Valtin: temas a la izquierda, gráficos al centro, láminas a la derecha
    PICTURE los propios gráficos y las láminas tal como saldrán en PowerPoint
    COLOUR blanco, azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
    TYPE Poppins en la interfaz; en las láminas, las del deck (Verdana y Arial)
-   LAYOUT laptop: pestañas 190px + gráficos 1fr + presentación 440px; teléfono: pestañas en fila, luego gráficos y presentación */
+   LAYOUT laptop: pestañas 190px + gráficos 1fr + documento 440px; teléfono: pestañas en fila, luego gráficos y documento.
+          Las vistas previas grandes (presentación e informe) van en vistas aparte, a todo el ancho. */
 /* colores sin light-dark() para que funcione también en Safari antiguos */
 :root{color-scheme:light;
   --bg:#f4f6fb;--card:#ffffff;--ink:#1d2433;--muted:#5d6679;--line:#e1e5ef;--soft:#edeffe;
@@ -63,10 +64,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column}
 .card.wide{grid-column:1/-1}
-.card-head{padding:12px 14px 2px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card-head{padding:12px 14px 2px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 10px;align-items:flex-start}
+.card-head>div:first-child{flex:1 1 200px}
 .card-head h3{margin:0;font-size:15px;font-weight:600}
 .card-head .src{font-size:12px;color:var(--muted)}
-.card-add{display:flex;gap:6px;flex-shrink:0}
+.card-add{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .card-title-preview{padding:2px 14px 0;font-size:13px;color:var(--muted)}
 .card-body{padding:8px 14px;position:relative}
 .chart-box{position:relative;height:300px}
@@ -128,7 +130,63 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .item input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
 .deck-actions{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .presets select{flex:1;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--card);min-height:32px}
-.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.confirm{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--blue);box-shadow:0 10px 30px rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;max-width:min(560px,92vw)}
+
+/* ---- vistas: gráficos | vista previa de la presentación | vista previa del informe ---- */
+.vistas{display:flex;gap:4px;background:rgba(255,255,255,.1);border-radius:10px;padding:3px;flex-wrap:wrap}
+.vista{border:0;background:transparent;color:#dfe4ff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:500;min-height:34px;white-space:nowrap}
+.vista:hover{background:rgba(255,255,255,.12);color:#fff}
+.vista[aria-selected=true]{background:#fff;color:var(--navy)}
+.vista .n{font-size:12px;opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
+.vista:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.doc-switch{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.doc-switch button{flex:1;border:0;background:var(--card);padding:7px 8px;cursor:pointer;font-weight:600;min-height:36px;color:var(--muted)}
+.doc-switch button+button{border-left:1px solid var(--line)}
+.doc-switch button[aria-pressed=true]{background:var(--blue);color:var(--blue-ink)}
+.panel{display:flex;flex-direction:column;gap:12px}
+.preview-page{padding:20px max(24px,env(safe-area-inset-right,0px)) 60px max(24px,env(safe-area-inset-left,0px))}
+.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;max-width:1240px;margin:0 auto 18px}
+.preview-head h2{margin:0;font-size:20px;color:var(--ink)}
+.preview-head .muted{font-size:13px}
+.preview-list{display:flex;flex-direction:column;gap:26px;max-width:1240px;margin:0 auto}
+.preview-list .sl-num,.pages .sl-num{color:var(--muted);font-size:13px;margin-bottom:6px}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(560px,100%),1fr));gap:26px;max-width:1600px;margin:0 auto}
+.preview-empty{max-width:640px;margin:40px auto;text-align:center;color:var(--muted)}
+
+/* ---- página del informe (vista previa): 720 x 960 px = 7,5" x 10" a 96 ppp, escalada ---- */
+.pg-wrap{position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.2);background:#e8edf2}
+.pg{position:absolute;left:0;top:0;width:720px;height:960px;transform-origin:0 0;background:#e8edf2 center/100% 100% no-repeat;color:#17191c;font-family:Inter,Arial,Helvetica,sans-serif}
+.pg-t{position:absolute;overflow:hidden}
+.pg-title{display:flex;align-items:center;color:#06269b;font-size:18.67px;line-height:1.1;padding:0 9.6px}
+.pg-title b{font-weight:700;white-space:pre}
+.inf-txt{font:400 12.667px/1.09 Inter,Arial,Helvetica,sans-serif;color:#17191c}
+.inf-txt p{margin:10px 0 0;text-align:justify;hyphens:none}
+.inf-txt p:first-child{margin-top:0}
+.inf-txt .vin{color:#0d2564;margin-right:2px;font-weight:700}
+.pg .inf-txt{position:absolute;padding:4.8px 9.6px;overflow:hidden}
+.inf-med{position:absolute;left:-30000px;top:0;visibility:hidden;pointer-events:none}
+.pg-box{position:absolute}
+.pg-box canvas{display:block}
+.pg-table{position:absolute;font-family:Inter,Arial,Helvetica,sans-serif}
+.pg-table table{border-collapse:collapse;table-layout:fixed;width:100%}
+.pg-table td{padding:0 2px 0 6px;overflow:hidden;white-space:nowrap;border:1.3px solid #e8edf2;font-size:9.33px}
+.pg-table td.num{text-align:center}
+.pg-over{position:absolute;left:0;right:0;bottom:0;height:3px;background:#c4271b}
+
+/* ---- editor del informe ---- */
+.bloque{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px}
+.bloque-head{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px}
+.bloque-head b{color:var(--blue)}
+.bloque-head .nombre{flex:1;font-weight:600}
+.prop{display:flex;flex-direction:column;gap:5px}
+.prop-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.prop textarea{border:1px solid var(--line);border-radius:7px;padding:7px 8px;font:13px/1.45 "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--card);resize:vertical;min-height:84px}
+.prop.on textarea{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.prop .estado{font-size:12px;font-weight:600}
+.prop.on .estado{color:var(--blue)}
+.ayuda{font-size:12px;color:var(--muted);margin:0}
+.aviso{font-size:13px;background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;margin:0}
+.bloque input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
 
 /* ---- lámina Valtin (vista previa): 960 x 540 "puntos", escalada ---- */
 .sl-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
@@ -148,17 +206,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .sl-table tr.section td{background:#969696;font-weight:700}
 .sl-table tr.bold td{font-weight:700}
 .sl-table .num{text-align:right}
-.viewer{position:fixed;inset:0;z-index:60;background:rgba(10,14,30,.95);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
-.viewer-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:1100px;margin:0 auto 14px;color:#fff;z-index:1}
-.viewer-head h2{margin:0;font-size:18px}
-.viewer-list{display:flex;flex-direction:column;gap:22px;max-width:1100px;margin:0 auto}
-.viewer-list .sl-num{color:#c9d3ff;font-size:13px;margin-bottom:6px}
 .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:min(560px,90vw);z-index:80}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--red);color:#fff}
 @media (max-width:1280px){.layout{grid-template-columns:170px minmax(0,1fr) 380px}}
 @media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.tabs{position:static;flex-direction:row;flex-wrap:wrap}.tab{width:auto}.tabs-new{border-top:0;margin-top:0;padding-top:0}.deck{position:static;max-height:none}}
-@media (max-width:600px){.topbar{position:static}.layout,.topbar{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}.card-head{flex-direction:column}}
+@media (max-width:600px){.topbar{position:static}.layout,.topbar,.preview-page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}.card-head{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 
@@ -167,6 +220,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <span class="brand-name">Valtin Consulting</span>
     <span class="brand-sub">Dashboard de gráficos</span>
   </div>
+  <nav class="vistas" role="tablist" aria-label="Vistas">
+    <button class="vista" type="button" role="tab" data-vista="graficos">Gráficos</button>
+    <button class="vista" type="button" role="tab" data-vista="pres">Presentación<span id="n-pres" class="n"></span></button>
+    <button class="vista" type="button" role="tab" data-vista="inf">Informe de Inflación<span id="n-inf" class="n"></span></button>
+  </nav>
   <div class="status">
     <span id="st-gen" class="chip">Cargando…</span>
     <span id="st-err" class="chip warn" hidden></span>
@@ -182,7 +240,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   </div>
 </header>
 
-<div class="layout">
+<div id="vista-graficos" class="layout">
   <nav class="tabs" aria-label="Temas">
     <div id="tabs" role="tablist" aria-orientation="vertical"></div>
     <div class="tabs-new">
@@ -196,11 +254,16 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div id="catalog" class="cards"></div>
   </main>
 
-  <aside class="deck" aria-label="Presentación">
+  <aside class="deck" aria-label="Documentos">
+    <div class="doc-switch" role="group" aria-label="Documento en edición">
+      <button type="button" data-doc="pres">Presentación Valtin</button>
+      <button type="button" data-doc="inf">Informe de Inflación</button>
+    </div>
+   <div id="panel-pres" class="panel">
     <div class="deck-head">
       <h2>Presentación</h2>
       <span id="deck-count" class="muted"></span>
-      <button id="btn-ver" class="btn ghost small" type="button">Ver presentación</button>
+      <button id="btn-ver" class="btn ghost small" type="button">Vista previa</button>
     </div>
     <label class="field">
       <span>Nombre del archivo</span>
@@ -226,22 +289,55 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
         <input id="preset-name" class="grow" type="text" placeholder="Nombre para guardar" aria-label="Nombre para guardar la presentación" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--card)">
         <button id="btn-preset-save" class="btn ghost small" type="button">Guardar</button>
       </div>
-      <div id="confirm" class="confirm" hidden></div>
-      <button id="btn-clear" class="btn ghost small wide" type="button">Vaciar presentación</button>
+      <button id="btn-clear" class="btn ghost small wide danger" type="button">Vaciar presentación</button>
     </div>
+   </div>
+
+   <div id="panel-inf" class="panel" hidden>
+    <div class="deck-head">
+      <h2>Informe de Inflación</h2>
+      <span id="inf-count" class="muted"></span>
+      <button id="btn-ver-inf" class="btn ghost small" type="button">Vista previa</button>
+    </div>
+    <label class="field"><span>Título del informe</span><input id="inf-titulo" type="text"></label>
+    <label class="field"><span>Nombre del archivo</span><input id="inf-archivo" type="text"></label>
+    <p class="ayuda">Agrega gráficos con <b>+ Informe</b>. Cada uno trae un párrafo y una viñeta de resumen propuestos: edítalos y usa <b>Incorporar</b> para llevarlos al informe. <b>**negrita**</b>, <i>*cursiva*</i>; {ref} se convierte en "(Figura N)" o "(Tabla N)".</p>
+    <div id="inf-avisos"></div>
+    <div id="inf-bloques" class="slides"></div>
+    <p id="inf-empty" class="muted center">El informe está vacío. Las figuras van en el orden de la lista: las dos primeras en la página 1, junto al resumen.</p>
+    <button id="btn-inf-libre" class="btn ghost small" type="button">+ Párrafo sin gráfico</button>
+    <div class="deck-actions">
+      <button id="btn-build-inf" class="btn primary wide" type="button">Generar informe (PowerPoint)</button>
+      <button id="btn-clear-inf" class="btn ghost small wide danger" type="button">Vaciar informe</button>
+    </div>
+   </div>
   </aside>
 </div>
 
-<div id="viewer" class="viewer" hidden role="dialog" aria-label="Vista previa de la presentación">
-  <div class="viewer-head">
-    <h2 id="viewer-title">Vista previa</h2>
+<section id="vista-pres" class="preview-page" hidden aria-label="Vista previa de la presentación">
+  <div class="preview-head">
+    <div><h2 id="vp-title">Presentación</h2><span id="vp-sub" class="muted"></span></div>
     <div class="row">
-      <button id="btn-build-2" class="btn primary small" type="button">Generar PowerPoint</button>
-      <button id="btn-cerrar" class="btn small" type="button">Cerrar</button>
+      <button id="btn-build-2" class="btn primary" type="button">Generar PowerPoint</button>
+      <button id="btn-clear-2" class="btn ghost danger" type="button">Vaciar presentación</button>
     </div>
   </div>
-  <div id="viewer-list" class="viewer-list"></div>
-</div>
+  <div id="viewer-list" class="preview-list"></div>
+</section>
+
+<section id="vista-inf" class="preview-page" hidden aria-label="Vista previa del informe">
+  <div class="preview-head">
+    <div><h2 id="vi-title">Informe de Inflación</h2><span id="vi-sub" class="muted"></span></div>
+    <div class="row">
+      <button id="btn-build-inf-2" class="btn primary" type="button">Generar informe (PowerPoint)</button>
+      <button id="btn-clear-inf-2" class="btn ghost danger" type="button">Vaciar informe</button>
+    </div>
+  </div>
+  <div id="vi-avisos" style="max-width:1240px;margin:0 auto 14px"></div>
+  <div id="inf-pages" class="pages"></div>
+</section>
+
+<div id="confirm" class="confirm" hidden role="alertdialog"></div>
 
 <div id="toast" class="toast" role="status"></div>
 

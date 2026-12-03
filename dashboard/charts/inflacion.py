@@ -7,6 +7,8 @@ siguientes, a una fecha de dato. Se encadena sobre el último índice que se
 conocía a esa fecha y se calcula la variación a 12 meses contra el índice
 efectivo (o contra el proyectado, si ese mes también era proyección).
 """
+import math
+
 import manual
 from charts.util import add_months, d, dia_mes, fecha_txt, mes_label, r
 from sources import series
@@ -85,6 +87,8 @@ def ipc_forwards(desde="2024-01"):
         "series": [{"name": dia_mes(f), "values": [r(tray[f].get(m)) for m in meses]} for f in fechas]
         + [{"name": "Efectivo", "values": efectivo}],
         "number_format": "0.0", "as_of": f"IPC {mes_label(meses_ipc[-1])}, forwards {dia_mes(fechas[0])}",
+        # el eje parte en el entero bajo el mínimo (como el informe), no en 0
+        "axis": {"min": math.floor(min(v for v in efectivo + [x for t in tray.values() for x in t.values()] if v is not None))},
     }
 
 

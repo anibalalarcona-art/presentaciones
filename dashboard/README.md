@@ -17,8 +17,8 @@ Cómo se calcula cada gráfico: **[METODOLOGIA.md](METODOLOGIA.md)**.
 
 En la página:
 
-- **Pestañas a la izquierda**: Fiscal, Tipo de cambio, Inflación,
-  Internacionales, Empleo, Inversión y Actividad.
+- **Pestañas a la izquierda**: Fiscal, Tipo de cambio, Inflación, Informe
+  de Inflación, Internacionales, Empleo, Inversión y Actividad.
   - "Mover a pestaña" lleva un gráfico a otra pestaña o a una nueva; también
     se pueden crear pestañas con "Nuevo tema".
   - La organización queda guardada en la página (en Claude, para todos sus
@@ -41,13 +41,33 @@ En la página:
   Se agregan de a una o la sección completa, después de la lámina activa. Si
   se cambia la cantidad de gráficos de una de esas láminas, vuelve a la
   disposición automática.
+- **Tres vistas** (arriba): "Gráficos" (catálogo y panel lateral),
+  "Presentación Valtin" e "Informe de Inflación". Las dos últimas muestran la
+  vista previa de cada documento en grande, con sus botones de generar y
+  vaciar.
 - **Vista previa**: cada lámina se ve como saldrá en PowerPoint (fondo
-  Valtin, títulos, fuente y gráficos en su posición real). "Ver
-  presentación" las muestra en grande.
+  Valtin, títulos, fuente y gráficos en su posición real).
 - En cada lámina se editan el título, el subtítulo, el mensaje clave (el
   círculo azul) y la fuente; en cada gráfico, su título y subtítulo.
 - **Generar PowerPoint**: descarga el `.pptx`. "Guardar" deja la selección
-  como presentación reutilizable.
+  como presentación reutilizable. "Vaciar presentación" quita todas las láminas (pide
+  confirmación).
+- **Informe de Inflación** (formato de `referencias/Informe IPC octubre
+  2026.pptx`, vertical):
+  - "+ Informe" en cualquier gráfico lo agrega al informe; el selector del
+    panel lateral cambia entre "Presentación" e "Informe".
+  - Cada gráfico trae un **párrafo propuesto** y una **viñeta de resumen**,
+    redactados con el estilo del informe. Se incorporan o quitan por
+    separado ("Incorporar párrafo", "Incorporar al resumen"), se pueden
+    editar y "Restaurar propuesta" vuelve al texto original.
+  - "+ Párrafo sin gráfico" agrega texto libre.
+  - Las figuras y tablas se numeran solas ("Fig. 1:", "Tabla 1:") y el
+    texto las cita como "(Figura N)".
+  - Las páginas se arman solas con los tres diseños del informe: la
+    portada con resumen y dos objetos, texto con objetos y tarjeta azul, y
+    texto con objeto.
+  - "Generar informe" descarga el `.pptx`; "Vaciar informe" quita gráficos
+    y textos.
 - **Tipografía**: la original de las láminas Valtin (Verdana en los textos,
   Arial en los gráficos, la propia de cada tabla). `style.FONT` permite
   imponer otra.
@@ -81,6 +101,9 @@ Hay dos fuentes que se cargan a mano:
   `bloomberg_excel.py`). Trae una pestaña por gráfico:
   - Brent y Ormuz con las mismas fórmulas BDH/BDP de los Excel de trabajo;
   - IPC forwards y PIB consenso para pegar;
+  - Proyección IPC (incidencias proyectadas del mes siguiente) y Bienes
+    sensibles, para el Informe de Inflación (datos propios, no de
+    Bloomberg);
   - una pestaña por moneda para pegar la exportación de FXFC.
 
   Se refresca en un PC con Bloomberg, se guarda y se carga así:
@@ -91,7 +114,8 @@ Hay dos fuentes que se cargan a mano:
 
   También se siguen leyendo los Excel de trabajo antiguos (hojas "Oil",
   "Gráfico fwr", "Resumen", "Hormuz", "PIB 2027", "Combustibles" y las
-  hojas por moneda).
+  hojas por moneda) y el Excel de figuras del informe ("Tabla 1", "Fig. 2",
+  "Fig. 3", "Gasolinas").
 
 - **Catastro CBC nuevo**:
 
@@ -112,13 +136,16 @@ Hay dos fuentes que se cargan a mano:
 | Finanzas públicas | Crecimiento real del gasto | BCCh | automática |
 | Finanzas públicas | Ingresos y gastos (% PIB, 12 m) | BCCh | automática |
 | Finanzas públicas | Balance efectivo (% PIB, 12 m) | BCCh | automática |
-| Inflación | IPC efectivo y forwards | INE/BCCh; Bloomberg | IPC automático; forwards, Excel |
+| Informe de Inflación | Tabla 1: incidencias por división (efectivo y proyectado) | INE/BCCh; proyección propia | efectivo automático; proyección, Excel |
+| Informe de Inflación | Fig. 1: IPC total e incidencias | INE/BCCh | automática |
+| Informe de Inflación | Fig. 2: bienes sensibles a descuentos masivos | propio | Excel |
+| Informe de Inflación | IPC efectivo y forwards | INE/BCCh; Bloomberg | IPC automático; forwards, Excel |
+| Informe de Inflación | Precio mayorista de combustibles | ENAP | semanal (automática si no falta una semana) |
 | Inflación | Tabla de forwards | Bloomberg | Excel |
 | Tipo de cambio | Proyecciones y forwards por moneda | Bloomberg | Excel |
 | Tipo de cambio | Paridades por región | BCCh | automática |
 | Tipo de cambio | Tabla de variaciones | BCCh | automática |
 | Tipo de cambio | TCR vs. promedio 5/10 años | BIS + BCCh | automática |
-| Energía y commodities | Precio mayorista de combustibles | ENAP | semanal (automática si no falta una semana) |
 | Energía y commodities | Brent y futuros | BCCh; Bloomberg | Brent automático; futuros, Excel |
 | Energía y commodities | Buques en Ormuz | Bloomberg | Excel |
 | Inversión (CBC) | 4 gráficos del catastro | CBC + BCCh | PDF trimestral |
@@ -137,12 +164,13 @@ Hay dos fuentes que se cargan a mano:
   (`data/manual/`).
 - `make_templates.py`: extrae y normaliza el formato Valtin de cada gráfico
   desde los decks de `referencias/`, y lo guarda en `templates/`.
-- `style.py`: fuente (Times New Roman), escala de tamaños y geometría de las
-  láminas.
+- `style.py`: escala de tamaños y geometría de las láminas y de las páginas
+  del informe.
 - `export_artifact.py` y `build_artifact.py`: calculan todas las variantes y
   arman la página en un solo archivo (`artifact/dist/`).
 - `artifact/`: la página.
   - `index.html` y `app.js`: la interfaz.
-  - `pptx.js`: el generador de PowerPoint en el navegador.
+  - `pptx.js`: el generador de PowerPoint en el navegador (presentación e
+    informe).
 
 Para agregar un gráfico, ver el final de METODOLOGIA.md.

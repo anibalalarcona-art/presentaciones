@@ -16,6 +16,10 @@
     temas: loadTemas(),   // {asignacion: {chart_id: tema}, extras: [temas creados]}
     tab: loadPref("valtin.tab"),
     db: null,
+    informe: loadInforme(),
+    vista: "graficos",                       // graficos | pres | inf
+    doc: loadPref("valtin.doc") || "pres",   // documento en el panel derecho: pres | inf
+    infCharts: [],                           // Chart.js de la vista previa del informe
   };
 
   const nf = (dec) => new Intl.NumberFormat("es-CL", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -202,13 +206,20 @@
    */
   function chartConfig(spec, opt = {}) {
     const hex = (c) => "#" + c;
-    const slide = !!opt.slide;
-    const ink = slide ? "#000" : cssVar("--ink"), muted = slide ? "#000" : cssVar("--muted");
-    const grid = slide ? "#d9d9d9" : cssVar("--grid"), card = slide ? "#fff" : cssVar("--card");
-    const font = (size, bold) => (slide ? { size, weight: bold ? 700 : 400, family: "Arial, Helvetica, sans-serif" } : { size, weight: bold ? 700 : 400 });
-    const fs = slide ? 10 : 12;  // texto de gráficos: 10 pt en la lámina
+    const inf = opt.inf || null;  // página del Informe de Inflación: {sz, titulo_sz, color, titulo_color, rotulo, tarjeta}
+    const slide = !!opt.slide || !!inf;
+    const pt = (x) => (inf ? x * 4 / 3 : x);  // la página del informe se dibuja a 96 px por pulgada
+    const ink = inf ? hex(inf.color) : slide ? "#000" : cssVar("--ink"), muted = inf ? hex(inf.color) : slide ? "#000" : cssVar("--muted");
+    const grid = inf ? (inf.tarjeta ? "rgba(255,255,255,.55)" : "#cdd5e1") : slide ? "#d9d9d9" : cssVar("--grid");
+    const card = inf ? "transparent" : slide ? "#fff" : cssVar("--card");
+    const family = inf ? "Inter, Arial, Helvetica, sans-serif" : "Arial, Helvetica, sans-serif";
+    const font = (size, bold) => (slide ? { size, weight: bold ? 700 : 400, family } : { size, weight: bold ? 700 : 400 });
+    const fs = inf ? pt(inf.sz) : slide ? 10 : 12;  // texto de gráficos: 10 pt en la lámina
     const dec = decimals(spec.number_format);
-    const titulo = slide ? {
+    const titulo = inf ? {
+      title: { display: true, text: inf.rotulo, color: hex(inf.titulo_color || inf.color), font: font(pt(inf.titulo_sz), true), padding: { bottom: 6 } },
+      subtitle: { display: false },
+    } : slide ? {
       title: { display: !!spec.title, text: spec.title, color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
       subtitle: { display: !!spec.subtitle, text: spec.subtitle, color: "#000", font: font(10), padding: { bottom: 6 } },
     } : {};
@@ -239,10 +250,11 @@
     let anyBar = false, stackedBars = false, horizontal = false;
     const datasets = spec.series.map((s0, j) => {
       // estilo: el de la plantilla (view), con el color propio de la serie si lo trae
-      const s = Object.assign({}, s0.view || {}, s0);
-      const type = s0.type || (s0.view && s0.view.type) || defType;
+      const view = (inf && s0.view_inf) || s0.view;
+      const s = Object.assign({}, view || {}, s0);
+      const type = s0.type || (view && view.type) || defType;
       // sin color en la plantilla (heredado del tema): negro para líneas, paleta para el resto
-      const c = s.color && s.color !== "none" ? hex(s.color) : (s0.view && type === "line" ? "#000000" : hex(PALETA[j % PALETA.length]));
+      const c = s.color && s.color !== "none" ? hex(s.color) : (view && type === "line" ? "#000000" : hex(PALETA[j % PALETA.length]));
       if (type === "area") {
         if (s.role === "band_base") return { type: "line", label: s.name, data: s.values, borderWidth: 0, pointRadius: 0, fill: false, stack: "band0", legendHidden: true };
         const data = s.values.map((v, i) => (v == null || !band0 ? v : v + band0.values[i]));
@@ -252,15 +264,16 @@
         const soloMarcas = s.color === "none" && s.marker;
         return {
           type: "line", label: s.name, data: s.values, borderColor: c, backgroundColor: s.marker ? hex(s.marker) : c,
-          borderDash: s.dash ? [6, 4] : [], borderWidth: slide ? 1.5 : 2, pointRadius: s.marker ? (slide ? 3 : 4) : 0, showLine: !soloMarcas,
+          borderDash: s.dash ? [6, 4] : [], borderWidth: inf ? 2 : slide ? 1.5 : 2, pointRadius: s.marker ? (slide ? 3 : 4) : 0, showLine: !soloMarcas,
           spanGaps: true, tension: 0, stack: "l" + j, order: 0,
+          showLabels: inf && view && view.labels ? true : null, labelsDec: s.number_format ? decimals(s.number_format) : view && view.labels_dec,
         };
       }
       anyBar = true;
       if (s.stacked || spec.stacked || spec.chart_type === "column_stacked") stackedBars = true;
       if (s.horizontal) horizontal = true;
       return {
-        type: "bar", label: s.name, data: s.values, order: 1, showLabels: s0.view ? !!s0.view.labels : null,
+        type: "bar", label: s.name, data: s.values, order: 1, showLabels: view ? !!view.labels : null,
         backgroundColor: spec.highlight_last ? s.values.map((_, i) => (i === s.values.length - 1 ? hex(spec.highlight_last) : c)) : c,
         borderWidth: s.color && s.color.toUpperCase().startsWith("E") ? 1 : 0, borderColor: "#c9cff2",
         stack: stackedBars ? "bars" : "b" + j,
@@ -283,7 +296,11 @@
           ...titulo,
           legend: { display: spec.series.length > 1, position: "bottom", labels: { color: ink, boxWidth: slide ? 8 : 10, font: font(fs), filter: (it, data) => !data.datasets[it.datasetIndex].legendHidden } },
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
-          datalabels: anyBar && pocas ? {
+          datalabels: inf && datasets.some((x) => x.type === "line" && x.showLabels) ? {
+            display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
+            color: ink, anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            formatter: (v, ctx) => nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v),
+          } : anyBar && pocas ? {
             display: (ctx) => ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
               (ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels),
             color: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? ink : "#fff"),
@@ -395,6 +412,7 @@
         el("div", { class: "card-add" }, [
           el("button", { class: "btn primary small add", type: "button", text: "Agregar", title: "Agrega el gráfico a la lámina activa (o a una nueva si está llena)", onclick: () => addToDeck(d.id, false) }),
           el("button", { class: "btn ghost small add", type: "button", text: "+ Nueva lámina", title: "Agrega el gráfico en una lámina nueva", onclick: () => addToDeck(d.id, true) }),
+          el("button", { class: "btn ghost small add", type: "button", text: "+ Informe", title: "Agrega el gráfico al Informe de Inflación, con un párrafo propuesto", onclick: () => addToInforme(d.id) }),
         ]),
       ]),
       el("div", { class: "card-title-preview" }),
@@ -642,6 +660,7 @@
     $("deck-count").textContent = d.slides.length ? `${d.slides.length} lámina(s) · ${n} gráfico(s)` : "";
     $("deck-empty").hidden = d.slides.length > 0;
     $("btn-ver").disabled = !d.slides.length;
+    $("n-pres").textContent = d.slides.length ? `(${d.slides.length})` : "";
     const name = (id) => (def(id) || { nombre: id }).nombre;
 
     $("slides").replaceChildren(...d.slides.map((s, si) => {
@@ -727,27 +746,361 @@
     renderDeck();
   }
 
-  function abrirVisor() {
+  /* ---------------------------------------------------------------- vistas: gráficos | presentación | informe */
+  function setVista(v) {
+    state.vista = v;
+    document.querySelectorAll(".vista").forEach((b) => b.setAttribute("aria-selected", b.dataset.vista === v ? "true" : "false"));
+    $("vista-graficos").hidden = v !== "graficos";
+    $("vista-pres").hidden = v !== "pres";
+    $("vista-inf").hidden = v !== "inf";
+    state.viewerCharts.forEach((c) => c.destroy());
+    state.viewerCharts = [];
+    state.infCharts.forEach((c) => c.destroy());
+    state.infCharts = [];
+    $("viewer-list").replaceChildren();
+    $("inf-pages").replaceChildren();
+    if (v === "pres") renderVistaPres();
+    if (v === "inf") renderVistaInforme();
+    window.scrollTo(0, 0);
+  }
+
+  function renderVistaPres() {
     const d = state.deck;
-    if (!d.slides.length) return;
-    $("viewer-title").textContent = `${d.file_name || "Presentación Valtin"} · ${d.slides.length} lámina(s)`;
-    $("viewer").hidden = false;
-    document.body.style.overflow = "hidden";
+    $("vp-title").textContent = d.file_name || "Presentación Valtin";
+    $("vp-sub").textContent = d.slides.length ? `${d.slides.length} lámina(s), tal como saldrán en PowerPoint` : "";
     const list = $("viewer-list");
     list.replaceChildren();
+    if (!d.slides.length) {
+      list.append(el("p", { class: "preview-empty", text: "La presentación está vacía: agrega gráficos desde la vista Gráficos con \"Agregar\" o \"+ Nueva lámina\"." }));
+      return;
+    }
     d.slides.forEach((s, i) => {
       const host = el("div", {}, el("div", { class: "sl-num", text: `Lámina ${i + 1}` }));
       list.append(host);
       renderSlide(host, s, state.viewerCharts);
     });
-    $("btn-cerrar").focus();
   }
-  function cerrarVisor() {
-    state.viewerCharts.forEach((c) => c.destroy());
-    state.viewerCharts = [];
-    $("viewer").hidden = true;
-    $("viewer-list").replaceChildren();
-    document.body.style.overflow = "";
+
+  function setDoc(doc) {
+    state.doc = doc;
+    savePref("valtin.doc", doc);
+    document.querySelectorAll(".doc-switch button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.doc === doc ? "true" : "false"));
+    $("panel-pres").hidden = doc !== "pres";
+    $("panel-inf").hidden = doc !== "inf";
+  }
+
+  /* ---------------------------------------------------------------- Informe de Inflación */
+  function emptyInforme() { return { file_name: "", titulo: "", bloques: [] }; }
+  function loadInforme() {
+    try {
+      const d = JSON.parse(localStorage.getItem("valtin.informe") || "null");
+      if (d && Array.isArray(d.bloques)) return d;
+    } catch (_) { /* almacenamiento no disponible */ }
+    return emptyInforme();
+  }
+  function saveInforme() { savePref("valtin.informe", JSON.stringify(state.informe)); }
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const tituloInforme = () => (state.informe.titulo || "").trim() || state.bundle.informe_titulo || "Inflación";
+  const archivoInforme = () => ((state.informe.file_name || "").trim() || `Reporte ${tituloInforme()}`).replace(/\.pptx$/i, "").replace(/[\\/:*?"<>|]+/g, "-") + ".pptx";
+
+  function addToInforme(id) {
+    state.informe.bloques.push({ uid: uid(), chart_id: id, params: { ...(state.params[id] || {}) }, titulo: "",
+      parrafo: { texto: null, incluir: false }, resumen: { texto: null, incluir: false } });
+    saveInforme();
+    setDoc("inf");
+    renderInformePanel();
+    const r = resolverInforme();
+    const ult = r.items[r.items.length - 1];
+    toast(`Agregado al informe como ${ult && ult.ref ? ult.ref.replace(/[()]/g, "") : "objeto"}. Revisa el párrafo propuesto en el panel.`);
+  }
+
+  /** Bloques con su spec, numeración (Figura / Tabla) y textos finales. */
+  function resolverInforme() {
+    let nf_ = 0, nt = 0;
+    const items = state.informe.bloques.map((b) => {
+      if (b.libre) return { b, spec: null, ref: "", rotulo: "" };
+      let spec;
+      try { spec = clone(specFor(b.chart_id, b.params)); } catch (e) { return { b, spec: null, error: e.message, ref: "", rotulo: "" }; }
+      spec.id = b.chart_id;
+      spec.nombre = def(b.chart_id).nombre;
+      const tabla = spec.kind === "table";
+      const n = tabla ? ++nt : ++nf_;
+      const titulo = (b.titulo || "").trim() || spec.titulo_informe || [spec.title, spec.subtitle].filter(Boolean).join(" ");
+      return { b, spec, tabla, n, ref: tabla ? `(Tabla ${n})` : `(Figura ${n})`, rotulo: `${tabla ? "Tabla" : "Fig."} ${n}: ${titulo}` };
+    });
+    const propuesta = (it, k) => (it.spec && it.spec.informe ? it.spec.informe[k] : "") || "";
+    const textoDe = (it, k) => (it.b[k].texto !== null && it.b[k].texto !== undefined ? it.b[k].texto : propuesta(it, k));
+    const parrafos = items.filter((it) => it.b.parrafo.incluir && textoDe(it, "parrafo").trim())
+      .map((it) => textoDe(it, "parrafo").replace(/\s*\{ref\}/g, it.ref ? " " + it.ref : "").trim());
+    const resumen = items.filter((it) => it.b.resumen.incluir && textoDe(it, "resumen").trim())
+      .map((it) => textoDe(it, "resumen").replace(/\s*\{ref\}/g, "").trim());
+    return { items, parrafos, resumen, propuesta, textoDe };
+  }
+
+  /* -- medición del texto con la tipografía del informe (Inter 9,5 pt), igual que en la vista previa -- */
+  function parrafoHtml(markup, vineta) {
+    const p = el("p");
+    if (vineta) p.append(el("span", { class: "vin", text: "✓" }));
+    for (const r of ValtinPptx.runsDe(markup)) {
+      let n = document.createTextNode(r.t);
+      if (r.i) n = el("i", {}, n);
+      if (r.b) n = el("b", {}, n);
+      p.append(n);
+    }
+    return p;
+  }
+  const EMU_PX = 9525;
+  function altoTexto(parrafos, anchoEmu, vinetas) {
+    if (!state.med) { state.med = el("div", { class: "inf-txt inf-med", "aria-hidden": "true" }); document.body.append(state.med); }
+    const m = state.med;
+    m.style.width = `${(anchoEmu - 2 * 91440) / EMU_PX}px`;
+    m.replaceChildren(...parrafos.map((x) => parrafoHtml(x, vinetas)));
+    return m.scrollHeight * EMU_PX;
+  }
+  const cabeTexto = (parrafos, caja, vinetas) => altoTexto(parrafos, caja[2], vinetas) <= (caja[3] - 2 * 45720) * 0.97;
+
+  /** Páginas del informe: A (resumen + 2 objetos + texto), B (texto + 2 objetos), C (1 objeto o sólo texto). */
+  function paginarInforme() {
+    const I = STYLE().informe;
+    const r = resolverInforme();
+    const objetos = r.items.filter((it) => it.spec);
+    const avisos = [];
+    const obj = (it, caja, tarjeta) => ({ spec: it.spec, caja, tarjeta: !!tarjeta, rotulo: it.rotulo });
+    const A = { tipo: "A", resumen: r.resumen, texto: [], objetos: [] };
+    if (objetos.length >= 2) A.objetos = [obj(objetos[0], I.A.objetos[0]), obj(objetos[1], I.A.objetos[1])];
+    else if (objetos.length === 1) A.objetos = [obj(objetos[0], I.A.objeto_ancho)];
+    A.caja_texto = objetos.length ? I.A.texto : I.A.texto_sin_objetos;
+    const paginas = [A];
+    let resto = objetos.slice(2);
+    while (resto.length >= 2) {
+      paginas.push({ tipo: "B", texto: [], caja_texto: I.B.texto, objetos: [obj(resto[0], I.B.objetos[0]), obj(resto[1], I.B.objetos[1], true)] });
+      resto = resto.slice(2);
+    }
+    if (resto.length) paginas.push({ tipo: "C", texto: [], caja_texto: I.C.texto, objetos: [obj(resto[0], I.C.objetos[0])] });
+    // el texto corre de una página a la siguiente; lo que no cabe va a páginas de sólo texto
+    const cola = r.parrafos.slice();
+    for (const pg of paginas) {
+      while (cola.length && cabeTexto(pg.texto.concat(cola[0]), pg.caja_texto)) pg.texto.push(cola.shift());
+    }
+    // página con un solo objeto y sin texto: el objeto sube bajo el título
+    for (const pg of paginas) {
+      if (pg.tipo === "C" && !pg.texto.length && pg.objetos.length && !cola.length) {
+        const c = I.C.objetos[0];
+        pg.objetos[0].caja = [c[0], I.C.texto[1] + 300000, c[2], c[3]];
+      }
+    }
+    while (cola.length) {
+      const pg = { tipo: "C", texto: [cola.shift()], caja_texto: I.C.texto_sin_objetos, objetos: [] };
+      while (cola.length && cabeTexto(pg.texto.concat(cola[0]), pg.caja_texto)) pg.texto.push(cola.shift());
+      paginas.push(pg);
+    }
+    if (r.resumen.length && !cabeTexto(r.resumen, I.A.resumen, true)) avisos.push("El resumen no cabe en su recuadro de la página 1: acorta o quita alguna viñeta.");
+    for (const pg of paginas) {
+      if (pg.texto.length === 1 && !cabeTexto(pg.texto, pg.caja_texto)) avisos.push("Hay un párrafo más largo que el espacio de su página: conviene dividirlo.");
+    }
+    const errores = r.items.filter((it) => it.error);
+    if (errores.length) avisos.push(`${errores.length} gráfico(s) del informe no tienen datos con sus parámetros y no se incluyen.`);
+    return { paginas, avisos, r };
+  }
+
+  function estiloGrafico(spec, tarjeta) {
+    const I = STYLE().informe, T = state.bundle.templates.informe;
+    const propio = spec.template_informe && T.chart_style[spec.template_informe];
+    const base = propio ? { ...propio } : { sz: 10, titulo_sz: 12, color: "000000", titulo_color: "000000", tarjeta: false };
+    if (tarjeta && !base.tarjeta) { base.color = I.colores.texto_tarjeta; base.titulo_color = I.colores.texto_tarjeta; }
+    if (!tarjeta && base.tarjeta) { base.color = I.colores.texto_grafico; base.titulo_color = I.colores.texto_grafico; }
+    base.tarjeta = tarjeta;
+    return base;
+  }
+
+  function tablaInforme(box, spec, rotulo) {
+    const T = state.bundle.templates.informe;
+    const st = spec.template_informe && T.table_style[spec.template_informe];
+    if (!st || !Array.isArray(spec.cells)) {
+      const t = el("table", {}, [el("tr", {}, spec.columns.map((c) => el("td", { text: c, style: "background:#06269b;color:#e8edf2;font-weight:700" }))),
+        ...spec.rows.map((r) => el("tr", {}, r.map((v) => el("td", { text: v }))))]);
+      box.append(t);
+      return;
+    }
+    const total = st.columnas.reduce((a, b) => a + b, 0);
+    const alto = st.filas.slice(0, spec.cells.length).reduce((a, f) => a + f.h, 0);
+    const k = Math.min(1, (+box.dataset.h || alto) / alto);
+    const cols = el("colgroup", {}, st.columnas.map((w) => el("col", { style: `width:${(w / total) * 100}%` })));
+    const filas = spec.cells.map((row, i) => {
+      const f = st.filas[Math.min(i, st.filas.length - 1)];
+      const style = `background:#${f.fill || "e8edf2"};color:#${f.color || "2b587a"};font-weight:${f.bold ? 700 : 400};height:${(f.h * k) / EMU_PX}px;font-size:${(f.sz * 4) / 3}px`;
+      if (i === 0) return el("tr", {}, el("td", { colspan: row.length, style, text: rotulo }));
+      return el("tr", {}, row.map((v, j) => el("td", { class: j ? "num" : null, style, text: v === null ? "" : v })));
+    });
+    box.append(el("table", {}, [cols, el("tbody", {}, filas)]));
+  }
+
+  function renderPagina(host, pg, sink) {
+    const I = STYLE().informe, T = state.bundle.templates.informe;
+    const px = (v) => `${Math.round((v / EMU_PX) * 10) / 10}px`;
+    const posi = (b) => `left:${px(b[0])};top:${px(b[1])};width:${px(b[2])};height:${px(b[3])}`;
+    const wrap = el("div", { class: "pg-wrap" });
+    const fondo = T.fondos[I.fondos[pg.tipo]];
+    const pgEl = el("div", { class: "pg", style: fondo ? `background-image:url(${fondo})` : "" });
+    wrap.append(pgEl);
+    host.append(wrap);
+    const tit = I[pg.tipo].titulo;
+    const sz = pg.tipo === "A" ? I.titulo.sz_A / 100 : 14;
+    pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px` },
+      [el("b", { text: I.titulo.negrita }), el("span", { text: tituloInforme() })]));
+    if (pg.tipo === "A" && pg.resumen.length) {
+      const caja = I.A.resumen;
+      const d = el("div", { class: "inf-txt", style: posi(caja) }, pg.resumen.map((x) => parrafoHtml(x, true)));
+      pgEl.append(d);
+      if (!cabeTexto(pg.resumen, caja, true)) d.append(el("div", { class: "pg-over", title: "El resumen no cabe" }));
+    }
+    if (pg.texto.length) pgEl.append(el("div", { class: "inf-txt", style: posi(pg.caja_texto) }, pg.texto.map((x) => parrafoHtml(x))));
+    for (const o of pg.objetos) {
+      if (o.spec.kind === "table") {
+        const box = el("div", { class: "pg-table", style: posi(o.caja) });
+        box.dataset.h = o.caja[3];
+        tablaInforme(box, o.spec, o.rotulo);
+        pgEl.append(box);
+        continue;
+      }
+      const w = Math.round(o.caja[2] / EMU_PX), h = Math.round(o.caja[3] / EMU_PX);
+      const cv = el("canvas", { width: w, height: h, style: `width:${w}px;height:${h}px` });
+      pgEl.append(el("div", { class: "pg-box", style: posi(o.caja) }, cv));
+      if (window.Chart) sink.push(new Chart(cv, chartConfig(o.spec, { inf: { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo } })));
+    }
+    const fit = () => { pgEl.style.transform = `scale(${wrap.clientWidth / 720})`; };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+  }
+
+  function avisosEn(host, avisos) {
+    host.replaceChildren(...avisos.map((a) => el("p", { class: "aviso", text: a })));
+  }
+
+  function renderVistaInforme() {
+    state.infCharts.forEach((c) => c.destroy());
+    state.infCharts = [];
+    const host = $("inf-pages");
+    host.replaceChildren();
+    $("vi-title").textContent = "Reporte " + tituloInforme();
+    if (!state.informe.bloques.length) {
+      $("vi-sub").textContent = "";
+      avisosEn($("vi-avisos"), []);
+      host.append(el("p", { class: "preview-empty", text: "El informe está vacío: agrega gráficos desde la vista Gráficos con \"+ Informe\"." }));
+      return;
+    }
+    const { paginas, avisos } = paginarInforme();
+    $("vi-sub").textContent = `${paginas.length} página(s) · ${archivoInforme()}`;
+    avisosEn($("vi-avisos"), avisos);
+    paginas.forEach((pg, i) => {
+      const h = el("div", {}, el("div", { class: "sl-num", text: `Página ${i + 1}` }));
+      host.append(h);
+      renderPagina(h, pg, state.infCharts);
+    });
+  }
+
+  function propuestaUI(it, k, r, etiqueta, onChange) {
+    const b = it.b;
+    const caja = el("div", { class: "prop" + (b[k].incluir ? " on" : "") });
+    const ta = el("textarea", { rows: k === "parrafo" ? 6 : 3, "aria-label": etiqueta });
+    ta.value = r.textoDe(it, k);
+    const editado = () => b[k].texto !== null && b[k].texto !== undefined && b[k].texto !== r.propuesta(it, k);
+    const restaurar = el("button", { class: "btn ghost small", type: "button", text: "Restaurar propuesta", hidden: !editado() || b.libre,
+      onclick: () => { b[k].texto = null; ta.value = r.propuesta(it, k); restaurar.hidden = true; saveInforme(); onChange(); } });
+    ta.addEventListener("input", () => { b[k].texto = ta.value; restaurar.hidden = !editado() || !!b.libre; saveInforme(); onChange(); });
+    const toggle = el("button", { class: "btn small " + (b[k].incluir ? "ghost" : "primary"), type: "button",
+      text: b[k].incluir ? (k === "parrafo" ? "Quitar párrafo" : "Quitar del resumen") : (k === "parrafo" ? "Incorporar párrafo" : "Incorporar al resumen"),
+      onclick: () => { b[k].incluir = !b[k].incluir; saveInforme(); renderInformePanel(); } });
+    caja.append(el("div", { class: "prop-head" }, [
+      el("span", {}, [etiqueta, " · ", el("span", { class: "estado", text: b[k].incluir ? "incorporado" : (b.libre ? "sin incorporar" : "propuesta") })]),
+      el("span", { class: "row" }, [restaurar, toggle]),
+    ]), ta);
+    return caja;
+  }
+
+  const refrescarInforme = debounce(() => {
+    const { paginas, avisos } = paginarInforme();
+    avisosEn($("inf-avisos"), avisos);
+    $("inf-count").textContent = state.informe.bloques.length ? `${paginas.length} página(s)` : "";
+    $("n-inf").textContent = state.informe.bloques.length ? `(${paginas.length} pág.)` : "";
+  }, 300);
+
+  function renderInformePanel() {
+    const inf = state.informe;
+    $("inf-titulo").value = inf.titulo || "";
+    $("inf-titulo").placeholder = state.bundle.informe_titulo || "";
+    $("inf-archivo").value = inf.file_name || "";
+    $("inf-archivo").placeholder = `Reporte ${tituloInforme()}`;
+    $("inf-empty").hidden = inf.bloques.length > 0;
+    if (!inf.bloques.length) { $("inf-count").textContent = ""; $("n-inf").textContent = ""; }
+    $("btn-ver-inf").disabled = !inf.bloques.length;
+    const r = resolverInforme();
+    $("inf-bloques").replaceChildren(...r.items.map((it, i) => {
+      const b = it.b;
+      const tools = el("span", { class: "slide-tools" }, [
+        el("button", { class: "icon", type: "button", title: "Subir", "aria-label": "Subir", text: "↑", onclick: () => { if (move(inf.bloques, i, -1)) { saveInforme(); renderInformePanel(); } } }),
+        el("button", { class: "icon", type: "button", title: "Bajar", "aria-label": "Bajar", text: "↓", onclick: () => { if (move(inf.bloques, i, 1)) { saveInforme(); renderInformePanel(); } } }),
+        el("button", { class: "icon", type: "button", title: "Quitar del informe", "aria-label": "Quitar del informe", text: "✕", onclick: () => { inf.bloques.splice(i, 1); saveInforme(); renderInformePanel(); } }),
+      ]);
+      const pdesc = b.libre ? "" : paramSummary(b.chart_id, b.params);
+      const nombre = b.libre ? "Párrafo sin gráfico" : `${def(b.chart_id).nombre}${pdesc ? ` (${pdesc})` : ""}`;
+      const hijos = [el("div", { class: "bloque-head" }, [
+        it.ref ? el("b", { text: it.ref.replace(/[()]/g, "") }) : null,
+        el("span", { class: "nombre", text: nombre }), tools])];
+      if (it.error) hijos.push(el("p", { class: "aviso", text: it.error }));
+      if (it.spec) {
+        const tin = el("input", { type: "text", value: b.titulo || "", placeholder: it.spec.titulo_informe || it.spec.title || "", "aria-label": "Título en el informe" });
+        tin.addEventListener("input", () => { b.titulo = tin.value; saveInforme(); refrescarInforme(); });
+        hijos.push(el("label", { class: "field" }, [el("span", { text: `Título en el informe (${it.tabla ? "Tabla" : "Fig."} ${it.n}: …)` }), tin]));
+      }
+      hijos.push(propuestaUI(it, "parrafo", r, "Párrafo", refrescarInforme));
+      if (!b.libre) hijos.push(propuestaUI(it, "resumen", r, "Viñeta del resumen", refrescarInforme));
+      return el("div", { class: "bloque" }, hijos);
+    }));
+    refrescarInforme();
+  }
+
+  async function buildInforme(btn) {
+    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+    const txt = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Generando…";
+    try {
+      const { paginas } = paginarInforme();
+      const blob = await ValtinPptx.buildInforme({ titulo: tituloInforme(), paginas }, state.bundle.templates);
+      const name = archivoInforme();
+      const res = await saveFile(name, blob);
+      if (res && res.status === "saved") toast(`Listo: ${name}`);
+    } catch (e) {
+      const code = e && e.code;
+      if (code === "declined") toast("Descarga cancelada.");
+      else if (code === "host_unavailable") toast("Esta app no puede guardar archivos. Abre la página en un navegador o computador.", true);
+      else if (code && code !== "BuildError") toast("No se pudo guardar el archivo aquí (" + code + ").", true);
+      else toast((e && e.message) || String(e), true);
+      if (!code) console.error(e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = txt;
+    }
+  }
+
+  function vaciarInforme() {
+    if (!state.informe.bloques.length) return;
+    askConfirm("¿Vaciar el informe? Se quitan sus gráficos y textos.", () => {
+      state.informe = { ...emptyInforme(), titulo: state.informe.titulo, file_name: state.informe.file_name };
+      saveInforme();
+      renderInformePanel();
+      if (state.vista === "inf") renderVistaInforme();
+    });
+  }
+  function vaciarPresentacion() {
+    if (!state.deck.slides.length) return;
+    askConfirm("¿Vaciar la presentación? Se quitan todas sus láminas.", () => {
+      state.deck = emptyDeck();
+      saveDeck();
+      renderDeck();
+      if (state.vista === "pres") renderVistaPres();
+    });
   }
 
   async function saveFile(name, blob) {
@@ -882,14 +1235,24 @@
     $("btn-repack").addEventListener("click", repack);
     $("btn-build").addEventListener("click", (e) => buildPptx(e.currentTarget));
     $("btn-build-2").addEventListener("click", (e) => buildPptx(e.currentTarget));
-    $("btn-ver").addEventListener("click", abrirVisor);
-    $("btn-cerrar").addEventListener("click", cerrarVisor);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) cerrarVisor(); });
-    $("btn-nuevo-tema").addEventListener("click", () => { crearTema($("nt-nav").value); $("nt-nav").value = ""; });
-    $("btn-clear").addEventListener("click", () => {
-      if (!state.deck.slides.length) return;
-      askConfirm("¿Vaciar la presentación?", () => { state.deck = emptyDeck(); saveDeck(); renderDeck(); });
+    $("btn-ver").addEventListener("click", () => setVista("pres"));
+    $("btn-ver-inf").addEventListener("click", () => setVista("inf"));
+    document.querySelectorAll(".vista").forEach((b) => b.addEventListener("click", () => setVista(b.dataset.vista)));
+    document.querySelectorAll(".doc-switch button").forEach((b) => b.addEventListener("click", () => setDoc(b.dataset.doc)));
+    $("btn-build-inf").addEventListener("click", (e) => buildInforme(e.currentTarget));
+    $("btn-build-inf-2").addEventListener("click", (e) => buildInforme(e.currentTarget));
+    $("btn-clear-inf").addEventListener("click", vaciarInforme);
+    $("btn-clear-inf-2").addEventListener("click", vaciarInforme);
+    $("btn-clear-2").addEventListener("click", vaciarPresentacion);
+    $("btn-inf-libre").addEventListener("click", () => {
+      state.informe.bloques.push({ uid: uid(), libre: true, parrafo: { texto: "", incluir: true }, resumen: { texto: "", incluir: false } });
+      saveInforme();
+      renderInformePanel();
     });
+    $("inf-titulo").addEventListener("input", (e) => { state.informe.titulo = e.target.value; saveInforme(); $("inf-archivo").placeholder = `Reporte ${tituloInforme()}`; });
+    $("inf-archivo").addEventListener("input", (e) => { state.informe.file_name = e.target.value; saveInforme(); });
+    $("btn-nuevo-tema").addEventListener("click", () => { crearTema($("nt-nav").value); $("nt-nav").value = ""; });
+    $("btn-clear").addEventListener("click", vaciarPresentacion);
     $("btn-preset-save").addEventListener("click", savePreset);
     $("btn-preset-load").addEventListener("click", loadPreset);
     $("btn-preset-del").addEventListener("click", deletePreset);
@@ -909,10 +1272,19 @@
     }
     // descarta de la presentación guardada los gráficos que ya no existen
     state.deck.slides = state.deck.slides.map((s) => ({ ...s, items: s.items.filter((it) => def(it.chart_id)) })).filter((s) => s.items.length);
+    state.informe.bloques = state.informe.bloques.filter((b) => b.libre || def(b.chart_id));
     renderStatus();
     renderTabs();
     renderCatalog();
     renderDeck();
+    setDoc(state.doc === "inf" ? "inf" : "pres");
+    setVista("graficos");
+    renderInformePanel();
+    // la paginación del informe se mide con su tipografía (Inter): se rehace cuando termina de cargar
+    if (document.fonts && document.fonts.load) {
+      Promise.all([document.fonts.load('400 12.667px "Inter"'), document.fonts.load('700 12.667px "Inter"'), document.fonts.load('italic 400 12.667px "Inter"')])
+        .then(() => { refrescarInforme(); if (state.vista === "inf") renderVistaInforme(); }).catch(() => {});
+    }
     connectDb();
 
     // los colores de las tarjetas siguen el tema claro/oscuro (las láminas son siempre blancas)

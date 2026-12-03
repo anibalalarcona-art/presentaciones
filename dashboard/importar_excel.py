@@ -13,6 +13,15 @@ Reconoce las hojas por su nombre (las mismas de "Gráficos <fecha>.xlsx"):
   Resumen        proyecciones de tipo de cambio (forward y mediana Bloomberg,
                  actual y de hace un mes) por moneda
 
+y las de "Figuras Minuta IPC <mes>.xlsx" (Informe de Inflación):
+
+  Tabla 1        incidencias proyectadas por división para el mes siguiente
+                 (columna D, "nov-26 (p)"); las del mes efectivo las calcula el
+                 dashboard con los índices por división del BCCh
+  Fig. 2         bienes sensibles a eventos de descuentos masivos (var. % m/m)
+  Fig. 3         forwards de IPC (igual que "Gráfico fwr")
+  Gasolinas      precios mayoristas (igual que "Combustibles")
+
 Cada importación SE AGREGA a lo ya guardado (las curvas de otras fechas se
 conservan para poder comparar), y los datos de una misma fecha se reemplazan.
 
@@ -299,6 +308,40 @@ def imp_fxfc(ws, origen):
     return f"fx_bloques {bloques[0]['par']}: {len(bloques)} fecha(s), última {max(b['fecha'] for b in bloques)}"
 
 
+def imp_proyeccion_ipc(ws, origen):
+    """'Tabla 1' del Excel de figuras: mes efectivo en C2, incidencias
+    proyectadas del mes siguiente en D3:D15 (13 divisiones, en el orden del
+    INE) y el total en D16. También la pestaña 'Proyección IPC' de la planilla
+    única: mes proyectado en B1 y las 13 incidencias + total en B4:B17."""
+    grid = [list(r) + [None] * 4 for r in rows(ws, 1, 4)]
+    if str(ws.title).strip().lower() == "proyección ipc":
+        mes, vals = as_date(grid[0][1]), [num(r[1]) for r in grid[3:17]]
+    else:
+        efectivo = as_date(grid[1][2])
+        mes = efectivo and (efectivo.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
+        vals = [num(r[3]) for r in grid[2:16]]
+    if not mes or len(vals) < 14 or any(v is None for v in vals):
+        return "proyeccion_ipc: faltan el mes o alguna de las 13 incidencias y el total"
+    datos = manual.load("proyeccion_ipc", {}) or {}
+    datos[month(mes)] = {"incidencias": vals[:13], "total": vals[13]}
+    manual.save("proyeccion_ipc", datos, origen)
+    return f"proyeccion_ipc {month(mes)}: total {vals[13]:.2f}"
+
+
+def imp_bienes_sensibles(ws, origen):
+    """Mes en la columna A y variación % m/m en la B (desde la primera fila con fecha)."""
+    datos = manual.load("bienes_sensibles", {}) or {}
+    n = 0
+    for r in rows(ws, 1, 2):
+        d, v = as_date(r[0]), num(r[1]) if len(r) > 1 else None
+        if d and v is not None:
+            datos[month(d)] = v
+            n += 1
+    if n:
+        manual.save("bienes_sensibles", dict(sorted(datos.items())), origen)
+    return f"bienes_sensibles: {n} meses"
+
+
 IMPORTERS = {
     # Excel de trabajo
     "Combustibles": imp_combustibles,
@@ -312,6 +355,14 @@ IMPORTERS = {
     "Ormuz": imp_hormuz,
     "IPC forwards": imp_ipc_forwards,
     "PIB consenso": imp_pib_consenso,
+    # Excel de figuras del Informe de Inflación
+    "Tabla 1": imp_proyeccion_ipc,
+    "Fig. 2": imp_bienes_sensibles,
+    "Fig. 3": imp_fwr,
+    "Gasolinas": imp_combustibles,
+    # pestañas propias de la planilla única
+    "Proyección IPC": imp_proyeccion_ipc,
+    "Bienes sensibles": imp_bienes_sensibles,
 }
 
 

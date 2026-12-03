@@ -170,7 +170,7 @@
       kid(ser, NS.c, "order").setAttribute("val", j);
       const tx = frag(doc, `<c:tx><c:strRef><c:f>Sheet1!$${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${esc(s.name)}</c:v></c:pt></c:strCache></c:strRef></c:tx>`);
       const pts = s.values.map((v, i) => (v === null || v === undefined ? "" : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`)).join("");
-      const val = frag(doc, `<c:val><c:numRef><c:f>Sheet1!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>${fmt}</c:formatCode><c:ptCount val="${n}"/>${pts}</c:numCache></c:numRef></c:val>`);
+      const val = frag(doc, `<c:val><c:numRef><c:f>Sheet1!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>${s.number_format ? esc(s.number_format) : fmt}</c:formatCode><c:ptCount val="${n}"/>${pts}</c:numCache></c:numRef></c:val>`);
       replaceOrInsert(ser, "tx", tx, ["spPr", "explosion", "invertIfNegative", "pictureOptions", "dPt", "dLbls", "trendline", "errBars", "cat", "val"]);
       replaceOrInsert(ser, "cat", frag(doc, cat), ["val", "smooth", "shape", "extLst"]);
       replaceOrInsert(ser, "val", val, ["smooth", "shape", "extLst"]);
@@ -634,6 +634,181 @@
     });
   }
 
+  /* ------------------------------------------------------------ Informe de Inflación */
+  /** "**negrita** y *cursiva*" -> [{t, b, i}] */
+  function runsDe(markup) {
+    const out = [];
+    let b = false, i = false;
+    for (const tok of String(markup || "").replace(/\{ref\}\s?/g, "").split(/(\*\*|\*)/)) {
+      if (tok === "**") b = !b;
+      else if (tok === "*") i = !i;
+      else if (tok) out.push({ t: tok, b, i });
+    }
+    return out;
+  }
+
+  function parrafoXml(markup, ppr, sz) {
+    const runs = runsDe(markup).map((r) => `<a:r><a:rPr lang="es-CL"${sz ? ` sz="${sz}"` : ""}${r.b ? ' b="1"' : ""}${r.i ? ' i="1"' : ""} dirty="0"/>` +
+      `<a:t${/^\s|\s$/.test(r.t) ? ' xml:space="preserve"' : ""}>${esc(r.t)}</a:t></a:r>`).join("");
+    return `<a:p>${ppr}${runs}</a:p>`;
+  }
+
+  function cuadroTexto(id, ph, caja, parrafos) {
+    const xfrm = caja ? `<p:spPr><a:xfrm><a:off x="${caja[0]}" y="${caja[1]}"/><a:ext cx="${caja[2]}" cy="${caja[3]}"/></a:xfrm></p:spPr>` : "<p:spPr/>";
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>${ph}</p:nvPr></p:nvSpPr>` +
+      `${xfrm}<p:txBody><a:bodyPr/><a:lstStyle/>${parrafos.join("") || "<a:p/>"}</p:txBody></p:sp>`;
+  }
+
+  /** Texto de un gráfico pensado para la tarjeta azul puesto sobre fondo claro (o al revés). */
+  function recolorText(doc, color, grid) {
+    const fills = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+    for (const tag of ["defRPr", "rPr", "endParaRPr"]) {
+      for (const rpr of Array.from(doc.getElementsByTagNameNS(NS.a, tag))) {
+        fills.map((t) => kid(rpr, NS.a, t)).filter(Boolean).forEach((x) => x.remove());
+        const sf = frag(doc, `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`);
+        const ln = kid(rpr, NS.a, "ln");
+        rpr.insertBefore(sf, ln ? ln.nextSibling : rpr.firstElementChild);
+      }
+    }
+    for (const g of Array.from(doc.getElementsByTagNameNS(NS.c, "majorGridlines"))) {
+      const ln = path(g, "c:spPr/a:ln");
+      const sf = ln && kid(ln, NS.a, "solidFill");
+      if (sf) ln.replaceChild(frag(doc, `<a:solidFill><a:srgbClr val="${grid}"/></a:solidFill>`), sf);
+    }
+  }
+
+  /**
+   * Reporte de Inflación (formato vertical del informe de octubre 2026).
+   * inf: {titulo, paginas: [{tipo: "A"|"B"|"C", resumen: [markup], texto: [markup],
+   *       caja_texto, objetos: [{spec, caja, tarjeta, rotulo}]}]}
+   * La paginación (qué texto y qué objetos van en cada página) la decide la
+   * página web (app.js), igual que su vista previa.
+   */
+  async function buildInforme(inf, templates) {
+    if (!inf.paginas || !inf.paginas.length) throw new BuildError("El informe está vacío.");
+    STYLE = templates.style;
+    const I = STYLE.informe, T = templates.informe;
+    const zip = await JSZip.loadAsync(T.base_pptx, { base64: true });
+    const put = (name, data) => zip.file(name, data, { createFolders: false });
+    const pres = parse(await zip.file("ppt/presentation.xml").async("string"));
+    const presRels = parse(await zip.file("ppt/_rels/presentation.xml.rels").async("string"));
+    const types = parse(await zip.file("[Content_Types].xml").async("string"));
+    const layoutDe = {};
+    for (const name of Object.keys(zip.files)) {
+      if (!/^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(name)) continue;
+      const m = /<p:cSld name="([^"]*)"/.exec(await zip.file(name).async("string"));
+      if (m) layoutDe[m[1].trim()] = name.replace("ppt/", "../");
+    }
+    let nextRid = 1 + Math.max(0, ...Array.from(presRels.documentElement.children).map((r) => parseInt(r.getAttribute("Id").replace(/\D/g, ""), 10) || 0));
+    const sldIdLst = pres.getElementsByTagNameNS(NS.p, "sldIdLst")[0];
+    let nextSldId = 1 + Math.max(255, ...Array.from(sldIdLst.children).map((s) => +s.getAttribute("id")));
+    const addOverride = (part, type) => {
+      const o = types.createElementNS(NS.ct, "Override");
+      o.setAttribute("PartName", part);
+      o.setAttribute("ContentType", type);
+      types.documentElement.appendChild(o);
+    };
+    if (!Array.from(types.documentElement.children).some((x) => x.localName === "Default" && x.getAttribute("Extension").toLowerCase() === "xlsx")) {
+      const dx = types.createElementNS(NS.ct, "Default");
+      dx.setAttribute("Extension", "xlsx");
+      dx.setAttribute("ContentType", CT.xlsx);
+      types.documentElement.insertBefore(dx, types.documentElement.firstElementChild);
+    }
+
+    const tituloRuns = (sz) => {
+      const rp = (b) => `<a:rPr lang="es-CL"${sz ? ` sz="${sz}"` : ""}${b ? "" : ' b="0"'} dirty="0"><a:solidFill><a:srgbClr val="${I.titulo.color}"/></a:solidFill></a:rPr>`;
+      return `<a:r>${rp(true)}<a:t xml:space="preserve">${esc(I.titulo.negrita)}</a:t></a:r><a:r>${rp(false)}<a:t>${esc(inf.titulo || "")}</a:t></a:r>`;
+    };
+    const sz = I.texto.sz;
+    let chartNo = 0;
+    inf.paginas.forEach((pg, pi) => {
+      const layout = layoutDe[I.layouts[pg.tipo]];
+      if (!layout) throw new BuildError(`La plantilla del informe no tiene el layout "${I.layouts[pg.tipo]}".`);
+      let id = 2;
+      const shapes = [];
+      if (pg.tipo === "A") {
+        shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="quarter" idx="13"/>', null,
+          [`<a:p><a:pPr marL="0" indent="0"><a:buNone/></a:pPr>${tituloRuns(I.titulo.sz_A)}</a:p>`]));
+        if ((pg.resumen || []).length) {
+          const ppr = '<a:pPr algn="just"><a:buClr><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:buClr></a:pPr>';
+          shapes.push(cuadroTexto(id++, '<p:ph type="body" idx="19"/>', I.A.resumen, pg.resumen.map((m) => parrafoXml(m, ppr))));
+        }
+      } else {
+        shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Título"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
+          `<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p>${tituloRuns(null)}</a:p></p:txBody></p:sp>`);
+      }
+      if ((pg.texto || []).length) {
+        const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
+        const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';
+        shapes.push(cuadroTexto(id++, ph, pg.caja_texto, pg.texto.map((m) => parrafoXml(m, ppr, sz))));
+      }
+      const rels = [["rId1", REL.layout, layout]];
+      (pg.objetos || []).forEach((o, k) => {
+        const spec = o.spec;
+        if (spec.kind === "table") {
+          const propia = spec.template_informe && T.tables[spec.template_informe];
+          const s2 = Object.assign({}, spec, { template: propia ? spec.template_informe : spec.template });
+          if (propia && Array.isArray(s2.cells)) {
+            s2.cells = s2.cells.map((r) => r.slice());
+            s2.cells[0][0] = o.rotulo;
+          }
+          shapes.push(tableFrame(s2, propia ? T : templates, id++, o.caja[1], o.caja));
+          return;
+        }
+        const propia = spec.template_informe && T.charts[spec.template_informe];
+        const xml = propia ? T.charts[spec.template_informe] : templates.charts[spec.template];
+        if (!xml) throw new BuildError(`No hay plantilla para "${spec.nombre || spec.id}".`);
+        const doc = parse(xml);
+        const cs = doc.documentElement;
+        const ext = frag(doc, '<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>');
+        let anchor = null;
+        for (let n = cs.firstElementChild; n; n = n.nextElementSibling) if (AFTER_EXTERNAL_DATA.includes(n.localName)) { anchor = n; break; }
+        if (anchor) cs.insertBefore(ext, anchor); else cs.appendChild(ext);
+        writeSeries(doc, spec);
+        setValueAxis(doc, spec.axis);
+        if (propia) setChartTitle(doc, o.rotulo, "");
+        else setChartTitle(doc, o.rotulo, spec.subtitle || "");
+        if (spec.point_colors) {
+          const s0 = doc.getElementsByTagNameNS(NS.c, "ser")[0];
+          if (s0) setPointColors(doc, s0, spec.point_colors, spec.chart_type === "pie");
+        }
+        const tplTarjeta = !!(propia && (T.chart_style[spec.template_informe] || {}).tarjeta);
+        if (o.tarjeta && !tplTarjeta) recolorText(doc, I.colores.texto_tarjeta, "FFFFFF");
+        if (!o.tarjeta && tplTarjeta) recolorText(doc, I.colores.texto_grafico, I.colores.grilla_clara);
+        chartNo += 1;
+        const rid = `rId${k + 2}`;
+        rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
+        put(`ppt/charts/chart${chartNo}.xml`, serialize(doc));
+        put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
+        put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec, catFormatOf(parse(xml))));
+        addOverride(`/ppt/charts/chart${chartNo}.xml`, CT.chart);
+        shapes.push(chartFrame(id++, spec.nombre || spec.id || "Gráfico", rid, o.caja));
+      });
+
+      const slideNo = pi + 1;
+      put(`ppt/slides/slide${slideNo}.xml`, XML_DECL +
+        `<p:sld xmlns:a="${NS.a}" xmlns:p="${NS.p}" xmlns:r="${NS.r}"><p:cSld><p:spTree>` +
+        '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+        shapes.join("") + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+      put(`ppt/slides/_rels/slide${slideNo}.xml.rels`, relsDoc(rels));
+      addOverride(`/ppt/slides/slide${slideNo}.xml`, CT.slide);
+      const rid = `rId${nextRid++}`;
+      const rel = presRels.createElementNS(NS.pr, "Relationship");
+      rel.setAttribute("Id", rid);
+      rel.setAttribute("Type", REL.slide);
+      rel.setAttribute("Target", `slides/slide${slideNo}.xml`);
+      presRels.documentElement.appendChild(rel);
+      const sid = pres.createElementNS(NS.p, "p:sldId");
+      sid.setAttribute("id", nextSldId++);
+      sid.setAttributeNS(NS.r, "r:id", rid);
+      sldIdLst.appendChild(sid);
+    });
+    put("ppt/presentation.xml", serialize(pres));
+    put("ppt/_rels/presentation.xml.rels", serialize(presRels));
+    put("[Content_Types].xml", serialize(types));
+    return zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+  }
+
   // boxes() y la geometría también los usa la vista previa de las láminas
-  global.ValtinPptx = { build, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
+  global.ValtinPptx = { build, buildInforme, runsDe, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
 })(window);

@@ -1,0 +1,16 @@
+{
+ "charts": {
+  "inf_incidencias": {
+   "tarjeta": false
+  },
+  "inf_bienes_sensibles": {
+   "tarjeta": false
+  },
+  "ipc_forwards": {
+   "tarjeta": true
+  },
+  "combustibles": {
+   "tarjeta": false
+  }
+ }
+}

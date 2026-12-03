@@ -13,12 +13,13 @@ charts/fiscal.py), su plantilla en make_templates.py y su ficha aquí.
 import datetime
 
 import store
-from charts import actividad, cambiario, cbc, energia, fiscal, inflacion, laboral
+from charts import actividad, cambiario, cbc, energia, fiscal, inflacion, informe_ipc, laboral
 
 TEMAS = [
     "Fiscal",
     "Tipo de cambio",
     "Inflación",
+    "Informe de Inflación",
     "Internacionales",
     "Empleo",
     "Inversión",
@@ -63,13 +64,26 @@ CATALOG = [
      "build": fiscal.balance_12m,
      "params": [{"name": "anos", "label": "Años", "options": [2, 4, 6, 10], "default": 4}]},
     # ---------------------------------------------------------------- inflación
-    {"id": "ipc_forwards", "nombre": "IPC efectivo y forwards de inflación", "tema": "Inflación",
-     "fuente": "INE (vía BCCh) y Bloomberg", "build": inflacion.ipc_forwards,
-     "params": [{"name": "desde", "label": "Desde", "options": [["2023-01", "2023"], ["2024-01", "2024"], ["2025-01", "2025"]],
-                 "default": "2024-01"}]},
     {"id": "ipc_forwards_tabla", "nombre": "Tabla de forwards de inflación", "tema": "Inflación",
      "fuente": "Bloomberg e INE", "build": inflacion.tabla_forwards,
      "params": [{"name": "meses", "label": "Meses", "options": [12, 18], "default": 18}]},
+    # ---------------------------------------------------------------- informe de inflación
+    {"id": "inf_tabla_ipc", "nombre": "IPC efectivo y proyectado por división (incidencias)", "tema": "Informe de Inflación",
+     "fuente": "INE (índices por división, vía BCCh); proyección Valtin", "build": informe_ipc.tabla_ipc, "params": []},
+    {"id": "inf_incidencias", "nombre": "IPC total e incidencias de Alimentos y Transporte (m/m)", "tema": "Informe de Inflación",
+     "fuente": "INE (índices por división, vía BCCh)", "build": informe_ipc.incidencias_mm,
+     "params": [{"name": "meses", "label": "Meses", "options": [13, 25], "default": 13}]},
+    {"id": "inf_bienes_sensibles", "nombre": "Bienes sensibles a eventos de descuentos masivos", "tema": "Informe de Inflación",
+     "fuente": "INE y Valtin (Excel de figuras, hoja Fig. 2)", "build": informe_ipc.bienes_sensibles,
+     "params": [{"name": "anos", "label": "Años", "options": [2, 3, 4], "default": 3}]},
+    {"id": "ipc_forwards", "nombre": "IPC efectivo y forwards de inflación", "tema": "Informe de Inflación",
+     "fuente": "INE (vía BCCh) y Bloomberg", "build": inflacion.ipc_forwards,
+     "params": [{"name": "desde", "label": "Desde", "options": [["2023-01", "2023"], ["2024-01", "2024"], ["2025-01", "2025"]],
+                 "default": "2024-01"}]},
+    {"id": "combustibles", "nombre": "Precio mayorista de combustibles", "tema": "Informe de Inflación",
+     "fuente": "ENAP (informe semanal)", "build": energia.combustibles,
+     "params": [{"name": "desde", "label": "Período", "options": [["inicio_ano", "Este año"], ["12m", "12 meses"], ["24m", "24 meses"]],
+                 "default": "inicio_ano"}]},
     # ---------------------------------------------------------------- tipo de cambio
     {"id": "fx_proyeccion", "nombre": "Proyección de tipo de cambio y forwards", "tema": "Tipo de cambio",
      "fuente": "Bloomberg (forwards y mediana de analistas)", "build": cambiario.proyeccion,
@@ -86,10 +100,6 @@ CATALOG = [
      "fuente": "BIS (TCR efectivo) y BCCh", "build": cambiario.tcr,
      "params": [{"name": "promedio", "label": "Promedio de", "options": [[5, "5 años"], [10, "10 años"]], "default": 5}]},
     # ---------------------------------------------------------------- energía
-    {"id": "combustibles", "nombre": "Precio mayorista de combustibles", "tema": "Inflación",
-     "fuente": "ENAP (informe semanal)", "build": energia.combustibles,
-     "params": [{"name": "desde", "label": "Período", "options": [["inicio_ano", "Este año"], ["12m", "12 meses"], ["24m", "24 meses"]],
-                 "default": "inicio_ano"}]},
     {"id": "brent_futuros", "nombre": "Brent y curvas de futuros", "tema": "Internacionales",
      "fuente": "BCCh (Brent) y Bloomberg (futuros)", "build": energia.brent,
      "params": [{"name": "desde", "label": "Desde", "options": [["2015-01", "2015"], ["2018-01", "2018"], ["2022-01", "2022"]],
@@ -137,4 +147,5 @@ def build(chart_id, params=None):
     spec = c["build"](**kwargs)
     spec["id"] = chart_id
     spec["nombre"] = c["nombre"]
-    return spec
+    # redacción propuesta y formato para el Informe de Inflación (cualquier gráfico puede ir al informe)
+    return informe_ipc.proponer(chart_id, spec)

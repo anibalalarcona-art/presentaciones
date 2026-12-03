@@ -37,6 +37,8 @@ REF_DECK = REPO / "Laminas CBC 3T2026.pptx"   # su layout/tema da el deck base
 D0910 = REFS / "Laminas 09102026.pptx"
 D1111 = REFS / "Laminas 11112026.pptx"
 D1311 = REFS / "Laminas 13112026.pptx"
+INFORME = REFS / "Informe IPC octubre 2026.pptx"          # Reporte de Inflación (carta vertical)
+FIG_IPC = REFS / "Figuras Minuta IPC octubre 2026.xlsx"    # sus figuras en Excel
 
 # (id de plantilla, deck, índice de lámina (desde 0), nombre del shape)
 CHART_TEMPLATES = [
@@ -60,10 +62,29 @@ CHART_TEMPLATES = [
     ("paridades_otros", D1311, 5, ("2 Gráfico", 3)),
     ("tcr", D1311, 7, "Gráfico 1"),
 ]
+# del Informe de Inflación, también como gráficos de la presentación Valtin
+CHART_TEMPLATES += [
+    ("inf_incidencias", INFORME, 0, "Marcador de contenido 8"),
+    ("inf_bienes_sensibles", INFORME, 1, "Marcador de posición de imagen 3"),
+]
 TABLE_TEMPLATES = [
     ("cbc_top10", REF_DECK, 1, "Tabla 8"),
     ("ipc_forwards_tabla", D1111, 5, "Tabla 3"),
     ("tipos_de_cambio", D1311, 6, "Tabla 6"),
+    ("inf_tabla_ipc", INFORME, 0, "Marcador de contenido 5"),
+]
+
+# Plantillas del Informe de Inflación (templates/informe/): con su formato
+# original, sin la escala de tamaños de la presentación Valtin.
+#   (id, archivo, lámina (pptx) o parte del gráfico (xlsx), shape)
+INFORME_CHARTS = [
+    ("inf_incidencias", INFORME, 0, "Marcador de contenido 8"),
+    ("inf_bienes_sensibles", INFORME, 1, "Marcador de posición de imagen 3"),
+    ("ipc_forwards", INFORME, 1, "Marcador de contenido 9"),
+    ("combustibles", FIG_IPC, "xl/charts/chart4.xml", None),
+]
+INFORME_TABLES = [
+    ("inf_tabla_ipc", INFORME, 0, "Marcador de contenido 5"),
 ]
 
 NS = {
@@ -115,6 +136,13 @@ def theme_for_chart(z, chart_part, slide_part):
 
 def resolve_scheme_colors(el, scheme):
     a = NS["a"]
+    # colores de sistema ("window" = blanco): su valor fijo, con sus variaciones (lumMod)
+    for sc in list(el.iter(f"{{{a}}}sysClr")):
+        last = sc.get("lastClr")
+        if last:
+            sc.tag = f"{{{a}}}srgbClr"
+            sc.attrib.clear()
+            sc.set("val", last.upper())
     for sc in list(el.iter(f"{{{a}}}schemeClr")):
         name = CLRMAP_DEFAULT.get(sc.get("val"), sc.get("val"))
         if name not in scheme:
@@ -123,7 +151,7 @@ def resolve_scheme_colors(el, scheme):
         sc.set("val", scheme[name])
 
 
-def freeze_chart_xml(xml_bytes, scheme):
+def freeze_chart_xml(xml_bytes, scheme, informe=False):
     root = etree.fromstring(xml_bytes)
     c = NS["c"]
     for tag in ("externalData", "userShapes"):
@@ -137,13 +165,81 @@ def freeze_chart_xml(xml_bytes, scheme):
             if len(parent) == 0:
                 parent.getparent().remove(parent)
     resolve_scheme_colors(root, scheme)
+    fix_auto_colors(root, scheme)
     title_to_rich(root)
     free_axes(root)
     strip_data_cache(root)
     blanks_as_gap(root)
-    auto_plot_layout(root)
-    normalize_chart(root)
+    if informe:  # formato original del informe: sólo el fondo transparente y la fuente del tema
+        informe_chart(root)
+    else:
+        auto_plot_layout(root)
+        normalize_chart(root)
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def fix_auto_colors(root, scheme):
+    """Series sin color propio: PowerPoint las pinta según su índice (accent1,
+    accent2...), y el constructor renumera los índices. Se fija el color que
+    tenían en el original."""
+    c = NS["c"]
+    for ser in root.iter(f"{{{c}}}ser"):
+        group = etree.QName(ser.getparent()).localname
+        if group in ("pieChart", "doughnutChart", "pie3DChart"):
+            continue
+        idx = ser.find("c:idx", NS)
+        acc = scheme.get(f"accent{int(idx.get('val')) % 6 + 1}") if idx is not None else None
+        if not acc:
+            continue
+        sp = ser.find("c:spPr", NS)
+        if sp is None:
+            sp = etree.Element(f"{{{c}}}spPr")
+            anchor = next((ch for ch in ser if etree.QName(ch).localname in (
+                "explosion", "invertIfNegative", "pictureOptions", "marker", "dPt", "dLbls", "trendline", "errBars",
+                "cat", "val", "smooth", "shape", "extLst")), None)
+            if anchor is not None:
+                anchor.addprevious(sp)
+            else:
+                ser.append(sp)
+        fill = etree.fromstring(f'<a:solidFill xmlns:a="{A}"><a:srgbClr val="{acc}"/></a:solidFill>')
+        if group in ("lineChart", "scatterChart", "radarChart"):
+            ln = sp.find("a:ln", NS)
+            if ln is None:
+                ln = etree.SubElement(sp, f"{{{A}}}ln")
+                sp.insert(0, ln)
+            if any(ln.find(f"a:{t}", NS) is not None for t in ("solidFill", "noFill", "gradFill", "pattFill")):
+                continue
+            ln.insert(0, fill)
+        else:
+            if any(sp.find(f"a:{t}", NS) is not None for t in ("solidFill", "noFill", "gradFill", "pattFill", "blipFill")):
+                continue
+            sp.insert(0, fill)
+
+
+def informe_chart(root):
+    """Gráfico del informe: fondo transparente (la página ya es gris azulado;
+    en el Excel el fondo era blanco) y la fuente del tema en vez de "Inter
+    (Cuerpo)", el nombre que pone PowerPoint en español a la fuente del tema."""
+    sp = root.find("c:spPr", NS)
+    if sp is not None:
+        for tag in ("solidFill", "gradFill", "pattFill", "noFill"):
+            for el in sp.findall(f"a:{tag}", NS):
+                sp.remove(el)
+        sp.insert(0, etree.Element(f"{{{A}}}noFill"))
+    for el in root.iter(f"{{{A}}}latin"):
+        if "(" in (el.get("typeface") or ""):
+            el.attrib.clear()
+            el.set("typeface", "+mn-lt")
+
+
+def es_tarjeta(root):
+    """Gráfico pensado sobre la tarjeta azul del informe: texto claro."""
+    rpr = root.find("c:txPr//a:defRPr/a:solidFill/a:srgbClr", NS)
+    if rpr is None:
+        return False
+    v = rpr.get("val", "000000")
+    r, g, b = (int(v[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.8
 
 
 # ------------------------------------------------------------------ estilo
@@ -309,6 +405,12 @@ def free_axes(root):
                 scaling.remove(el)
 
 
+def sin_marcador(el):
+    """Una tabla que estaba en un marcador del layout: queda como objeto suelto."""
+    for ph in el.iterfind(".//p:nvPr/p:ph", NS):
+        ph.getparent().remove(ph)
+
+
 def rel_by_id(z, part, rid):
     rels_path = join(dirname(part), "_rels", part.split("/")[-1] + ".rels")
     for m in re.finditer(r"<Relationship ([^>]*)/>", z.read(rels_path).decode("utf-8")):
@@ -381,9 +483,12 @@ def main():
         scheme = read_clr_scheme(z.read(rel_target(z, master_part, "/theme")))
         el = etree.fromstring(etree.tostring(shape._element))
         resolve_scheme_colors(el, scheme)
+        sin_marcador(el)
         normalize_table(el)
         (out_tables / f"{tid}.xml").write_bytes(etree.tostring(el, encoding="UTF-8"))
         print(f"table  {tid:24s} <- lámina {slide_idx + 1}")
+
+    informe_templates(deck)
 
     _, _, prs, _ = deck(REF_DECK)
     # base: el mismo deck sin láminas (python-pptx sólo escribe las partes
@@ -395,6 +500,50 @@ def main():
     prs.save(str(ROOT / "templates" / "valtin_base.pptx"))
     normalize_base(ROOT / "templates" / "valtin_base.pptx")
     print("base   templates/valtin_base.pptx")
+
+
+def informe_templates(deck):
+    import json
+
+    out = ROOT / "templates" / "informe"
+    (out / "charts").mkdir(parents=True, exist_ok=True)
+    (out / "tables").mkdir(parents=True, exist_ok=True)
+    meta = {"charts": {}}
+    for tid, path, where, shape_name in INFORME_CHARTS:
+        if str(path).endswith(".xlsx"):
+            z = zipfile.ZipFile(path)
+            chart_part = where
+            override = rel_target(z, chart_part, "/themeOverride")
+            scheme = read_clr_scheme(z.read(override) if override else z.read("xl/theme/theme1.xml"))
+        else:
+            z, zip_slide_parts, _, slides = deck(path)
+            shape = find_shape(slides[where], shape_name)
+            rid = shape._element.find(".//c:chart", NS).get(f"{{{NS['r']}}}id")
+            chart_part = rel_by_id(z, zip_slide_parts[where], rid)
+            scheme = read_clr_scheme(theme_for_chart(z, chart_part, zip_slide_parts[where]))
+        frozen = freeze_chart_xml(z.read(chart_part), scheme, informe=True)
+        (out / "charts" / f"{tid}.xml").write_bytes(frozen)
+        meta["charts"][tid] = {"tarjeta": es_tarjeta(etree.fromstring(frozen))}
+        print(f"informe chart {tid:22s} <- {Path(path).name}:{chart_part}")
+    for tid, path, slide_idx, shape_name in INFORME_TABLES:
+        z, zip_slide_parts, _, slides = deck(path)
+        el = etree.fromstring(etree.tostring(find_shape(slides[slide_idx], shape_name)._element))
+        layout_part = rel_target(z, zip_slide_parts[slide_idx], "/slideLayout")
+        scheme = read_clr_scheme(z.read(rel_target(z, rel_target(z, layout_part, "/slideMaster"), "/theme")))
+        resolve_scheme_colors(el, scheme)
+        sin_marcador(el)
+        (out / "tables" / f"{tid}.xml").write_bytes(etree.tostring(el, encoding="UTF-8"))
+        print(f"informe table {tid}")
+    (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+
+    # base del informe: el mismo archivo sin páginas (masters, layouts y tema)
+    _, _, prs, _ = deck(INFORME)
+    sld_id_lst = prs.slides._sldIdLst
+    for sld_id in list(sld_id_lst):
+        prs.part.drop_rel(sld_id.rId)
+        sld_id_lst.remove(sld_id)
+    prs.save(str(out / "base.pptx"))
+    print("informe base  templates/informe/base.pptx")
 
 
 if __name__ == "__main__":

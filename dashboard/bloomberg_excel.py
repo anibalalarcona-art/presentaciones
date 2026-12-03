@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import manual  # noqa: E402
 from charts.cambiario import NOMBRES_FX, ORDEN_FX  # noqa: E402
+from charts.informe_ipc import DIVISIONES  # noqa: E402
 
 OUT = ROOT / "bloomberg" / "Datos Bloomberg - Dashboard Valtin.xlsx"
 REF_FX = ROOT / "referencias" / "Graficos 13112026.xlsx"
@@ -82,7 +83,13 @@ def hoja_instrucciones(wb):
         ("PIB consenso", "Proyecciones de crecimiento del PIB", "Consenso Bloomberg, FMI e IPoM por mes",
          "Agregar una fila por mes (Bloomberg; FMI e IPoM cuando publican)", "Consenso de economistas Bloomberg (ECFC)"),
     ] + [(f"FX {p}", "Proyección de tipo de cambio y forwards", f"{NOMBRES_FX[p]}: mediana de analistas y forward",
-          "Exportar FXFC a Excel y pegar en A1 (reemplaza todo)", f"FXFC {p}") for p in ORDEN_FX]
+          "Exportar FXFC a Excel y pegar en A1 (reemplaza todo)", f"FXFC {p}") for p in ORDEN_FX] + [
+        ("Proyección IPC", "Informe de Inflación: Tabla 1 (columna proyectada)",
+         "Incidencias proyectadas del mes siguiente por división y total",
+         "Escribir el mes en B1 y las 13 incidencias + el IPC estimado en B4:B17", "Proyección propia (no Bloomberg)"),
+        ("Bienes sensibles", "Informe de Inflación: Fig. 2", "Var. % m/m de los bienes sensibles a descuentos masivos",
+         "Agregar una fila por mes (A: mes, B: var. %)", "Cálculo propio sobre microdatos INE (no Bloomberg)"),
+    ]
     for i, f in enumerate(filas, fila + 1):
         for j, v in enumerate(f, 1):
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
@@ -176,6 +183,42 @@ def hoja_pib(wb):
     anchos(ws, [12, 12, 10, 12])
 
 
+def hoja_proyeccion_ipc(wb):
+    ws = wb.create_sheet("Proyección IPC")
+    ws.sheet_properties.tabColor = "70AD47"
+    datos = manual.load("proyeccion_ipc", {}) or {}
+    ult = datos[max(datos)] if datos else None
+    ws["A1"], ws["B1"] = "Mes proyectado", datetime.date.fromisoformat(max(datos)) if datos else None
+    ws["B1"].number_format, ws["B1"].fill = "mmm-yy", AMARILLO
+    ws["A2"] = "Incidencias proyectadas (ppts) para la columna \"(p)\" de la Tabla 1 del informe. El efectivo lo calcula el dashboard."
+    ws["A2"].font = GRIS
+    cabecera(ws, 3, ["División", "Incidencia (ppts)"])
+    nombres = [n for _, n in DIVISIONES] + ["IPC estimado"]
+    for i, nombre in enumerate(nombres, 4):
+        ws.cell(row=i, column=1, value=nombre).font = B if nombre == "IPC estimado" else Font()
+        v = (ult["incidencias"] + [ult["total"]])[i - 4] if ult else None
+        c = ws.cell(row=i, column=2, value=round(v, 4) if v is not None else None)
+        c.number_format, c.fill = "0.00", AMARILLO
+    anchos(ws, [32, 18])
+
+
+def hoja_bienes_sensibles(wb):
+    ws = wb.create_sheet("Bienes sensibles")
+    ws.sheet_properties.tabColor = "70AD47"
+    ws["A1"] = "Bienes sensibles a eventos de descuentos masivos (var. %, m/m). Una fila por mes."
+    ws["A1"].font = GRIS
+    cabecera(ws, 2, ["Mes", "Var. %, m/m"])
+    datos = manual.load("bienes_sensibles", {}) or {}
+    for i, (m, v) in enumerate(sorted(datos.items()), 3):
+        ws.cell(row=i, column=1, value=datetime.date.fromisoformat(m)).number_format = "mmm-yy"
+        ws.cell(row=i, column=2, value=v).number_format = "0.00"
+    ult = 3 + len(datos)
+    for r in range(ult, ult + 6):
+        for c in (1, 2):
+            ws.cell(row=r, column=c).fill = AMARILLO
+    anchos(ws, [12, 14])
+
+
 def hojas_fx(wb):
     """Una pestaña por par con la última exportación FXFC (como ejemplo del formato)."""
     ref = openpyxl.load_workbook(REF_FX, read_only=True, data_only=True)
@@ -202,6 +245,8 @@ def main():
     hoja_ormuz(wb)
     hoja_ipc(wb)
     hoja_pib(wb)
+    hoja_proyeccion_ipc(wb)
+    hoja_bienes_sensibles(wb)
     hojas_fx(wb)
     OUT.parent.mkdir(exist_ok=True)
     wb.save(OUT)

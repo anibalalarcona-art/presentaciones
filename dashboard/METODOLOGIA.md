@@ -107,10 +107,82 @@ publicado):
     proyectado si ese mes también era proyección.
   - Se muestran la última curva, la de ~1 mes antes y la más antigua guardada
     (referencia, p.ej. 27-feb).
+- **Eje**: parte en el entero bajo el mínimo (como en el informe), no en 0.
 - **Tabla**: los 18 meses siguientes de la última curva (variación m/m y a/a),
   con diciembre en negrita.
 - **Validación**: la tabla calza con la hoja "FRW" (4,7 / 4,9 / 4,8 …). La
   curva difiere en centésimas por diferencias mínimas del índice.
+
+## Informe de Inflación (`charts/informe_ipc.py`)
+
+Pestaña con los gráficos del informe mensual de IPC. Desde que se creó, el
+"IPC efectivo y forwards" y los "Precios mayoristas de combustibles" están
+aquí (ya no en Inflación ni en Energía), para no duplicarlos.
+
+- **Incidencias por división**: el IPC es un Laspeyres encadenado,
+  I_t = Σ w_i · I_i,t, con las 13 divisiones del BCCh
+  (`F074.IPC.IND.DIV{10000…130000}.2023.C.M`).
+  - Los pesos w_i (la canasta en términos del índice) se estiman por mínimos
+    cuadrados sobre los índices desde la base 2023.
+  - Calzan con las ponderaciones del INE: Alimentos 0,230 vs 0,231;
+    Transporte 0,266 vs 0,266.
+  - Incidencia de la división i en el mes t:
+    w_i · (I_i,t − I_i,t−1) / I_t−1 × 100, en puntos porcentuales. La suma de
+    las 13 da la variación del IPC total.
+- **Tabla 1** (incidencias m/m, ppts):
+  - el mes efectivo se calcula como arriba;
+  - el mes siguiente "(p)" es la proyección propia (manual: pestaña
+    "Proyección IPC" de la planilla única, u hoja "Tabla 1" del Excel de
+    figuras);
+  - la última fila es el IPC (efectivo / estimado).
+- **Fig. 1, IPC total**: barras apiladas con las incidencias de Alimentos,
+  Transporte y Resto, más la línea del IPC total (13 o 25 meses).
+- **Fig. 2, bienes sensibles a descuentos masivos**: var. % m/m por año
+  (manual: pestaña "Bienes sensibles"). Su incidencia en el IPC se aproxima
+  como variación × 12% (su peso en la canasta).
+- **IPC sin volátiles** (`G073.IPCSV.VAR/V12.2023.M`) y **EEE del mes**
+  (`F089.IPC.VAR.11.M`): se usan solo en la redacción.
+
+### Párrafos propuestos
+
+Para cada gráfico agregado al informe se propone un párrafo y una viñeta de
+resumen, con el estilo del informe:
+
+- la primera oración va en negrita, con la conclusión;
+- cifras con coma decimal, "m/m" / "a/a" y "ppts";
+- *forwards*, *peak* y *Cyber* en cursiva;
+- referencia "(Figura N)" / "(Tabla N)", numerada según el orden final.
+
+Cómo se arma cada texto:
+
+- **IPC del mes**: se compara con los *forwards* de UF de la última curva
+  anterior al día 8 del mes siguiente y con la EEE. "En línea" si la
+  diferencia es de hasta 0,05 pp.
+- **Divisiones**: las de mayor y menor incidencia, y lo acumulado en 12 meses.
+- **Forwards**: el cambio frente a la curva de un mes antes ("aumentaron a /
+  disminuyeron a / se mantuvieron en") y el *peak* de la curva.
+- **Combustibles**: el cambio de la última semana y lo acumulado en el año.
+
+Cada propuesta se incorpora o no por separado, se puede editar, y "Restaurar
+propuesta" la recupera.
+
+### Armado del documento
+
+El informe usa la plantilla `referencias/Informe IPC octubre 2026.pptx`
+(7,5 × 10 pulgadas; `templates/informe/`). Tiene tres tipos de página, con
+las cajas de `style.INFORME`:
+
+- **A** (primera página): título, viñetas de resumen, dos objetos lado a
+  lado (o uno ancho) y texto.
+- **B**: texto a la izquierda, un objeto arriba a la derecha y otro abajo,
+  sobre la tarjeta azul.
+- **C**: un objeto y texto, o solo texto.
+
+El texto se pagina midiendo cada párrafo con la fuente del informe (Inter,
+9,5 pt, justificado). La misma división en páginas se usa en la vista previa
+y en el PowerPoint, así que lo que se ve es lo que sale. Los gráficos usan
+el formato del informe (títulos "Fig. N:", colores y tamaños). En la tarjeta
+azul el texto del gráfico pasa a color claro.
 
 ## Tipo de cambio (`charts/cambiario.py`)
 
