@@ -1,7 +1,10 @@
 """
 Tipo de cambio.
 
-Paridades diarias: BCCh (F072.<MON>.USD.N.O.D = unidades de moneda por
+Paridades diarias: Bloomberg (hoja "Gráficos" / "FX diario": CLP ... DXY
+Curncy, cierre diario) cuando están cargadas; después de su último día se
+extienden con la variación diaria del BCCh. Sin Bloomberg:
+BCCh (F072.<MON>.USD.N.O.D = unidades de moneda por
 dólar; Chile: dólar observado F073.TCO.PRE.Z.D). Euro y libra se expresan
 como dólares por unidad (EURUSD, GBPUSD), como en Bloomberg. El DXY se
 calcula con su fórmula oficial (ICE) a partir de las paridades del BCCh:
@@ -47,7 +50,44 @@ def _daily(sid):
 
 def paridades():
     """{país: {fecha: valor}} en la cotización de mercado (X por USD, o USD por
-    unidad para euro/libra; DXY índice)."""
+    unidad para euro/libra; DXY índice): Bloomberg si está cargado, extendido
+    con la variación del BCCh después de su último día."""
+    return _paridades()[0]
+
+
+def fuente_fx():
+    """'Bloomberg', 'Bloomberg y BCCh' o 'BCCh', según lo que usan las paridades."""
+    return _paridades()[1]
+
+
+_CACHE = {}
+
+
+def _paridades():
+    if "par" not in _CACHE:
+        bcch = _paridades_bcch()
+        bbg = {p: {d(k): v for k, v in obs.items()} for p, obs in (manual.load("fx_diario", {}) or {}).items()}
+        out, usa_bbg, extiende = {}, False, False
+        for pais in PAISES:
+            b, c = bbg.get(pais), bcch.get(pais, {})
+            if not b:
+                out[pais] = c
+                continue
+            usa_bbg = True
+            serie = dict(b)
+            ult = max(b)
+            c0 = _on_or_before(c, ult)
+            for k in sorted(k for k in c if k > ult):
+                if c0:
+                    serie[k] = b[ult] * c[k] / c0
+                    extiende = True
+            out[pais] = serie
+        fuente = ("Bloomberg y BCCh" if extiende else "Bloomberg") if usa_bbg else "BCCh"
+        _CACHE["par"] = (out, fuente)
+    return _CACHE["par"]
+
+
+def _paridades_bcch():
     raw = {m: _daily(F072.format(m)) for m in MONEDAS_BCCH}
     out = {"Chile": _daily(S_CLP)}
     for pais, (mon, inv) in PAISES.items():
@@ -91,7 +131,8 @@ def paridades_region(region="latam", base="inicio_ano"):
         "kind": "chart", "chart_type": "line", "template": f"paridades_{region}",
         "title": f"Paridades {nombre}", "subtitle": f"(índice, {b_txt}=100)",
         "slide_title": "Tipos de Cambio",
-        "source": f"*Aumento indica {sentido}. Fuente: BCCh (DXY calculado con su fórmula a partir de las paridades del BCCh).",
+        "source": (f"*Aumento indica {sentido}. Fuente: {fuente_fx()}." if fuente_fx() != "BCCh" else
+                   f"*Aumento indica {sentido}. Fuente: BCCh (DXY calculado con su fórmula a partir de las paridades del BCCh)."),
         "cat_type": "date", "categories": [k.isoformat() for k in fechas], "series": sers,
         "number_format": "0.0", "as_of": fecha_txt(ultimo), "params": {"region": region, "base": base},
         "axis": axis_bounds(*[s["values"] for s in sers]),
@@ -141,7 +182,7 @@ def tabla_tipos_cambio():
     return {
         "kind": "table", "mode": "fill", "template": "tipos_de_cambio",
         "title": "Tipos de cambio (% var.)", "slide_title": "Tipos de Cambio",
-        "source": "Rojo: depreciación respecto del dólar. Fuente: BCCh, al " + fecha_txt(hoy) + ".",
+        "source": f"Rojo: depreciación respecto del dólar. Fuente: {fuente_fx()}, al {fecha_txt(hoy)}.",
         "cells": cells, "cell_colors": colors,
         # vista previa en el dashboard
         "columns": ["", "Spot", "1w", "1m", "3m", "6m", "1y", "YTD"],
@@ -251,14 +292,14 @@ def tcr(promedio=5):
     prom = {p: sum(sorted(ajust[p].items())[-n:][i][1] for i in range(n)) / n for p in PAISES}
     orden = sorted(PAISES, key=lambda p: -prom[p])
     etiqueta = f"TCR {'estimado ' if estimados else ''}{mes_label(ultimo)}"
-    nota = (f"*TCR estimado a {mes_label(ultimo)} con la variación del tipo de cambio nominal de fin de mes (BCCh). "
+    nota = (f"*TCR estimado a {mes_label(ultimo)} con la variación del tipo de cambio nominal de fin de mes ({fuente_fx()}). "
             if estimados else "")
     return {
         "kind": "chart", "chart_type": "combo", "template": "tcr",
         "title": "Tipo de Cambio Real en economías seleccionadas",
         "subtitle": "(índice, 2020=100, aumento indica depreciación)",
         "slide_title": f"TCR {'estimado ' if estimados else ''}y promedio {promedio} años",
-        "source": nota + "Fuente: BIS, BCCh.",
+        "source": nota + f"Fuente: BIS, {fuente_fx()}.",
         "categories": orden,
         "series": [{"name": f"Prom. {promedio}a", "values": [r(prom[p], 2) for p in orden], "type": "bar"},
                    {"name": etiqueta, "values": [r(ajust[p][ultimo], 2) for p in orden], "type": "line"}],

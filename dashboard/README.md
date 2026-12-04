@@ -122,6 +122,10 @@ Hay dos fuentes que se cargan a mano:
   - MINF, CO y CL: la historia diaria de las curvas de forwards de IPC y de
     futuros de Brent y WTI (fórmulas BDH), para comparar con la curva de
     hace 1, 3, 6 o 12 meses o de inicio de año;
+  - FX diario: el cierre diario de las 15 monedas y el DXY, igual que la
+    hoja "Gráficos" de los Excel de trabajo. Alimenta las paridades, la tabla
+    de tipos de cambio y los meses estimados del TCR; después de la última
+    fecha de Bloomberg se encadena con la variación diaria del BCCh;
   - Proyección IPC (incidencias proyectadas del mes siguiente) y Bienes
     sensibles, para el Informe de Inflación (datos propios, no de
     Bloomberg);
@@ -134,9 +138,15 @@ Hay dos fuentes que se cargan a mano:
   ```
 
   También se siguen leyendo los Excel de trabajo antiguos (hojas "Oil",
-  "Gráfico fwr", "Resumen", "Hormuz", "PIB 2027", "Combustibles" y las
-  hojas por moneda) y el Excel de figuras del informe ("Tabla 1", "Fig. 2",
-  "Fig. 3", "Gasolinas").
+  "Gráfico fwr", "Resumen", "Hormuz", "Gráficos", "PIB 2027", "Combustibles"
+  y las hojas por moneda) y el Excel de figuras del informe ("Tabla 1",
+  "Fig. 2", "Fig. 3", "Gasolinas"). Para leer sólo algunas hojas (p.ej. las
+  que Bloomberg actualiza solas y no las pegadas a mano, que pueden estar
+  viejas):
+
+  ```bash
+  python3 dashboard/importar_excel.py --hojas "Hormuz,Gráficos" Gráficos.xlsx
+  ```
 
 - **Catastro CBC nuevo**:
 
@@ -164,9 +174,9 @@ Hay dos fuentes que se cargan a mano:
 | Informe de Inflación | Precio mayorista de combustibles | ENAP | semanal (automática si no falta una semana) |
 | Inflación | Tabla de forwards | Bloomberg | Excel |
 | Tipo de cambio | Proyecciones y forwards por moneda | Bloomberg | Excel |
-| Tipo de cambio | Paridades por región | BCCh | automática |
-| Tipo de cambio | Tabla de variaciones | BCCh | automática |
-| Tipo de cambio | TCR vs. promedio 5/10 años | BIS + BCCh | automática |
+| Tipo de cambio | Paridades por región | Bloomberg; BCCh | Excel; días posteriores, automática |
+| Tipo de cambio | Tabla de variaciones | Bloomberg; BCCh | Excel; días posteriores, automática |
+| Tipo de cambio | TCR vs. promedio 5/10 años | BIS + Bloomberg/BCCh | automática |
 | Energía y commodities | Brent y futuros | BCCh; Bloomberg | Brent automático; futuros, Excel |
 | Energía y commodities | WTI y futuros | BCCh; Bloomberg | WTI automático; futuros, Excel |
 | Energía y commodities | Buques en Ormuz | Bloomberg | Excel |

@@ -64,7 +64,7 @@ def hoja_instrucciones(wb):
     ws["A1"].font = Font(bold=True, size=14, color="0334CE")
     pasos = [
         "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
-        "2. Pestañas con fórmulas (Brent, Ormuz, MINF, CO, CL): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
+        "2. Pestañas con fórmulas (Brent, Ormuz, MINF, CO, CL, FX diario): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
         "3. Pestañas para pegar (celdas amarillas): reemplazar con el dato nuevo, como se indica en cada una.",
         "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
         "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
@@ -96,12 +96,15 @@ def hoja_instrucciones(wb):
          "Fórmulas: Refresh", "CO1 … CO36 Comdty (BDH diario)"),
         ("CL", "WTI y curvas de futuros", "Historia diaria de la curva de futuros del WTI",
          "Fórmulas: Refresh", "CL1 … CL36 Comdty (BDH diario)"),
+        ("FX diario", "Paridades por región, tabla de tipos de cambio, TCR (meses estimados)",
+         "Cierre diario de las 15 monedas y el DXY (como la hoja \"Gráficos\" de los Excel de trabajo)",
+         "Fórmulas: Refresh", "CLP … NOK Curncy, DXY Curncy (BDH diario)"),
     ]
     for i, f in enumerate(filas, fila + 1):
         for j, v in enumerate(f, 1):
             ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
     ws.cell(row=fila + len(filas) + 2, column=1,
-            value="No se incluyen paridades, tipo de cambio nominal ni TCR: el dashboard los toma del Banco Central y del BIS.").font = GRIS
+            value="El TCR lo toma el dashboard del BIS. Sin la pestaña FX diario, las paridades salen del Banco Central.").font = GRIS
     anchos(ws, [16, 38, 44, 48, 52])
 
 
@@ -152,6 +155,32 @@ def hoja_historia(wb, nombre, titulo, plazos, ticker_t, ticker_n):
     for r in range(8, 1010):
         ws.cell(row=r, column=1).number_format = FECHA
     anchos(ws, [12] + [8] * (plazos + 1))
+
+
+FX_DIARIO = [("CLP", "Chile"), ("BRL", "Brasil"), ("COP", "Colombia"), ("MXN", "México"), ("ARS", "Argentina"),
+             ("EUR", "Europa"), ("GBP", "Reino Unido"), ("CNY", "China"), ("JPY", "Japón"), ("KRW", "Corea"),
+             ("CAD", "Canadá"), ("SEK", "Suecia"), ("DKK", "Dinamarca"), ("NOK", "Noruega"), ("DXY", "EE.UU.")]
+
+
+def hoja_fx_diario(wb):
+    """Cierre diario de las monedas (misma estructura que la hoja "Gráficos" de los
+    Excel de trabajo): tickers en la fila 4, países en la 10, datos desde la 11."""
+    ws = wb.create_sheet("FX diario")
+    ws["A1"], ws["B1"] = "Fecha inicio:", "=TODAY()-3000"
+    ws["A2"], ws["B2"] = "Field:", "PX_LAST"
+    ws["B1"].number_format = FECHA
+    ws["A4"], ws["A10"] = "Ticker:", "Nombre:"
+    opc = '"Dir=V","Sort=A","Quote=C","QtTyp=Y","Days=w","Fill=P","CDR=5D","Per=cd","DtFmt=D","UseDPDF=Y"'
+    for j, (mon, pais) in enumerate(FX_DIARIO, 2):
+        col = openpyxl.utils.get_column_letter(j)
+        ws.cell(row=4, column=j, value=f"{mon} Curncy")
+        ws.cell(row=10, column=j, value=pais).font = B
+        dts, cols = ('"Dts=s"', "cols=2") if j == 2 else ('"Dts=h"', "cols=1")
+        ws.cell(row=11, column=1 if j == 2 else j,
+                value=f'=_xll.BDH({col}$4,$B$2,$B$1,"",{opc},{dts},"{cols};rows=3000")')
+    for r in range(11, 3020):
+        ws.cell(row=r, column=1).number_format = FECHA
+    anchos(ws, [12] + [10] * len(FX_DIARIO))
 
 
 def hojas_historia(wb):
@@ -285,6 +314,7 @@ def main():
     hoja_bienes_sensibles(wb)
     hojas_fx(wb)
     hojas_historia(wb)
+    hoja_fx_diario(wb)
     OUT.parent.mkdir(exist_ok=True)
     wb.save(OUT)
     print(f"{OUT.relative_to(ROOT.parent)}: {len(wb.sheetnames)} pestañas")

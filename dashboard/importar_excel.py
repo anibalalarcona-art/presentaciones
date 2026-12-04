@@ -28,12 +28,16 @@ fila por fecha y una columna por plazo: t, t+1, ...):
   MINF           seguros de inflación: variación m/m implícita (.1MINF ... Index)
   CO             futuros del Brent (CO1, CO2, ... Comdty)
   CL             futuros del WTI (CL1, CL2, ... Comdty)
+  Gráficos /     tipos de cambio diarios de Bloomberg (CLP ... DXY Curncy), con
+  FX diario      los tickers en la fila "Ticker:" y los países en "Nombre:"
 
 Cada importación SE AGREGA a lo ya guardado (las curvas de otras fechas se
 conservan para poder comparar), y los datos de una misma fecha se reemplazan.
 
 Uso:
     python3 dashboard/importar_excel.py "Gráficos 13112026.xlsx" [otro.xlsx ...]
+    python3 dashboard/importar_excel.py --hojas "Hormuz,Gráficos" "Gráficos 11092026.xlsx"
+      (sólo esas hojas: para no cargar pestañas antiguas de un Excel de trabajo)
 """
 import datetime
 import re
@@ -330,6 +334,48 @@ def imp_cl(ws, origen):
     return _historia_curvas(ws, origen, "wti_futuros_hist", mes_cl)
 
 
+TICKER_PAIS = {"CLP": "Chile", "BRL": "Brasil", "COP": "Colombia", "MXN": "México", "ARS": "Argentina",
+               "EUR": "Europa", "GBP": "Reino Unido", "CNY": "China", "JPY": "Japón", "KRW": "Corea",
+               "CAD": "Canadá", "SEK": "Suecia", "DKK": "Dinamarca", "NOK": "Noruega", "DXY": "EE.UU."}
+
+
+def imp_fx_diario(ws, origen):
+    """Tipos de cambio diarios (hoja "Gráficos" de los Excel de trabajo / "FX diario"):
+    fila "Ticker:" con 'CLP Curncy' ... 'DXY Curncy' (cotización de mercado: USDCLP,
+    EURUSD, GBPUSD, DXY...) y los datos desde la fila siguiente a "Nombre:". Se leen
+    las fechas mientras sean crecientes (debajo hay otras tablas)."""
+    cols, inicio = {}, None
+    grid = rows(ws, 1)
+    for i, r in enumerate(grid, 1):
+        a = str(r[0] or "").strip().lower()
+        if a == "ticker:":
+            for j, t in enumerate(r[1:], 1):
+                mon = str(t or "").split(" ")[0].upper()
+                if mon in TICKER_PAIS and str(t).strip().lower().endswith("curncy"):
+                    cols[j] = TICKER_PAIS[mon]
+        if a == "nombre:":
+            inicio = i + 1
+            break
+    if not cols or not inicio:
+        return None
+    datos = manual.load("fx_diario", {}) or {}
+    n, prev = 0, None
+    for r in rows(ws, inicio):
+        f = as_date(r[0]) if r else None
+        if not f or (prev and f <= prev):
+            break
+        prev = f
+        for j, pais in cols.items():
+            v = num(r[j]) if j < len(r) else None
+            if v:
+                datos.setdefault(pais, {})[f.isoformat()] = v
+        n += 1
+    if not n:
+        return "fx_diario: sin datos (¿falta refrescar las fórmulas de Bloomberg?)"
+    manual.save("fx_diario", {p: dict(sorted(v.items())) for p, v in datos.items()}, origen)
+    return f"fx_diario: {len(cols)} monedas, {n} días (hasta {prev})"
+
+
 def imp_ipc_forwards(ws, origen):
     """Hoja 'IPC forwards': fecha del dato en C1; meses y variación m/m desde la fila 4.
     Si la curva es idéntica a una ya guardada (la hoja no se actualizó y C1 tomó la
@@ -471,19 +517,28 @@ IMPORTERS = {
     "MINF": imp_minf,
     "CO": imp_co,
     "CL": imp_cl,
+    # tipos de cambio diarios de Bloomberg
+    "Gráficos": imp_fx_diario,
+    "FX diario": imp_fx_diario,
 }
 
 
-def importar(path):
+def importar(path, hojas=None):
+    """hojas: nombres de pestañas a cargar (None = todas las que reconoce)."""
     path = Path(path)
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     log = []
+    solo = {h.strip().lower() for h in hojas} if hojas else None
     for name in wb.sheetnames:
+        if solo is not None and name.strip().lower() not in solo:
+            continue
         ws = wb[name]
         key = next((k for k in IMPORTERS if name.strip().lower() == k.lower() or
                     (k == "PIB 2027" and re.fullmatch(r"PIB 20\d\d", name.strip()))), None)
         if key:
-            log.append(IMPORTERS[key](ws, f"{path.name} / hoja {name}"))
+            res = IMPORTERS[key](ws, f"{path.name} / hoja {name}")
+            if res:
+                log.append(res)
             continue
         first = next(rows(ws, 1, 1), (None,))
         if first and first[0] == "Forecast":  # exportación FXFC (hojas por moneda)
@@ -494,6 +549,9 @@ def importar(path):
 
 
 if __name__ == "__main__":
-    for p in sys.argv[1:]:
-        for line in importar(p):
+    args, hojas = sys.argv[1:], None
+    if args[:1] == ["--hojas"]:
+        hojas, args = args[1].split(","), args[2:]
+    for p in args:
+        for line in importar(p, hojas):
             print(line)

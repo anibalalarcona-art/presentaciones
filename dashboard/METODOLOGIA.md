@@ -211,7 +211,21 @@ azul el texto del gráfico pasa a color claro.
 
 ## Tipo de cambio (`charts/cambiario.py`)
 
-**Paridades diarias** (BCCh):
+**Paridades diarias** (Bloomberg, encadenadas con el BCCh):
+
+- Fuente principal: el cierre diario de Bloomberg (`<MON> Curncy`, PX_LAST,
+  días hábiles con el último dato repetido), de la pestaña "FX diario" de la
+  planilla o la hoja "Gráficos" de los Excel de trabajo
+  (`data/manual/fx_diario.json`). Son las cotizaciones de mercado: USDCLP,
+  EURUSD, GBPUSD y el DXY de ICE.
+- Los días posteriores a la última fecha de Bloomberg se completan con la
+  variación diaria del BCCh, aplicada sobre el último dato de Bloomberg; la
+  fuente queda como "Bloomberg, BCCh" mientras haya días encadenados. Sin
+  datos de Bloomberg se usa sólo el BCCh, como sigue.
+- No se usa la hoja "TCN" (tipo de cambio de fin de mes): el diario la
+  cubre.
+
+Serie del BCCh:
 
 - `F072.<MON>.USD.N.O.D` (unidades por dólar). Chile usa el dólar observado
   `F073.TCO.PRE.Z.D`.
@@ -249,7 +263,8 @@ Gráficos:
     como unidades por dólar, para que un aumento indique depreciación. Europa,
     Reino Unido y EE.UU. se dejan directos.
   - **Meses que el BIS aún no publica**: se estiman con la variación del tipo
-    de cambio nominal de fin de mes (BCCh), igual que la hoja
+    de cambio nominal de fin de mes (las paridades diarias de arriba:
+    Bloomberg encadenado con el BCCh), igual que la hoja
     "TCR (ajustado)".
   - **Promedios**: de los últimos 5 o 10 años, incluido el mes estimado.
   - **Orden**: los países van de mayor a menor promedio.
