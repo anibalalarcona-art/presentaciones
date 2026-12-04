@@ -105,8 +105,22 @@ publicado):
     ancla: la primera celda de la hoja trae ese índice).
   - La variación a 12 meses se calcula contra el índice efectivo, o contra el
     proyectado si ese mes también era proyección.
-  - Se muestran la última curva, la de ~1 mes antes y la más antigua guardada
-    (referencia, p.ej. 27-feb).
+  - Curvas: las sueltas (hoja "IPC forwards" / "Gráfico fwr", con su fecha) y
+    la historia diaria de la hoja MINF (`.1MINF` … `.18MINF Index`, seguros
+    de inflación). Si hay dos para una fecha, manda la suelta (es la que usó
+    el informe).
+  - Mes de cada plazo en MINF: `.1MINF` es el mes cuyo IPC aún no se publica.
+    Hasta el día de publicación del INE (el 8, o el viernes anterior si cae en
+    fin de semana) es el mes anterior; desde el día siguiente, el mes en
+    curso. El día mismo de la publicación no se usa: ese día la serie cambia
+    de mes y trae un valor de transición. Validado contra las curvas sueltas
+    del 27-feb, 6-oct, 12-oct y 6-nov (calzan).
+  - Se muestran la última curva y dos de comparación, a elección ("Comparar
+    con"): hace 1 mes y la referencia (la curva suelta más antigua, 27-feb;
+    por defecto), o hace 1 mes y hace 3, 6 o 12 meses, o hace 1 mes e inicio
+    de año. "Hace n meses" es la última curva disponible en o antes del mismo
+    día n meses atrás. Si una curva es de otro año, su nombre lleva el año
+    ("4-dic-25").
 - **Eje**: parte en el entero bajo el mínimo (como en el informe), no en 0.
 - **Tabla**: los 18 meses siguientes de la última curva (variación m/m y a/a),
   con diciembre en negrita.
@@ -262,9 +276,23 @@ Gráficos:
   (`F019.PPB.PRE.41AB.M`).
 - Curva de futuros en la planilla de Bloomberg: contratos genéricos
   `CO1`…`CO40 Comdty` (PX_LAST y FUT_MONTH_YR, el mes de cada contrato).
-- Futuros: curvas de Bloomberg (manual: hoja "Oil", columnas C/D/E con la
-  fecha en la fila 3). Se muestran la última, la de ~1 mes antes y la más
-  antigua guardada.
+- Historia diaria de la curva (hoja CO: `CO1`…`CO36 Comdty`). El mes de cada
+  contrato sigue el vencimiento del Brent (último día hábil de dos meses
+  antes del mes de entrega): `COn` entrega en el mes en curso + n + 1.
+  Calza con FUT_MONTH_YR de la hoja "Brent" (al 4-dic, CO1 = feb-27).
+- Curvas de la hoja "Oil" de los Excel de trabajo: se conservan, pero para
+  una misma fecha manda la de la historia.
+- Comparación: las mismas opciones que los forwards de IPC (la referencia es
+  la curva suelta más antigua, 27-feb).
+
+**WTI y futuros**:
+
+- Histórico: promedio mensual del BCCh (`F019.PPB.PRE.41B.M`).
+- Historia diaria de la curva (hoja CL: `CL1`…`CL36 Comdty`). `CL1` entrega
+  el mes siguiente hasta su vencimiento (3 días hábiles antes del 25 del mes
+  en curso, o del hábil anterior al 25) y después el subsiguiente.
+- Mismas opciones de comparación que el Brent (referencia 27-feb).
+- La columna "t" de las hojas CO y CL (`COA` / `CLA Comdty`) no se usa.
 
 **Estrecho de Ormuz**:
 

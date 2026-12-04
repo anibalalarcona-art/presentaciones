@@ -115,14 +115,16 @@ def var_anual(total, m):
 def forward_del_mes(m):
     """Variación m/m esperada para el mes m en los forwards de UF: la última curva
     anterior a la publicación del IPC de ese mes (día 8 del mes siguiente)."""
-    curvas = manual.load("ipc_forwards", {}) or {}
     corte = add_months(m, 1).replace(day=8)
-    for f in sorted(curvas, reverse=True):
-        if d(f) >= corte:
-            continue
-        pts = {d(k).replace(day=1): v for k, v in curvas[f].items() if v < 20}  # sin el ancla (nivel)
-        if m in pts:
-            return pts[m], f
+    # primero las curvas sueltas (las del informe); si ninguna trae el mes, la historia diaria (MINF)
+    for nombre in ("ipc_forwards", "ipc_forwards_hist"):
+        curvas = manual.load(nombre, {}) or {}
+        for f in sorted(curvas, reverse=True):
+            if d(f) >= corte:
+                continue
+            pts = {d(k).replace(day=1): v for k, v in curvas[f].items() if v < 20}  # sin el ancla (nivel)
+            if m in pts:
+                return pts[m], f
     return None, None
 
 

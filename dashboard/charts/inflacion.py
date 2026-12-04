@@ -1,6 +1,7 @@
 """
 Inflación: IPC efectivo (INE, vía BCCh) y la trayectoria implícita en los
-forwards de inflación (Bloomberg, manual: hoja "Gráfico fwr").
+forwards de inflación (Bloomberg: hojas "IPC forwards" / "Gráfico fwr", y la
+historia diaria de la hoja MINF; ver charts/curvas.py).
 
 Cada curva de forwards trae la variación mensual esperada para los meses
 siguientes, a una fecha de dato. Se encadena sobre el último índice que se
@@ -9,7 +10,7 @@ efectivo (o contra el proyectado, si ese mes también era proyección).
 """
 import math
 
-import manual
+from charts import curvas as cv
 from charts.util import add_months, d, dia_mes, fecha_txt, mes_label, r
 from sources import series
 
@@ -49,25 +50,19 @@ def trayectoria(ipc, raw):
     return anchor, out, mm
 
 
-def _vintages(n=3):
-    curvas = manual.load("ipc_forwards", {}) or {}
-    fechas = sorted(curvas)
-    if not fechas:
-        raise RuntimeError("No hay forwards de inflación cargados (importa el Excel con la hoja 'Gráfico fwr').")
-    # la última, la de ~1 mes antes y la más antigua guardada (referencia), sin repetir
-    ultima = fechas[-1]
-    mes_antes = [f for f in fechas if f < ultima and (d(ultima) - d(f)).days >= 25]
-    elegidas = [ultima] + ([mes_antes[-1]] if mes_antes else []) + [fechas[0]]
-    out = []
-    for f in elegidas:
-        if f not in out:
-            out.append(f)
-    return curvas, out[:n]
+def _vintages(n=3, comparar="1m_ref", ipc=None):
+    curvas = cv.todas("ipc_forwards", prefiere_suelta=True)
+    if ipc is not None:  # sólo curvas cuyo último IPC efectivo ya está en la caché
+        curvas = {f: c for f, c in curvas.items() if _curva(c)[0] in ipc}
+    if not curvas:
+        raise RuntimeError("No hay forwards de inflación cargados (importa la planilla con la hoja 'IPC forwards' o 'MINF').")
+    # la última y dos de comparación (por defecto: hace un mes y la referencia guardada)
+    return curvas, cv.elegir(curvas, comparar, cv.referencia("ipc_forwards"))[:n]
 
 
-def ipc_forwards(desde="2024-01"):
+def ipc_forwards(desde="2024-01", comparar="1m_ref"):
     ipc = _ipc()
-    curvas, fechas = _vintages()
+    curvas, fechas = _vintages(3, comparar, ipc)
     tray = {f: trayectoria(ipc, curvas[f])[1] for f in fechas}
     meses_ipc = sorted(ipc)
     fin = max(max(t) for t in tray.values())
@@ -84,9 +79,10 @@ def ipc_forwards(desde="2024-01"):
         "slide_title": "Forwards de inflación",
         "source": f"Fuente: INE, Bloomberg, al {fecha_txt(fechas[0])}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses],
-        "series": [{"name": dia_mes(f), "values": [r(tray[f].get(m)) for m in meses]} for f in fechas]
+        "series": [{"name": cv.etiqueta(f, fechas[0]), "values": [r(tray[f].get(m)) for m in meses]} for f in fechas]
         + [{"name": "Efectivo", "values": efectivo}],
         "number_format": "0.0", "as_of": f"IPC {mes_label(meses_ipc[-1])}, forwards {dia_mes(fechas[0])}",
+        "params": {"desde": desde, "comparar": comparar},
         # el eje parte en el entero bajo el mínimo (como el informe), no en 0
         "axis": {"min": math.floor(min(v for v in efectivo + [x for t in tray.values() for x in t.values()] if v is not None))},
     }
@@ -94,7 +90,7 @@ def ipc_forwards(desde="2024-01"):
 
 def tabla_forwards(meses=18):
     ipc = _ipc()
-    curvas, fechas = _vintages(1)
+    curvas, fechas = _vintages(1, ipc=ipc)
     anchor, yoy, mm = trayectoria(ipc, curvas[fechas[0]])
     filas = [m for m in sorted(mm) if m > anchor][:int(meses)]
     return {

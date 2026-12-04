@@ -227,7 +227,8 @@ def main():
             print(f"  ! {c['id']}: {errores.get(c['id'])}")
 
     manuales = []
-    for nombre in ("combustibles", "ormuz", "brent_futuros", "ipc_forwards", "pib_proyecciones", "fx_proyecciones",
+    for nombre in ("combustibles", "ormuz", "brent_futuros", "brent_futuros_hist", "wti_futuros_hist", "ipc_forwards",
+                   "ipc_forwards_hist", "pib_proyecciones", "fx_proyecciones",
                    "proyeccion_ipc", "bienes_sensibles"):
         inf = manual.info(nombre)
         if inf:

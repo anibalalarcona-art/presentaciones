@@ -22,6 +22,13 @@ y las de "Figuras Minuta IPC <mes>.xlsx" (Informe de Inflación):
   Fig. 3         forwards de IPC (igual que "Gráfico fwr")
   Gasolinas      precios mayoristas (igual que "Combustibles")
 
+y las hojas con la historia diaria de las curvas (planilla de Bloomberg, una
+fila por fecha y una columna por plazo: t, t+1, ...):
+
+  MINF           seguros de inflación: variación m/m implícita (.1MINF ... Index)
+  CO             futuros del Brent (CO1, CO2, ... Comdty)
+  CL             futuros del WTI (CL1, CL2, ... Comdty)
+
 Cada importación SE AGREGA a lo ya guardado (las curvas de otras fechas se
 conservan para poder comparar), y los datos de una misma fecha se reemplazan.
 
@@ -232,8 +239,101 @@ def imp_brent(ws, origen):
     return out
 
 
+def _sumar_meses(d, n):
+    m = d.month - 1 + n
+    return datetime.date(d.year + m // 12, m % 12 + 1, 1)
+
+
+def _habil_antes(d, n=1):
+    """n días hábiles (lun-vie) antes de d."""
+    while n:
+        d -= datetime.timedelta(days=1)
+        if d.weekday() < 5:
+            n -= 1
+    return d
+
+
+def publicacion_ipc(mes):
+    """Día en que el INE publica el IPC del mes anterior a `mes`: el 8, o el
+    viernes anterior si cae en fin de semana."""
+    d = mes.replace(day=8)
+    return d - datetime.timedelta(days=max(0, d.weekday() - 4))
+
+
+def vencimiento_cl(contrato):
+    """Último día de negociación del contrato WTI de `contrato` (mes de entrega):
+    3 días hábiles antes del 25 del mes anterior (o del hábil previo al 25)."""
+    d = _sumar_meses(contrato, -1).replace(day=25)
+    if d.weekday() >= 5:
+        d = _habil_antes(d)
+    return _habil_antes(d, 3)
+
+
+def mes_minf(fecha, n):
+    """Mes al que corresponde .nMINF a esa fecha: .1MINF es el mes cuyo IPC aún no se
+    publica (el anterior, hasta su publicación; desde ese día, el mes en curso).
+    El día de la publicación no se usa: la serie cambia de mes ese día."""
+    hoy = fecha.replace(day=1)
+    pub = publicacion_ipc(hoy)
+    if fecha == pub:
+        return None
+    return _sumar_meses(hoy, n - 1 if fecha > pub else n - 2)
+
+
+def mes_co(fecha, n):
+    """Brent: el contrato de un mes vence el último día hábil de dos meses antes,
+    así que CO1 entrega dos meses después del mes en curso."""
+    return _sumar_meses(fecha.replace(day=1), n + 1)
+
+
+def mes_cl(fecha, n):
+    """WTI: CL1 entrega el mes siguiente hasta su vencimiento (~día 20); después, el subsiguiente."""
+    sig = _sumar_meses(fecha.replace(day=1), 1)
+    primero = sig if fecha <= vencimiento_cl(sig) else _sumar_meses(sig, 1)
+    return _sumar_meses(primero, n - 1)
+
+
+def _historia_curvas(ws, origen, nombre, mes_de):
+    """Hoja con una fila por fecha (col. A, desde la fila 8) y una columna por plazo
+    (B = t, que no se usa; C = 1, D = 2, ...). Guarda {fecha: {mes: valor}}."""
+    datos = manual.load(nombre, {}) or {}
+    n = 0
+    for r in rows(ws, 8):
+        f = as_date(r[0]) if r else None
+        if not f:
+            continue
+        curva = {}
+        for k, v in enumerate(r[2:], start=1):
+            x, mes = num(v), mes_de(f, k)
+            if x is not None and mes is not None:
+                curva[mes.isoformat()] = x
+        if curva:
+            datos[f.isoformat()] = curva
+            n += 1
+    if not n:
+        return f"{nombre}: sin datos (¿falta refrescar las fórmulas de Bloomberg?)"
+    datos = dict(sorted(datos.items()))
+    manual.save(nombre, datos, origen)
+    fechas = list(datos)
+    return f"{nombre}: {n} fechas ({fechas[0]} a {fechas[-1]})"
+
+
+def imp_minf(ws, origen):
+    return _historia_curvas(ws, origen, "ipc_forwards_hist", mes_minf)
+
+
+def imp_co(ws, origen):
+    return _historia_curvas(ws, origen, "brent_futuros_hist", mes_co)
+
+
+def imp_cl(ws, origen):
+    return _historia_curvas(ws, origen, "wti_futuros_hist", mes_cl)
+
+
 def imp_ipc_forwards(ws, origen):
-    """Hoja 'IPC forwards': fecha del dato en C1; meses y variación m/m desde la fila 4."""
+    """Hoja 'IPC forwards': fecha del dato en C1; meses y variación m/m desde la fila 4.
+    Si la curva es idéntica a una ya guardada (la hoja no se actualizó y C1 tomó la
+    fecha de hoy), no se guarda."""
     grid = [list(r) for r in rows(ws, 1, 3)]
     asof = as_date(grid[0][2])
     curva = {}
@@ -244,6 +344,10 @@ def imp_ipc_forwards(ws, origen):
     if not (asof and curva):
         return "ipc_forwards: falta la fecha del dato (C1) o la curva"
     datos = manual.load("ipc_forwards", {}) or {}
+    igual = next((f for f, c in datos.items() if f != asof.isoformat() and
+                  {k: v for k, v in c.items() if v < 20} == curva), None)
+    if igual:
+        return f"ipc_forwards: la curva pegada es la misma del {igual}; no se guarda con fecha {asof}"
     datos[asof.isoformat()] = curva
     manual.save("ipc_forwards", datos, origen)
     return f"ipc_forwards {asof}: {len(curva)} meses"
@@ -363,6 +467,10 @@ IMPORTERS = {
     # pestañas propias de la planilla única
     "Proyección IPC": imp_proyeccion_ipc,
     "Bienes sensibles": imp_bienes_sensibles,
+    # historia diaria de curvas
+    "MINF": imp_minf,
+    "CO": imp_co,
+    "CL": imp_cl,
 }
 
 

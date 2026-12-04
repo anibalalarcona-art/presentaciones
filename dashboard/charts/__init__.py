@@ -13,7 +13,7 @@ charts/fiscal.py), su plantilla en make_templates.py y su ficha aquí.
 import datetime
 
 import store
-from charts import actividad, cambiario, cbc, energia, fiscal, inflacion, informe_ipc, laboral
+from charts import actividad, cambiario, cbc, curvas, energia, fiscal, inflacion, informe_ipc, laboral
 
 TEMAS = [
     "Fiscal",
@@ -30,6 +30,10 @@ TEMAS = [
 def _vintages_cbc():
     vs = sorted(store.vintages(), key=store.vintage_key)
     return [[v, v] for v in reversed([v for v in vs if store.vintage_key(v) >= (2020, 1)])]
+
+
+def _comparar(nombre):
+    return {"name": "comparar", "label": "Comparar con", "options": lambda: curvas.opciones(nombre), "default": "1m_ref"}
 
 
 def _anos_pib():
@@ -79,7 +83,7 @@ CATALOG = [
     {"id": "ipc_forwards", "nombre": "IPC efectivo y forwards de inflación", "tema": "Informe de Inflación",
      "fuente": "INE (vía BCCh) y Bloomberg", "build": inflacion.ipc_forwards,
      "params": [{"name": "desde", "label": "Desde", "options": [["2023-01", "2023"], ["2024-01", "2024"], ["2025-01", "2025"]],
-                 "default": "2024-01"}]},
+                 "default": "2024-01"}, _comparar("ipc_forwards")]},
     {"id": "combustibles", "nombre": "Precio mayorista de combustibles", "tema": "Informe de Inflación",
      "fuente": "ENAP (informe semanal)", "build": energia.combustibles,
      "params": [{"name": "desde", "label": "Período", "options": [["inicio_ano", "Este año"], ["12m", "12 meses"], ["24m", "24 meses"]],
@@ -103,7 +107,11 @@ CATALOG = [
     {"id": "brent_futuros", "nombre": "Brent y curvas de futuros", "tema": "Internacionales",
      "fuente": "BCCh (Brent) y Bloomberg (futuros)", "build": energia.brent,
      "params": [{"name": "desde", "label": "Desde", "options": [["2015-01", "2015"], ["2018-01", "2018"], ["2022-01", "2022"]],
-                 "default": "2018-01"}]},
+                 "default": "2018-01"}, _comparar("brent_futuros")]},
+    {"id": "wti_futuros", "nombre": "WTI y curvas de futuros", "tema": "Internacionales",
+     "fuente": "BCCh (WTI) y Bloomberg (futuros CL)", "build": energia.wti,
+     "params": [{"name": "desde", "label": "Desde", "options": [["2015-01", "2015"], ["2018-01", "2018"], ["2022-01", "2022"]],
+                 "default": "2018-01"}, _comparar("brent_futuros")]},
     {"id": "ormuz", "nombre": "Buques en el Estrecho de Ormuz", "tema": "Internacionales",
      "fuente": "Bloomberg", "build": energia.ormuz,
      "params": [{"name": "dias", "label": "Días", "options": [90, 180, 365, 730], "default": 180}]},

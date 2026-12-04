@@ -4,19 +4,24 @@ Energía y commodities.
   Combustibles  precios mayoristas semanales (gasolina 93, 97, diésel; $/lt).
                 Nivel tomado de los Excel de trabajo y extendido cada semana con
                 la variación que publica ENAP los miércoles (sources/enap.py).
-  Brent         histórico: BCCh F019.PPB.PRE.41AB.M (promedio mensual, US$/bbl);
-                futuros: curvas de Bloomberg (manual, hoja "Oil").
+  Brent         histórico: cierre de mes de CO1 (Bloomberg, hoja "Brent") o, si
+                no está, BCCh F019.PPB.PRE.41AB.M (promedio mensual, US$/bbl);
+                futuros: curva del día (hoja "Brent") e historia diaria (hoja CO).
+  WTI           histórico: BCCh F019.PPB.PRE.41B.M (promedio mensual);
+                futuros: historia diaria (hoja CL).
   Ormuz         buques que cruzan el Estrecho de Ormuz (Bloomberg, manual,
                 hoja "Hormuz": TRHECCCD / TRHWCCCD Index).
 """
 import datetime
 
 import manual
+from charts import curvas as cv
 from charts.util import add_months, axis_bounds, d, dia_mes, fecha_txt, mes_label, r
 from sources import series
 
 S_BRENT = "F019.PPB.PRE.41AB.M"
-FUENTES_BCCH = [(S_BRENT, "2015-01-01")]
+S_WTI = "F019.PPB.PRE.41B.M"
+FUENTES_BCCH = [(S_BRENT, "2015-01-01"), (S_WTI, "2015-01-01")]
 
 
 def combustibles(desde="inicio_ano"):
@@ -43,45 +48,48 @@ def combustibles(desde="inicio_ano"):
     }
 
 
-def _curvas_brent():
-    curvas = manual.load("brent_futuros", {}) or {}
-    fechas = sorted(curvas)
-    if not fechas:
-        return curvas, []
-    ultima = fechas[-1]
-    mes_antes = [f for f in fechas if f < ultima and (d(ultima) - d(f)).days >= 25]
-    elegidas = []
-    for f in [ultima] + ([mes_antes[-1]] if mes_antes else []) + [fechas[0]]:
-        if f not in elegidas:
-            elegidas.append(f)
-    return curvas, elegidas[:3]
-
-
-def brent(desde="2018-01"):
-    # histórico: cierre de mes de Bloomberg (CO1 Comdty) si está cargado; si no, promedio mensual del BCCh
-    bbg = manual.load("brent_historico", {}) or {}
-    if bbg:
-        hist, fuente_hist = {d(k): v for k, v in bbg.items()}, "Brent: cierre de mes (Bloomberg, CO1)"
+def _petroleo(crudo, desde, comparar):
+    """Histórico mensual y curvas de futuros (la última y dos de comparación)."""
+    if crudo == "brent":
+        # cierre de mes de Bloomberg (CO1 Comdty) si está cargado; si no, promedio mensual del BCCh
+        bbg = manual.load("brent_historico", {}) or {}
+        if bbg:
+            hist, fuente_hist, tipo = {d(k): v for k, v in bbg.items()}, "Brent: cierre de mes (Bloomberg, CO1)", "cierre"
+        else:
+            hist, fuente_hist, tipo = {d(k).replace(day=1): v for k, v in series.bcch(S_BRENT).items()}, "Brent: promedio mensual (BCCh)", "promedio"
+        nombre, titulo, lamina = "Brent", "Precio petróleo Brent y futuros (US$/bbl)", "Futuros petróleo"
     else:
-        hist, fuente_hist = {d(k).replace(day=1): v for k, v in series.bcch(S_BRENT).items()}, "Brent: promedio mensual (BCCh)"
-    curvas, fechas = _curvas_brent()
+        hist, fuente_hist, tipo = {d(k).replace(day=1): v for k, v in series.bcch(S_WTI).items()}, "WTI: promedio mensual (BCCh)", "promedio"
+        nombre, titulo, lamina = "WTI", "Precio petróleo WTI y futuros (US$/bbl)", "Futuros petróleo WTI"
+    curvas = cv.todas(f"{crudo}_futuros", prefiere_suelta=False)
+    # la referencia del Brent (27-feb) sirve también para el WTI
+    fechas = cv.elegir(curvas, comparar, cv.referencia("brent_futuros"))
     fin = max([max(d(k) for k in curvas[f]) for f in fechas] + [max(hist)])
     meses, m = [], d(f"{desde}-01")
     while m <= fin:
         meses.append(m)
         m = add_months(m, 1)
-    sers = [{"name": "Brent", "values": [r(hist.get(m), 2) for m in meses]}]
+    sers = [{"name": nombre, "values": [r(hist.get(m), 2) for m in meses]}]
     for f in fechas:
         c = {d(k): v for k, v in curvas[f].items()}
-        sers.append({"name": dia_mes(f), "values": [r(c.get(m), 2) for m in meses]})
+        sers.append({"name": cv.etiqueta(f, fechas[0]), "values": [r(c.get(m), 2) for m in meses]})
     return {
         "kind": "chart", "chart_type": "line", "template": "brent_futuros",
-        "title": "Precio petróleo Brent y futuros (US$/bbl)", "subtitle": "",
-        "slide_title": "Futuros petróleo",
+        "title": titulo, "subtitle": "", "slide_title": lamina,
         "source": f"{fuente_hist}. Futuros: Bloomberg, al {fecha_txt(fechas[0])}." if fechas else f"{fuente_hist}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses], "series": sers,
-        "number_format": "0.0", "as_of": f"Brent {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
+        "number_format": "0.0", "crudo": nombre, "historico": tipo,
+        "as_of": f"{nombre} {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
+        "params": {"desde": desde, "comparar": comparar},
     }
+
+
+def brent(desde="2018-01", comparar="1m_ref"):
+    return _petroleo("brent", desde, comparar)
+
+
+def wti(desde="2018-01", comparar="1m_ref"):
+    return _petroleo("wti", desde, comparar)
 
 
 def ormuz(dias=180):

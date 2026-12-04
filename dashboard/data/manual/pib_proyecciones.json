@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-03T15:06:28",
+ "actualizado": "2026-12-04T15:35:31",
  "datos": {
   "2027": {
    "2025-01-01": {
@@ -96,8 +96,11 @@
    "2026-11-01": {
     "BCCh": 2.5,
     "Bloomberg": 2.7
+   },
+   "2026-12-01": {
+    "Bloomberg": 3.0
    }
   }
  },
- "origen": "Graficos 11112026.xlsx / hoja PIB 2027"
+ "origen": "datos.xlsx / hoja PIB consenso"
 }

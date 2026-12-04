@@ -64,7 +64,7 @@ def hoja_instrucciones(wb):
     ws["A1"].font = Font(bold=True, size=14, color="0334CE")
     pasos = [
         "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
-        "2. Pestañas con fórmulas (Brent, Ormuz): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
+        "2. Pestañas con fórmulas (Brent, Ormuz, MINF, CO, CL): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
         "3. Pestañas para pegar (celdas amarillas): reemplazar con el dato nuevo, como se indica en cada una.",
         "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
         "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
@@ -89,6 +89,13 @@ def hoja_instrucciones(wb):
          "Escribir el mes en B1 y las 13 incidencias + el IPC estimado en B4:B17", "Proyección propia (no Bloomberg)"),
         ("Bienes sensibles", "Informe de Inflación: Fig. 2", "Var. % m/m de los bienes sensibles a descuentos masivos",
          "Agregar una fila por mes (A: mes, B: var. %)", "Cálculo propio sobre microdatos INE (no Bloomberg)"),
+        ("MINF", "IPC efectivo y forwards: curvas de comparación (hace 1, 3, 6, 12 meses, inicio de año)",
+         "Historia diaria de la var. m/m implícita (seguros de inflación), 18 meses", "Fórmulas: Refresh",
+         "CNPINSMO Index; .1MINF … .18MINF Index (BDH diario)"),
+        ("CO", "Brent y curvas de futuros: curvas de comparación", "Historia diaria de la curva de futuros del Brent",
+         "Fórmulas: Refresh", "CO1 … CO36 Comdty (BDH diario)"),
+        ("CL", "WTI y curvas de futuros", "Historia diaria de la curva de futuros del WTI",
+         "Fórmulas: Refresh", "CL1 … CL36 Comdty (BDH diario)"),
     ]
     for i, f in enumerate(filas, fila + 1):
         for j, v in enumerate(f, 1):
@@ -122,6 +129,35 @@ def hoja_brent(wb):
         ws.cell(row=r, column=7, value=f'=_xll.BDP(F{r},"FUT_MONTH_YR")')
         ws.cell(row=r, column=8, value=f'=_xll.BDP(F{r},"PX_LAST")')
     anchos(ws, [12, 10, 2, 2, 14, 14, 12, 10])
+
+
+def hoja_historia(wb, nombre, titulo, plazos, ticker_t, ticker_n):
+    """Historia diaria de una curva (como las hojas MINF / CO / CL del usuario): fecha
+    de inicio en B1, campo en B2; columna A las fechas, B el plazo t y C.. los
+    plazos 1..n, desde la fila 8. Los BDH de C.. ocultan sus fechas (Dts=h) y
+    quedan alineados con las de la columna A."""
+    ws = wb.create_sheet(nombre)
+    ws["A1"], ws["B1"] = "Fecha inicio:", "=TODAY()-1000"
+    ws["A2"], ws["B2"] = "Field:", "PX_LAST"
+    ws["A4"], ws["B4"] = titulo, nombre
+    ws["A4"].font = B
+    ws["B1"].number_format = FECHA
+    ws["A7"], ws["B7"] = "Fecha:", "t"
+    opc = '"Dir=V","Sort=A","Quote=C","QtTyp=Y","Days=w","Per=cd","Fill=P","CDR=5D","DtFmt=D","UseDPDF=Y"'
+    ws["A8"] = f'=_xll.BDH({ticker_t},$B$2,$B$1,"",{opc},"Dts=s","cols=2;rows=1000")'
+    for k in range(1, plazos + 1):
+        c = 2 + k
+        ws.cell(row=7, column=c, value=f"t+{k}")
+        ws.cell(row=8, column=c, value=f'=_xll.BDH({ticker_n(k)},$B$2,$B$1,"",{opc},"Dts=h","cols=1;rows=1000")')
+    for r in range(8, 1010):
+        ws.cell(row=r, column=1).number_format = FECHA
+    anchos(ws, [12] + [8] * (plazos + 1))
+
+
+def hojas_historia(wb):
+    hoja_historia(wb, "MINF", "Seguros inflación (MINF)", 18, '"CNPINSMO Index"', lambda k: f'".{k}MINF Index"')
+    hoja_historia(wb, "CO", "Crudo Brent", 36, '"CO1 Comdty"', lambda k: f'"CO{k} Comdty"')
+    hoja_historia(wb, "CL", "Crudo WTI", 36, '"CL1 Comdty"', lambda k: f'"CL{k} Comdty"')
 
 
 def hoja_ormuz(wb):
@@ -248,6 +284,7 @@ def main():
     hoja_proyeccion_ipc(wb)
     hoja_bienes_sensibles(wb)
     hojas_fx(wb)
+    hojas_historia(wb)
     OUT.parent.mkdir(exist_ok=True)
     wb.save(OUT)
     print(f"{OUT.relative_to(ROOT.parent)}: {len(wb.sheetnames)} pestañas")

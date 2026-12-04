@@ -119,6 +119,9 @@ Hay dos fuentes que se cargan a mano:
   `bloomberg_excel.py`). Trae una pestaña por gráfico:
   - Brent y Ormuz con las mismas fórmulas BDH/BDP de los Excel de trabajo;
   - IPC forwards y PIB consenso para pegar;
+  - MINF, CO y CL: la historia diaria de las curvas de forwards de IPC y de
+    futuros de Brent y WTI (fórmulas BDH), para comparar con la curva de
+    hace 1, 3, 6 o 12 meses o de inicio de año;
   - Proyección IPC (incidencias proyectadas del mes siguiente) y Bienes
     sensibles, para el Informe de Inflación (datos propios, no de
     Bloomberg);
@@ -165,6 +168,7 @@ Hay dos fuentes que se cargan a mano:
 | Tipo de cambio | Tabla de variaciones | BCCh | automática |
 | Tipo de cambio | TCR vs. promedio 5/10 años | BIS + BCCh | automática |
 | Energía y commodities | Brent y futuros | BCCh; Bloomberg | Brent automático; futuros, Excel |
+| Energía y commodities | WTI y futuros | BCCh; Bloomberg | WTI automático; futuros, Excel |
 | Energía y commodities | Buques en Ormuz | Bloomberg | Excel |
 | Inversión (CBC) | 4 gráficos del catastro | CBC + BCCh | PDF trimestral |
 

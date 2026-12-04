@@ -59,10 +59,12 @@ def etiqueta_mes(txt):
 
 
 def fecha_corta(txt):
-    """'13-nov' -> '13 de noviembre' (nombres de las curvas)."""
+    """'13-nov' -> '13 de noviembre'; '4-dic-25' -> '4 de diciembre de 2025' (nombres de las curvas)."""
     try:
-        dia, mes = str(txt).split("-")
-        return f"{int(dia)} de {MESES_LARGO[_ABREV[mes.lower()] - 1]}"
+        partes = str(txt).split("-")
+        dia, mes = partes[0], partes[1]
+        anio = f" de 20{partes[2]}" if len(partes) == 3 else ""
+        return f"{int(dia)} de {MESES_LARGO[_ABREV[mes.lower()] - 1]}{anio}"
     except (ValueError, KeyError):
         return str(txt)
 
@@ -505,13 +507,15 @@ def texto_tcr(spec):
 # ------------------------------------------------------------------ energía
 def texto_brent(spec):
     cats = [d(c) for c in spec["categories"]]
-    brent = _serie(spec, "Brent")
-    curvas = [s for s in spec["series"] if s["name"] != "Brent"]
+    crudo = spec.get("crudo", "Brent")
+    brent = _serie(spec, crudo)
+    curvas = [s for s in spec["series"] if s["name"] != crudo]
     if not brent or not curvas:
         return None
     i, v = _ultimo(brent["values"])
     m = cats[i]
-    lead = f"El precio del Brent promedió USD {nf(v)} por barril en {mes_txt(m)} {{ref}}"
+    verbo = "cerró" if spec.get("historico") == "cierre" else "promedió"
+    lead = f"El precio del {crudo} {verbo} {'en ' if verbo == 'cerró' else ''}USD {nf(v)} por barril en {mes_txt(m)} {{ref}}"
     j = next((k for k, c in enumerate(cats) if c == m.replace(year=m.year - 1)), None)
     if j is not None and brent["values"][j] is not None:
         a = brent["values"][j]
@@ -530,21 +534,20 @@ def texto_brent(spec):
             partes.append(f"USD {nf(dic)} por barril a diciembre de {dc.year}")
         partes.append(f"USD {nf(fin_v)} hacia {mes_ano(fin_c)}")
         det += " y ".join(partes)
-        if len(curvas) > 1:
-            ant = curvas[1]
-            k = cats.index(fin_c) if fin_c in cats else None
-            a = ant["values"][k] if k is not None else None
-            if a is None:
-                ka, a = _ultimo(ant["values"])
-                fin_c = cats[ka]
-                b = hoy["values"][ka]
-            else:
-                b = fin_v
-            if a is not None and b is not None:
-                det += (f", {'por sobre' if b > a else 'por debajo de'} lo que anticipaba la curva del {fecha_corta(ant['name'])} "
-                        f"(USD {nf(a)} a {mes_ano(fin_c)})")
         det += "."
-    resumen = f"**El Brent promedió USD {nf(v)} por barril en {mes_txt(m)}.**"
+        if len(curvas) > 1:
+            # se compara en un mismo mes: diciembre (si ambas curvas lo traen) o el último mes en común
+            ant = curvas[1]
+            comunes = [k for k, c in enumerate(cats) if c > m and hoy["values"][k] is not None and ant["values"][k] is not None]
+            if comunes:
+                k = next((x for x in comunes if cats[x].month == 12), comunes[-1])
+                a, b = ant["values"][k], hoy["values"][k]
+                if abs(b - a) < 0.05:
+                    det += f" Para {mes_ano(cats[k])}, la curva no cambió respecto de la del {fecha_corta(ant['name'])} (USD {nf(a)})."
+                else:
+                    det += (f" Para {mes_ano(cats[k])}, la curva del {fecha_corta(ant['name'])} anticipaba USD {nf(a)}, "
+                            f"{'por debajo del' if b > a else 'por sobre el'} nivel actual.")
+    resumen = f"**El {crudo} {verbo} {'en ' if verbo == 'cerró' else ''}USD {nf(v)} por barril en {mes_txt(m)}.**"
     if fut:
         resumen += f" Los futuros anticipan USD {nf(fut[-1][1])} hacia {mes_ano(fut[-1][0])}."
     return _r(f"**{lead}**{det}", resumen)
@@ -716,7 +719,7 @@ TEXTOS = {
     "fiscal_balance_acumulado": texto_balance_acumulado, "fiscal_gasto": texto_gasto,
     "fiscal_ingresos_gastos": texto_ingresos_gastos, "fiscal_balance_12m": texto_balance_12m,
     "paridades": texto_paridades, "tabla_tipos_cambio": texto_tabla_tc, "fx_proyeccion": texto_fx_proyeccion,
-    "tcr": texto_tcr, "brent_futuros": texto_brent, "ormuz": texto_ormuz,
+    "tcr": texto_tcr, "brent_futuros": texto_brent, "wti_futuros": texto_brent, "ormuz": texto_ormuz,
     "cbc_revision_sectores": texto_cbc_revision, "cbc_top10": texto_cbc_top, "cbc_total_3t": texto_cbc_total,
     "cbc_sectores_pie": texto_cbc_pie,
 }
