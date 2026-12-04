@@ -65,6 +65,14 @@ Gráficos:
   − 1, mes contra el mismo mes del año anterior, para el total, el corriente y
   el de capital.
 
+Actualización de octubre 2026 (datos al 4-dic): el 3T-26 ya está publicado
+(87.178 mil millones), así que julio a septiembre usan el PIB efectivo y sólo
+octubre (4T-26) usa los supuestos de la hoja: trimestre = 3T × 1,03 y PIB
+anual = anual al 3T × 1,04. Ese ×1,04 aplica un año de crecimiento a un
+cambio de un trimestre; reemplazar el 4T-25 por el 4T-26 estimado daría un
+anual de 356,4 billones en vez de 373,5 y un balance acumulado a octubre de
+−1,07% en vez de −1,02% del PIB. Se mantiene la fórmula de la hoja.
+
 Validación (Excel 11-nov-2026, simulando que el 3T-26 aún no estaba
 publicado):
 
