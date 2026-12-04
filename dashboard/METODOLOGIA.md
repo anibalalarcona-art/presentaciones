@@ -305,10 +305,11 @@ Gráficos:
   la curva suelta más antigua, 27-feb).
 - **Enlace con el histórico** (como en la hoja "Oil"): cada curva parte del
   último dato mensual anterior al mes de la curva (la del 4-dic, del cierre
-  de noviembre; la del 27-feb, del de enero) y sus contratos van pegados
-  desde el mes siguiente, en orden (CO1, CO2, …), sin meses vacíos. Así, el
-  eje muestra la posición en la curva y no el mes de entrega de cada
-  contrato (al 4-dic, CO1 entrega en febrero pero se grafica en diciembre).
+  de noviembre; la del 27-feb, del de enero). Los contratos quedan en su mes
+  de entrega; entre el enlace y el primer contrato (p.ej. dic y ene, si
+  CO1 = feb) la línea sigue recta: en el PowerPoint (y en el Excel de
+  gráficos) las celdas vacías se unen (`dispBlanksAs="span"`) y en la vista
+  previa igual.
 
 **WTI y futuros**:
 
@@ -343,7 +344,8 @@ BCCh al cierre de cada trimestre).
   - Times New Roman con la escala de `style.py`;
   - título en dos párrafos (título / unidad);
   - ejes sin mínimos ni máximos fijos, sin datos viejos guardados;
-  - celdas vacías como hueco, y área de dibujo automática;
+  - celdas vacías como hueco (salvo Brent y WTI, que unen la curva con su
+    enlace), y área de dibujo automática;
   - área del gráfico con relleno blanco, para que el fondo de la lámina no
     se vea detrás de gráficos chicos;
   - los gráficos tomados del informe usan, en la presentación, Arial negro

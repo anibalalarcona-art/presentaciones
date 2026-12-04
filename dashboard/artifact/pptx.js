@@ -326,6 +326,10 @@
       setPointColors(doc, sers[0], Array(n - 1).fill(null).concat([spec.highlight_last]), false);
     }
     if (spec.point_colors && sers.length) setPointColors(doc, sers[0], spec.point_colors, spec.chart_type === "pie");
+    if (spec.unir_vacios) {  // las curvas de futuros se unen con su enlace aunque haya meses sin contrato
+      const db = doc.getElementsByTagNameNS(NS.c, "dispBlanksAs")[0];
+      if (db) db.setAttribute("val", "span");
+    }
     return serialize(doc);
   }
 
