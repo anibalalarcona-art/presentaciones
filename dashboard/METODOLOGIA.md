@@ -82,7 +82,11 @@ publicado):
   - formal = ocupados − informales (en miles);
   - las barras son la variación contra 12 meses antes (formal e informal) y
     la línea es su suma.
-- **Validación**: calza exacto con la hoja "Empleo" (ago y sep-26).
+- **Validación**: calza exacto con la hoja "Empleo" (ago y sep-26; y may-jul-26
+  en la de Gráficos 11092026: formal 6.846,8 e informal 2.467,2 miles).
+- **Actualización**: `update.py` descarga ambos dataflows de la API SDMX del
+  INE (`sdmx.ine.gob.cl`, sin credenciales). El INE publica cada trimestre
+  móvil a fin del mes siguiente (ago-sep-oct, a fines de noviembre).
 
 ## Actividad: proyecciones de PIB (`charts/actividad.py`)
 
@@ -299,6 +303,12 @@ Gráficos:
   una misma fecha manda la de la historia.
 - Comparación: las mismas opciones que los forwards de IPC (la referencia es
   la curva suelta más antigua, 27-feb).
+- **Enlace con el histórico** (como en la hoja "Oil"): cada curva parte del
+  último dato mensual anterior al mes de la curva (la del 4-dic, del cierre
+  de noviembre; la del 27-feb, del de enero). Entre ese mes y el primer
+  contrato (p.ej. dic y ene, si CO1 = feb) la línea sigue recta: en el
+  PowerPoint las celdas vacías se unen (`dispBlanksAs="span"`) y en la vista
+  previa igual. Los contratos quedan en su mes de entrega.
 
 **WTI y futuros**:
 
@@ -306,7 +316,9 @@ Gráficos:
 - Historia diaria de la curva (hoja CL: `CL1`…`CL36 Comdty`). `CL1` entrega
   el mes siguiente hasta su vencimiento (3 días hábiles antes del 25 del mes
   en curso, o del hábil anterior al 25) y después el subsiguiente.
-- Mismas opciones de comparación que el Brent (referencia 27-feb).
+- Mismas opciones de comparación y el mismo enlace que el Brent (referencia
+  27-feb). Como el promedio mensual del mes recién terminado lo publica el
+  BCCh con desfase, la curva puede enlazar con el mes anterior.
 - La columna "t" de las hojas CO y CL (`COA` / `CLA Comdty`) no se usa.
 
 **Estrecho de Ormuz**:
@@ -331,7 +343,8 @@ BCCh al cierre de cada trimestre).
   - Times New Roman con la escala de `style.py`;
   - título en dos párrafos (título / unidad);
   - ejes sin mínimos ni máximos fijos, sin datos viejos guardados;
-  - celdas vacías como hueco, y área de dibujo automática;
+  - celdas vacías como hueco (salvo Brent y WTI, que unen la curva con su
+    enlace), y área de dibujo automática;
   - área del gráfico con relleno blanco, para que el fondo de la lámina no
     se vea detrás de gráficos chicos;
   - los gráficos tomados del informe usan, en la presentación, Arial negro
