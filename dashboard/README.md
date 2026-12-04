@@ -62,6 +62,20 @@ En la página:
   proyecciones de tipo de cambio).
 - En cada lámina se editan el título, el subtítulo, el mensaje clave (el
   círculo azul) y la fuente; en cada gráfico, su título y subtítulo.
+- **Descargar Excel de gráficos** (presentación e informe): un `.xlsx` con
+  los mismos gráficos del documento, en formato nativo de Excel:
+  - presentación: una hoja por lámina, con los gráficos en la misma posición
+    y tamaño que en la lámina (también la leyenda compartida de las
+    proyecciones de tipo de cambio);
+  - informe: una hoja por figura o tabla ("Fig. 1", "Tabla 1"), con el fondo
+    de la página (o el azul de la tarjeta) en el área del gráfico, que en el
+    informe es transparente;
+  - el XML de cada gráfico es el mismo del PowerPoint (formato, colores,
+    fuentes, ejes y tamaño idénticos); sus series apuntan a los datos, como
+    valores, que van en la misma hoja debajo del dibujo;
+  - las tablas van como celdas con el formato de la tabla (anchos, altos,
+    rellenos, bordes, fuentes, celdas combinadas) y los números como números;
+  - el área de impresión es el dibujo (o la tabla), en una página horizontal.
 - **Generar PowerPoint**: descarga el `.pptx`. "Guardar" deja la selección
   como presentación reutilizable. "Vaciar presentación" quita todas las láminas (pide
   confirmación).

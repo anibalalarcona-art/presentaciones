@@ -72,18 +72,23 @@ def _petroleo(crudo, desde, comparar):
     sers = [{"name": nombre, "values": [r(hist.get(m), 2) for m in meses]}]
     for f in fechas:
         c = {d(k): v for k, v in curvas[f].items()}
-        # enlace: la curva parte del último dato mensual anterior al mes de la curva
-        # (como en la hoja "Oil"); entre ese mes y el primer contrato la línea es continua
+        # como en la hoja "Oil": la curva parte del último dato mensual anterior al mes
+        # de la curva (enlace) y sus contratos siguen pegados desde el mes siguiente,
+        # en orden (CO1, CO2, ...), sin dejar meses vacíos
         previos = [m for m in hist if m < d(f).replace(day=1) and hist[m] is not None]
-        if previos and c and max(previos) < min(c):
-            c[max(previos)] = hist[max(previos)]
+        if previos and c:
+            m0 = max(previos)
+            pegada = {m0: hist[m0]}
+            for i, k in enumerate(sorted(c)):
+                pegada[add_months(m0, i + 1)] = c[k]
+            c = pegada
         sers.append({"name": cv.etiqueta(f, fechas[0]), "values": [r(c.get(m), 2) for m in meses]})
     return {
         "kind": "chart", "chart_type": "line", "template": "brent_futuros",
         "title": titulo, "subtitle": "", "slide_title": lamina,
         "source": f"{fuente_hist}. Futuros: Bloomberg, al {fecha_txt(fechas[0])}." if fechas else f"{fuente_hist}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses], "series": sers,
-        "number_format": "0.0", "crudo": nombre, "historico": tipo, "unir_vacios": True,
+        "number_format": "0.0", "crudo": nombre, "historico": tipo,
         "as_of": f"{nombre} {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
         "params": {"desde": desde, "comparar": comparar},
     }

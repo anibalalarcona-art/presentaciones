@@ -37,6 +37,9 @@
 
   // Fuente, tamaños y geometría: vienen de dashboard/style.py (bundle.json)
   let STYLE = null;
+  // Si no es null, build() y buildInforme() anotan aquí cada gráfico, tabla y leyenda
+  // tal como quedan en el PowerPoint (el Excel de gráficos se arma con eso)
+  let SINK = null;
   const AFTER_EXTERNAL_DATA = ["printSettings", "userShapes", "extLst"];
 
   class BuildError extends Error {}
@@ -323,10 +326,6 @@
       setPointColors(doc, sers[0], Array(n - 1).fill(null).concat([spec.highlight_last]), false);
     }
     if (spec.point_colors && sers.length) setPointColors(doc, sers[0], spec.point_colors, spec.chart_type === "pie");
-    if (spec.unir_vacios) {  // las curvas de futuros se unen con su enlace aunque haya meses sin contrato
-      const db = doc.getElementsByTagNameNS(NS.c, "dispBlanksAs")[0];
-      if (db) db.setAttribute("val", "span");
-    }
     return serialize(doc);
   }
 
@@ -377,27 +376,29 @@
 
   /** Leyenda nativa: una muestra de línea y su texto por serie, repartidas a lo
    *  ancho de la caja (como la imagen del deck original), agrupadas. */
-  function leyendaXml(pic, items, id0, font) {
+  function leyendaXml(pic, items, id0, font, pre = "p") {
     const [x, y, cx, cy] = pic.box.map(Math.round);
+    // la misma leyenda sirve en una lámina (p:) o en el dibujo de una hoja de Excel (xdr:)
+    const nvPr = pre === "p" ? "<p:nvPr/>" : "", macro = pre === "p" ? "" : ' macro=""', tl = pre === "p" ? "" : ' macro="" textlink=""';
     const paso = cx / items.length, largo = Math.round(cx * 0.063), sep = Math.round(cx * 0.009);
     const yc = y + Math.round(cy / 2);
     let id = id0 + 1;
     const partes = items.map((it, i) => {
       const x0 = Math.round(x + i * paso);
-      const linea = `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id++}" name="${esc(it.texto)} (línea)"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
-        `<p:spPr><a:xfrm><a:off x="${x0}" y="${yc}"/><a:ext cx="${largo}" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>` +
-        `<a:ln w="${it.ancho || 28575}" cap="rnd"><a:solidFill><a:srgbClr val="${it.color}"/></a:solidFill><a:prstDash val="${it.dash || "solid"}"/><a:round/></a:ln></p:spPr></p:cxnSp>`;
+      const linea = `<${pre}:cxnSp${macro}><${pre}:nvCxnSpPr><${pre}:cNvPr id="${id++}" name="${esc(it.texto)} (línea)"/><${pre}:cNvCxnSpPr/>${nvPr}</${pre}:nvCxnSpPr>` +
+        `<${pre}:spPr><a:xfrm><a:off x="${x0}" y="${yc}"/><a:ext cx="${largo}" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>` +
+        `<a:ln w="${it.ancho || 28575}" cap="rnd"><a:solidFill><a:srgbClr val="${it.color}"/></a:solidFill><a:prstDash val="${it.dash || "solid"}"/><a:round/></a:ln></${pre}:spPr></${pre}:cxnSp>`;
       const tx = x0 + largo + sep;
-      const texto = `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="${esc(it.texto)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
-        `<p:spPr><a:xfrm><a:off x="${tx}" y="${y}"/><a:ext cx="${Math.round(x + (i + 1) * paso) - tx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
-        `<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r>` +
+      const texto = `<${pre}:sp${tl}><${pre}:nvSpPr><${pre}:cNvPr id="${id++}" name="${esc(it.texto)}"/><${pre}:cNvSpPr txBox="1"/>${nvPr}</${pre}:nvSpPr>` +
+        `<${pre}:spPr><a:xfrm><a:off x="${tx}" y="${y}"/><a:ext cx="${Math.round(x + (i + 1) * paso) - tx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></${pre}:spPr>` +
+        `<${pre}:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r>` +
         `<a:rPr lang="es-CL" sz="${it.sz || 1000}" dirty="0"><a:solidFill><a:srgbClr val="${it.texto_color || "404040"}"/></a:solidFill><a:latin typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/></a:rPr>` +
-        `<a:t>${esc(it.texto)}</a:t></a:r></a:p></p:txBody></p:sp>`;
+        `<a:t>${esc(it.texto)}</a:t></a:r></a:p></${pre}:txBody></${pre}:sp>`;
       return linea + texto;
     });
-    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id0}" name="${esc(pic.name || "Leyenda")}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
-      `<p:grpSpPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/><a:chOff x="${x}" y="${y}"/><a:chExt cx="${cx}" cy="${cy}"/></a:xfrm></p:grpSpPr>` +
-      partes.join("") + "</p:grpSp>";
+    return `<${pre}:grpSp><${pre}:nvGrpSpPr><${pre}:cNvPr id="${id0}" name="${esc(pic.name || "Leyenda")}"/><${pre}:cNvGrpSpPr/>${nvPr}</${pre}:nvGrpSpPr>` +
+      `<${pre}:grpSpPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/><a:chOff x="${x}" y="${y}"/><a:chExt cx="${cx}" cy="${cy}"/></a:xfrm></${pre}:grpSpPr>` +
+      partes.join("") + `</${pre}:grpSp>`;
   }
 
   function chartFrame(id, name, rid, [x, y, cx, cy]) {
@@ -600,17 +601,23 @@
       shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source, "source"));
 
       const rels = [["rId1", REL.layout, layout]];
+      const grupo = { titulo: sdef.title || items[0].slide_title || "", fuente: source, items: [] };
+      if (SINK) SINK.push(grupo);
       const top = STYLE.layout.frame.top + (subtitle ? STYLE.layout.subtitle_shift : 0);
       const fijas = Array.isArray(sdef.boxes) && sdef.boxes.length === items.length ? sdef.boxes : null;
       if (tables.length) {
-        shapes.push(tableFrame(tables[0], templates, shapeId++, top, fijas ? fijas[0] : null));
+        const tf = tableFrame(tables[0], templates, shapeId++, top, fijas ? fijas[0] : null);
+        shapes.push(tf);
+        grupo.items.push({ tipo: "tabla", xml: tf, spec: tables[0] });
       } else {
         (fijas || boxes(items.length, top)).forEach((box, k) => {
           const spec = items[k];
           chartNo += 1;
           const rid = `rId${k + 2}`;
           rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
-          put(`ppt/charts/chart${chartNo}.xml`, chartPartXml(spec, templates));
+          const cx = chartPartXml(spec, templates);
+          grupo.items.push({ tipo: "grafico", xml: cx, spec, box, catFormat: catFormatOf(parse(templates.charts[spec.template])) });
+          put(`ppt/charts/chart${chartNo}.xml`, cx);
           put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
           put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec, catFormatOf(parse(templates.charts[spec.template]))));
           addOverride(`/ppt/charts/chart${chartNo}.xml`, CT.chart);
@@ -623,6 +630,7 @@
       (fijas ? sdef.pictures || [] : []).forEach((pic, k) => {
         const ley = (templates.leyendas || {})[pic.media];
         if (ley) {
+          grupo.items.push({ tipo: "leyenda", pic, ley });
           shapes.push(leyendaXml(pic, ley, shapeId, (templates.style && templates.style.font) || "Arial"));
           shapeId += 1 + 2 * ley.length;
           return;
@@ -791,6 +799,9 @@
       const rels = [["rId1", REL.layout, layout]];
       (pg.objetos || []).forEach((o, k) => {
         const spec = o.spec;
+        const grupo = { titulo: o.rotulo || spec.title || "", fuente: spec.source || "", items: [],
+          fondo: o.tarjeta ? I.colores.fondo_tarjeta : I.colores.fondo_pagina };
+        if (SINK) SINK.push(grupo);
         if (spec.kind === "table") {
           const propia = spec.template_informe && T.tables[spec.template_informe];
           const s2 = Object.assign({}, spec, { template: propia ? spec.template_informe : spec.template });
@@ -798,7 +809,9 @@
             s2.cells = s2.cells.map((r) => r.slice());
             s2.cells[0][0] = o.rotulo;
           }
-          shapes.push(tableFrame(s2, propia ? T : templates, id++, o.caja[1], o.caja));
+          const tf = tableFrame(s2, propia ? T : templates, id++, o.caja[1], o.caja);
+          shapes.push(tf);
+          grupo.items.push({ tipo: "tabla", xml: tf, spec: s2 });
           return;
         }
         const propia = spec.template_informe && T.charts[spec.template_informe];
@@ -827,7 +840,9 @@
         chartNo += 1;
         const rid = `rId${k + 2}`;
         rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
-        put(`ppt/charts/chart${chartNo}.xml`, serialize(doc));
+        const cx = serialize(doc);
+        grupo.items.push({ tipo: "grafico", xml: cx, spec, box: o.caja, catFormat: catFormatOf(parse(xml)) });
+        put(`ppt/charts/chart${chartNo}.xml`, cx);
         put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
         put(`ppt/embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`, workbook(spec, catFormatOf(parse(xml))));
         addOverride(`/ppt/charts/chart${chartNo}.xml`, CT.chart);
@@ -858,6 +873,400 @@
     return zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
   }
 
+  /* ------------------------------------------------------------ Excel de gráficos */
+  /*
+   * Excel con los gráficos de la presentación (una hoja por lámina) o del informe
+   * (una hoja por figura o tabla). Los gráficos son los MISMOS que genera el
+   * PowerPoint (mismo XML de gráfico, mismo tamaño en EMU), con sus series
+   * apuntando a los datos (valores, sin fórmulas) que van en la misma hoja, debajo.
+   * Las tablas, que Excel no admite como objeto de dibujo, van como celdas con el
+   * formato de la tabla (anchos, altos, rellenos, bordes, fuente, combinadas).
+   */
+  const NS_X = {
+    main: "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    xdr: "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+  };
+  const REL_X = {
+    doc: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+    sheet: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+    styles: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+    theme: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+    drawing: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing",
+  };
+  const CT_X = {
+    book: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+    sheet: "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+    styles: "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
+    theme: "application/vnd.openxmlformats-officedocument.theme+xml",
+    drawing: "application/vnd.openxmlformats-officedocument.drawing+xml",
+  };
+  const EMU_PT = 12700;
+  const FILA_PT = 15;              // alto de las filas de la hoja
+  const FILAS_TITULO = [18, 15, 15]; // título, fuente y una fila en blanco antes del dibujo
+  const MARGEN_X = 9525 * 8;       // el dibujo parte a 8 px del borde
+
+  function letraCol(s) { // "AB" -> 27 (0 = A)
+    let n = 0;
+    for (const ch of s) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  }
+
+  /** Estilos de celda: fuentes, rellenos, bordes y formatos, sin repetir. */
+  function Estilos() {
+    const fonts = [], fills = [], borders = [], fmts = [], xfs = [];
+    const idx = (arr, key) => { let i = arr.indexOf(key); if (i < 0) { arr.push(key); i = arr.length - 1; } return i; };
+    const base = { name: "Arial", sz: 10 };
+    idx(fonts, JSON.stringify(base));
+    idx(fills, "none"); idx(fills, "gray125");
+    idx(borders, "{}");
+    idx(xfs, JSON.stringify({ font: 0, fill: 0, border: 0, fmt: 0 }));
+    const fmtId = (code) => {
+      if (!code || code === "General") return 0;
+      return 164 + idx(fmts, code);
+    };
+    return {
+      /** {font: {name, sz, b, i, color}, fill: "RRGGBB", border: {l,r,t,b: {style,color}}, fmt, h, v, wrap} */
+      xf(o = {}) {
+        const f = Object.assign({}, base, o.font || {});
+        const key = {
+          font: idx(fonts, JSON.stringify(f)),
+          fill: o.fill ? idx(fills, o.fill) : 0,
+          border: o.border ? idx(borders, JSON.stringify(o.border)) : 0,
+          fmt: fmtId(o.fmt), h: o.h || null, v: o.v || null, wrap: !!o.wrap,
+        };
+        return idx(xfs, JSON.stringify(key));
+      },
+      xml() {
+        const font = (k) => {
+          const f = JSON.parse(k);
+          return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}<sz val="${f.sz}"/>${f.color ? `<color rgb="FF${f.color}"/>` : ""}<name val="${esc(f.name)}"/></font>`;
+        };
+        const fill = (k) => (k === "none" || k === "gray125" ? `<fill><patternFill patternType="${k}"/></fill>`
+          : `<fill><patternFill patternType="solid"><fgColor rgb="FF${k}"/><bgColor indexed="64"/></patternFill></fill>`);
+        const border = (k) => {
+          const b = JSON.parse(k);
+          const lado = (n, t) => (b[t] ? `<${n} style="${b[t].style}"><color rgb="FF${b[t].color}"/></${n}>` : `<${n}/>`);
+          return `<border>${lado("left", "l")}${lado("right", "r")}${lado("top", "t")}${lado("bottom", "b")}<diagonal/></border>`;
+        };
+        const xf = (k) => {
+          const x = JSON.parse(k);
+          const al = x.h || x.v || x.wrap ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ' wrapText="1"' : ""}/>` : "";
+          return `<xf numFmtId="${x.fmt}" fontId="${x.font}" fillId="${x.fill}" borderId="${x.border}" xfId="0"` +
+            `${x.fmt ? ' applyNumberFormat="1"' : ""}${x.font ? ' applyFont="1"' : ""}${x.fill ? ' applyFill="1"' : ""}${x.border ? ' applyBorder="1"' : ""}` +
+            (al ? ` applyAlignment="1">${al}</xf>` : "/>");
+        };
+        return XML_DECL + `<styleSheet xmlns="${NS_X.main}">` +
+          (fmts.length ? `<numFmts count="${fmts.length}">${fmts.map((c, i) => `<numFmt numFmtId="${164 + i}" formatCode="${esc(c)}"/>`).join("")}</numFmts>` : "") +
+          `<fonts count="${fonts.length}">${fonts.map(font).join("")}</fonts>` +
+          `<fills count="${fills.length}">${fills.map(fill).join("")}</fills>` +
+          `<borders count="${borders.length}">${borders.map(border).join("")}</borders>` +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          `<cellXfs count="${xfs.length}">${xfs.map(xf).join("")}</cellXfs>` +
+          '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+      },
+    };
+  }
+
+  /** Una hoja: celdas, altos, anchos, combinadas y el dibujo (gráficos y leyendas). */
+  function Hoja(nombre) {
+    const celdas = new Map(), altos = new Map(), anchos = new Map(), merges = [];
+    return {
+      nombre, anclas: [], graficos: [], area: null,
+      /** Ancho en EMU de la columna c (Excel: ancho en caracteres × 7 px + 5 px de margen). */
+      anchoEmu(c) { const w = anchos.get(c); return (w ? Math.trunc(w * 7 + 5) : 64) * 9525; },
+      set(r, c, v, s) {
+        if (v === null || v === undefined || v === "") { if (s) celdas.set(`${r},${c}`, { r, c, v: null, s }); return; }
+        celdas.set(`${r},${c}`, { r, c, v, s });
+      },
+      alto(r, pt) { altos.set(r, pt); },
+      ancho(c, w) { anchos.set(c, Math.max(anchos.get(c) || 0, w)); },
+      merge(r0, c0, r1, c1) { merges.push(`${colLetter(c0)}${r0 + 1}:${colLetter(c1)}${r1 + 1}`); },
+      xml(drawingRid) {
+        const filas = new Map();
+        for (const x of celdas.values()) (filas.get(x.r) || filas.set(x.r, []).get(x.r)).push(x);
+        for (const r of altos.keys()) if (!filas.has(r)) filas.set(r, []);
+        const rows = [...filas.keys()].sort((a, b) => a - b).map((r) => {
+          const cs = filas.get(r).sort((a, b) => a.c - b.c).map((x) => {
+            const ref = colLetter(x.c) + (r + 1), s = x.s ? ` s="${x.s}"` : "";
+            if (x.v === null) return `<c r="${ref}"${s}/>`;
+            if (typeof x.v === "number") return `<c r="${ref}"${s}><v>${x.v}</v></c>`;
+            return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(x.v)}</t></is></c>`;
+          }).join("");
+          const ht = altos.get(r);
+          return `<row r="${r + 1}"${ht ? ` ht="${ht}" customHeight="1"` : ""}>${cs}</row>`;
+        }).join("");
+        const cols = [...anchos.keys()].sort((a, b) => a - b)
+          .map((c) => `<col min="${c + 1}" max="${c + 1}" width="${anchos.get(c).toFixed(2)}" customWidth="1"/>`).join("");
+        return XML_DECL + `<worksheet xmlns="${NS_X.main}" xmlns:r="${NS.r}">` +
+          '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>' +
+          `<sheetFormatPr defaultRowHeight="${FILA_PT}" customHeight="1"/>` +
+          (cols ? `<cols>${cols}</cols>` : "") + `<sheetData>${rows}</sheetData>` +
+          (merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "") +
+          '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
+          '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="1"/>' +
+          (drawingRid ? `<drawing r:id="${drawingRid}"/>` : "") + "</worksheet>";
+      },
+    };
+  }
+
+  /** Nombre de hoja válido (31 caracteres, sin []:*?/\) y sin repetir. */
+  function nombreHoja(txt, usados) {
+    let base = String(txt || "Hoja").replace(/[\[\]:*?\/\\]/g, " ").replace(/\s+/g, " ").trim();
+    if (base.length > 31) { const c = base.slice(0, 31); base = c.slice(0, c.lastIndexOf(" ") > 15 ? c.lastIndexOf(" ") : 31); }
+    base = base.replace(/[\s,(.-]+$/, "") || "Hoja";
+    base = base.replace(/^'+|'+$/g, "");
+    let n = base, k = 2;
+    while (usados.has(n.toLowerCase())) { const suf = ` (${k++})`; n = base.slice(0, 31 - suf.length) + suf; }
+    usados.add(n.toLowerCase());
+    return n;
+  }
+
+  /** Datos de un gráfico (mismo diseño que su planilla embebida) a partir de (r0, c0). */
+  function escribirDatos(hoja, est, spec, catFormat, r0, c0) {
+    const { depth, leaves, parents, dates } = flatCats(spec);
+    const fmt = spec.number_format || "General";
+    const sTit = est.xf({ font: { b: true } });
+    const sHead = est.xf({ font: { b: true }, h: "center", wrap: true, border: { b: { style: "thin", color: "808080" } } });
+    const sFecha = est.xf({ fmt: catFormat || "yyyy-mm-dd", h: "left" });
+    const sCat = est.xf({});
+    const sVal = new Map();
+    const estVal = (f) => sVal.get(f) || sVal.set(f, est.xf({ fmt: f })).get(f);
+    hoja.set(r0 - 1, c0, [spec.title, spec.subtitle].filter(Boolean).join(" "), sTit);
+    for (let c = 0; c < depth; c++) hoja.set(r0, c0 + c, null, sHead);
+    spec.series.forEach((s, j) => hoja.set(r0, c0 + depth + j, s.name, sHead));
+    const parentAt = new Map(parents.map((p) => [p.idx, p.label]));
+    leaves.forEach((leaf, i) => {
+      const r = r0 + 1 + i;
+      if (depth === 2) { hoja.set(r, c0, parentAt.get(i), sCat); hoja.set(r, c0 + 1, leaf, sCat); }
+      else if (dates) hoja.set(r, c0, dates[i], sFecha);
+      else hoja.set(r, c0, leaf, sCat);
+      spec.series.forEach((s, j) => hoja.set(r, c0 + depth + j, s.values[i], estVal(s.number_format || fmt)));
+    });
+    hoja.ancho(c0, dates ? 10 : Math.min(28, Math.max(8, ...leaves.map((l) => String(l).length + 2))));
+    if (depth === 2) hoja.ancho(c0 + 1, Math.min(28, Math.max(8, ...leaves.map((l) => String(l).length + 2))));
+    spec.series.forEach((s, j) => hoja.ancho(c0 + depth + j, Math.min(16, Math.max(9, String(s.name).length * 0.9 + 2))));
+    return depth + spec.series.length;
+  }
+
+  /** El XML del gráfico del PowerPoint con sus rangos apuntando a la hoja (desde r0, c0). */
+  function graficoParaHoja(xml, hoja, r0, c0, fondo) {
+    const doc = parse(xml);
+    const cs = doc.documentElement;
+    kids(cs, NS.c, "externalData").forEach((x) => x.remove());
+    if (fondo) {  // área transparente (informe): se rellena con el fondo de la página o de la tarjeta
+      const sp = kid(cs, NS.c, "spPr");
+      const nf = sp && kid(sp, NS.a, "noFill");
+      if (nf) sp.replaceChild(frag(doc, `<a:solidFill><a:srgbClr val="${fondo}"/></a:solidFill>`), nf);
+      else if (!sp) cs.insertBefore(frag(doc, `<c:spPr><a:solidFill><a:srgbClr val="${fondo}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>`),
+        ["txPr", "externalData", "printSettings", "userShapes", "extLst"].map((t) => kid(cs, NS.c, t)).find(Boolean) || null);
+    }
+    const hojaRef = `'${hoja.nombre.replace(/'/g, "''")}'`;
+    for (const f of Array.from(doc.getElementsByTagNameNS(NS.c, "f"))) {
+      if (!/^Sheet1!/.test(f.textContent)) continue;
+      f.textContent = f.textContent.replace(/^Sheet1!/, hojaRef + "!")
+        .replace(/\$([A-Z]+)\$(\d+)/g, (_, col, row) => `$${colLetter(letraCol(col) + c0)}$${+row + r0}`);
+    }
+    return serialize(doc);
+  }
+
+  /** Celdas con formato a partir de la tabla (a:tbl) tal como queda en el PowerPoint. */
+  function escribirTabla(hoja, est, xml, r0, c0) {
+    const gf = parse(xml).documentElement;
+    const tbl = gf.getElementsByTagNameNS(NS.a, "tbl")[0];
+    const cols = kids(kid(tbl, NS.a, "tblGrid"), NS.a, "gridCol").map((g) => +g.getAttribute("w"));
+    cols.forEach((w, c) => hoja.ancho(c0 + c, Math.max(2, w / 9525 / 7)));
+    const color = (n) => { const s = n && path(n, "a:solidFill/a:srgbClr"); return s ? s.getAttribute("val") : null; };
+    const linea = (ln) => {
+      if (!ln || kid(ln, NS.a, "noFill")) return null;
+      const c = color(ln);
+      if (!c) return null;
+      const w = +(ln.getAttribute("w") || 12700);
+      return { style: w >= 25400 ? "medium" : w > 0 ? "thin" : "hair", color: c };
+    };
+    // números escritos como texto: cada tabla usa un separador decimal ("1,039" y "1.08", o
+    // "1.039" y "1,08"); se deduce de los números que no pueden ser de miles (p.ej. "0.9")
+    const textos = Array.from(tbl.getElementsByTagNameNS(NS.a, "t")).map((t) => t.textContent.trim());
+    const punto = textos.some((t) => /^[+\-\u2212]?\d+\.(\d{1,2}|\d{4,})%?$/.test(t));
+    const coma = textos.some((t) => /^[+\-\u2212]?\d+,(\d{1,2}|\d{4,})%?$/.test(t));
+    const dec = coma && !punto ? "," : ".", mil = dec === "." ? "," : ".";
+    const reMil = mil === "," ? "\\d{1,3}(?:,\\d{3})+" : "\\d{1,3}(?:\\.\\d{3})+";
+    const reNum = new RegExp(`^([+-]?)(${reMil}|\\d+)(?:\\${dec}(\\d+))?(%?)$`);
+    const numero = (t) => {
+      const m = reNum.exec(t.trim().replace(/\u2212/g, "-"));
+      if (!m) return null;
+      const entero = m[2].split(mil).join(""), nd = (m[3] || "").length;
+      let v = +(m[1] + entero + (nd ? "." + m[3] : ""));
+      let f = (m[2].includes(mil) || +entero >= 1000 ? "#,##0" : "0") + (nd ? "." + "0".repeat(nd) : "");
+      if (m[4]) { v /= 100; f += "%"; }
+      if (m[1] === "+") f = `+${f};-${f};${f}`;
+      return { v: +v.toPrecision(12), f };
+    };
+    const ocupada = new Set();
+    kids(tbl, NS.a, "tr").forEach((tr, r) => {
+      hoja.alto(r0 + r, Math.max(12, +tr.getAttribute("h") / EMU_PT));
+      kids(tr, NS.a, "tc").forEach((tc, c) => {
+        const R = r0 + r, C = c0 + c;
+        const paras = kids(kid(tc, NS.a, "txBody"), NS.a, "p");
+        const texto = paras.map((p) => Array.from(p.getElementsByTagNameNS(NS.a, "t")).map((t) => t.textContent).join("")).join("\n");
+        const p0 = paras[0];
+        const rpr = p0 && (p0.getElementsByTagNameNS(NS.a, "rPr")[0] || kid(p0, NS.a, "endParaRPr"));
+        const ppr = p0 && kid(p0, NS.a, "pPr");
+        const tcPr = kid(tc, NS.a, "tcPr");
+        const font = { name: "Arial", sz: 10 };
+        if (rpr) {
+          if (rpr.getAttribute("sz")) font.sz = +rpr.getAttribute("sz") / 100;
+          if (rpr.getAttribute("b") === "1") font.b = true;
+          if (rpr.getAttribute("i") === "1") font.i = true;
+          const fc = color(rpr); if (fc) font.color = fc;
+          const lat = kid(rpr, NS.a, "latin"); if (lat && !/^\+/.test(lat.getAttribute("typeface"))) font.name = lat.getAttribute("typeface");
+        }
+        const algn = ppr && ppr.getAttribute("algn");
+        const anchor = tcPr && tcPr.getAttribute("anchor");
+        const border = {};
+        if (tcPr) for (const [t, n] of [["l", "lnL"], ["r", "lnR"], ["t", "lnT"], ["b", "lnB"]]) { const b = linea(kid(tcPr, NS.a, n)); if (b) border[t] = b; }
+        const fill = tcPr && kid(tcPr, NS.a, "solidFill") ? color(tcPr) : null;
+        const num = texto && !texto.includes("\n") ? numero(texto) : null;
+        const s = est.xf({
+          font, fill, border: Object.keys(border).length ? border : null, fmt: num ? num.f : null,
+          h: { ctr: "center", r: "right", l: "left", just: "justify" }[algn] || null,
+          v: { ctr: "center", b: "bottom", t: "top" }[anchor] || "center", wrap: texto.includes("\n") || texto.length > 18,
+        });
+        const merged = tc.getAttribute("hMerge") === "1" || tc.getAttribute("vMerge") === "1";
+        hoja.set(R, C, merged ? null : num ? num.v : texto, s);
+        const gs = +(tc.getAttribute("gridSpan") || 1), rs = +(tc.getAttribute("rowSpan") || 1);
+        if ((gs > 1 || rs > 1) && !ocupada.has(`${R},${C}`)) {
+          hoja.merge(R, C, R + rs - 1, C + gs - 1);
+          for (let i = 0; i < rs; i++) for (let j = 0; j < gs; j++) ocupada.add(`${R + i},${C + j}`);
+        }
+      });
+    });
+    return kids(tbl, NS.a, "tr").length;
+  }
+
+  async function temaDe(base64) {
+    const z = await JSZip.loadAsync(base64, { base64: true });
+    const rels = await z.file("ppt/slideMasters/_rels/slideMaster1.xml.rels").async("string");
+    const m = /Target="\.\.\/theme\/(theme\d+\.xml)"/.exec(rels);
+    return z.file(`ppt/theme/${m ? m[1] : "theme1.xml"}`).async("string");
+  }
+
+  /**
+   * grupos: [{titulo, fuente, fondo?, items: [{tipo: "grafico"|"tabla"|"leyenda", ...}]}],
+   * cada grupo es una hoja. tema: theme.xml del PowerPoint de origen.
+   */
+  async function libroExcel(grupos, tema, nombres) {
+    const est = Estilos(), usados = new Set();
+    const sTitulo = est.xf({ font: { b: true, sz: 12 } });
+    const sFuente = est.xf({ font: { i: true, sz: 9, color: "595959" } });
+    const hojas = grupos.map((g, gi) => {
+      const hoja = Hoja(nombreHoja(nombres[gi], usados));
+      hoja.set(0, 0, g.titulo, sTitulo); hoja.alto(0, FILAS_TITULO[0]);
+      if (g.fuente) hoja.set(1, 0, g.fuente, sFuente);
+      const r0 = FILAS_TITULO.length;
+      const tabla = g.items.find((it) => it.tipo === "tabla");
+      if (tabla) {
+        const nf = escribirTabla(hoja, est, tabla.xml, r0, 0);
+        const nc = kids(kid(parse(tabla.xml).documentElement.getElementsByTagNameNS(NS.a, "tbl")[0], NS.a, "tblGrid"), NS.a, "gridCol").length;
+        hoja.area = `$A$${r0 + 1}:$${colLetter(nc - 1)}$${r0 + nf}`;
+        return hoja;
+      }
+      // dibujo: cada objeto en su posición relativa en la lámina o página
+      const cajas = g.items.map((it) => (it.tipo === "leyenda" ? it.pic.box : it.box)).filter(Boolean);
+      const x0 = Math.min(...cajas.map((b) => b[0])), y0 = Math.min(...cajas.map((b) => b[1]));
+      const alto = Math.max(...cajas.map((b) => b[1] + b[3])) - y0;
+      const top = FILAS_TITULO.reduce((a, b) => a + b, 0) * EMU_PT;
+      const pos = (b) => [Math.round(b[0] - x0 + MARGEN_X), Math.round(b[1] - y0 + top), Math.round(b[2]), Math.round(b[3])];
+      // datos: debajo del dibujo, un bloque por gráfico, uno al lado del otro
+      const rDatos = r0 + Math.ceil(alto / (FILA_PT * EMU_PT)) + 2;
+      let cDatos = 0, id = 2;
+      g.items.forEach((it) => {
+        if (it.tipo === "leyenda") {
+          const [x, y, cx, cy] = pos(it.pic.box);
+          const pic = Object.assign({}, it.pic, { box: [x, y, cx, cy] });
+          hoja.anclas.push(`<xdr:absoluteAnchor><xdr:pos x="${x}" y="${y}"/><xdr:ext cx="${cx}" cy="${cy}"/>` +
+            leyendaXml(pic, it.ley, id, (STYLE && STYLE.font) || "Arial", "xdr") + "<xdr:clientData/></xdr:absoluteAnchor>");
+          id += 1 + 2 * it.ley.length;
+          return;
+        }
+        const ancho = escribirDatos(hoja, est, it.spec, it.catFormat, rDatos + 1, cDatos);
+        const xml = graficoParaHoja(it.xml, hoja, rDatos + 1, cDatos, g.fondo);
+        cDatos += ancho + 1;
+        const [x, y, cx, cy] = pos(it.box);
+        const rid = `rId${hoja.graficos.length + 1}`;
+        hoja.graficos.push(xml);
+        hoja.anclas.push(`<xdr:absoluteAnchor><xdr:pos x="${x}" y="${y}"/><xdr:ext cx="${cx}" cy="${cy}"/>` +
+          `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id++}" name="${esc(String(it.spec.nombre || it.spec.title || "Gráfico").slice(0, 60))}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
+          '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
+          `<c:chart xmlns:c="${NS.c}" r:id="${rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor>`);
+      });
+      // área de impresión: sólo el dibujo (al imprimir sale como la lámina o la figura)
+      const anchoDib = Math.max(...cajas.map((b) => b[0] + b[2])) - x0 + 2 * MARGEN_X;
+      let c = 0;
+      for (let acc = hoja.anchoEmu(0); acc < anchoDib; acc += hoja.anchoEmu(++c));
+      hoja.area = `$A$${r0 + 1}:$${colLetter(c)}$${rDatos - 1}`;
+      return hoja;
+    });
+
+    const zip = new JSZip();
+    const put = (name, data) => zip.file(name, data, { createFolders: false });
+    const over = [];
+    let nChart = 0, nDraw = 0;
+    hojas.forEach((h, i) => {
+      let rid = null;
+      if (h.anclas.length) {
+        nDraw += 1;
+        rid = "rId1";
+        put(`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, relsDoc([[rid, REL_X.drawing, `../drawings/drawing${nDraw}.xml`]]));
+        const relsDraw = h.graficos.map((xml, k) => {
+          nChart += 1;
+          put(`xl/charts/chart${nChart}.xml`, xml);
+          over.push([`/xl/charts/chart${nChart}.xml`, CT.chart]);
+          return [`rId${k + 1}`, REL.chart, `../charts/chart${nChart}.xml`];
+        });
+        put(`xl/drawings/drawing${nDraw}.xml`, XML_DECL + `<xdr:wsDr xmlns:xdr="${NS_X.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}">${h.anclas.join("")}</xdr:wsDr>`);
+        if (relsDraw.length) put(`xl/drawings/_rels/drawing${nDraw}.xml.rels`, relsDoc(relsDraw));
+        over.push([`/xl/drawings/drawing${nDraw}.xml`, CT_X.drawing]);
+      }
+      put(`xl/worksheets/sheet${i + 1}.xml`, h.xml(rid));
+      over.push([`/xl/worksheets/sheet${i + 1}.xml`, CT_X.sheet]);
+    });
+    put("xl/workbook.xml", XML_DECL + `<workbook xmlns="${NS_X.main}" xmlns:r="${NS.r}"><bookViews><workbookView/></bookViews><sheets>` +
+      hojas.map((h, i) => `<sheet name="${esc(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + "</sheets>" +
+      (hojas.some((h) => h.area) ? `<definedNames>${hojas.map((h, i) => (h.area ? `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${esc(h.nombre.replace(/'/g, "''"))}'!${h.area}</definedName>` : "")).join("")}</definedNames>` : "") +
+      "</workbook>");
+    put("xl/_rels/workbook.xml.rels", relsDoc(hojas.map((h, i) => [`rId${i + 1}`, REL_X.sheet, `worksheets/sheet${i + 1}.xml`])
+      .concat([[`rId${hojas.length + 1}`, REL_X.styles, "styles.xml"], [`rId${hojas.length + 2}`, REL_X.theme, "theme/theme1.xml"]])));
+    put("xl/styles.xml", est.xml());
+    put("xl/theme/theme1.xml", tema);
+    put("_rels/.rels", relsDoc([["rId1", REL_X.doc, "xl/workbook.xml"]]));
+    put("[Content_Types].xml", XML_DECL + `<Types xmlns="${NS.ct}">` +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      `<Override PartName="/xl/workbook.xml" ContentType="${CT_X.book}"/><Override PartName="/xl/styles.xml" ContentType="${CT_X.styles}"/>` +
+      `<Override PartName="/xl/theme/theme1.xml" ContentType="${CT_X.theme}"/>` +
+      over.map(([p, t]) => `<Override PartName="${p}" ContentType="${t}"/>`).join("") + "</Types>");
+    return zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  /** Excel de la presentación: arma el PowerPoint y toma de él cada lámina (una hoja cada una). */
+  async function buildExcel(deck, templates) {
+    SINK = [];
+    let grupos;
+    try { await build(deck, templates); grupos = SINK; } finally { SINK = null; }
+    const nombres = grupos.map((g, i) => `${i + 1} ${g.titulo}`);
+    return libroExcel(grupos, await temaDe(templates.base_pptx), nombres);
+  }
+
+  /** Excel del informe: una hoja por figura o tabla ("Fig. 1 …", "Tabla 1 …"). */
+  async function buildExcelInforme(inf, templates) {
+    SINK = [];
+    let grupos;
+    try { await buildInforme(inf, templates); grupos = SINK; } finally { SINK = null; }
+    grupos = grupos.filter((g) => g.items.length);
+    if (!grupos.length) throw new BuildError("El informe no tiene gráficos ni tablas.");
+    const nombres = grupos.map((g) => g.titulo.replace(/:/g, ""));
+    return libroExcel(grupos, await temaDe(templates.informe.base_pptx), nombres);
+  }
+
   // boxes() y la geometría también los usa la vista previa de las láminas
-  global.ValtinPptx = { build, buildInforme, runsDe, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
+  global.ValtinPptx = { build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
 })(window);

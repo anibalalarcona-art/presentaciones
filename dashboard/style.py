@@ -95,7 +95,10 @@ INFORME = {
     # texto del cuerpo: Inter 9,5 pt, interlineado 90 %, 7,5 pt antes de cada párrafo
     "texto": {"sz": 950, "espacio_antes": 750, "interlineado": 0.9, "margen": [91440, 45720]},
     "titulo": {"negrita": "Reporte ", "color": "06269B", "sz_A": 1600},
-    "colores": {"texto_grafico": "2B587A", "texto_tarjeta": "E8EDF2", "grilla_clara": "C9D3DF"},
+    "colores": {"texto_grafico": "2B587A", "texto_tarjeta": "E8EDF2", "grilla_clara": "C9D3DF",
+                # fondo de la página y de la tarjeta azul (layouts del informe): el Excel de
+                # gráficos rellena con ellos el área de los gráficos, que en el informe es transparente
+                "fondo_pagina": "E8EDF2", "fondo_tarjeta": "6699FF"},
 }
 
 

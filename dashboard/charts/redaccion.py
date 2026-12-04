@@ -525,12 +525,15 @@ def texto_brent(spec):
     fut = [(cats[k], x) for k, x in enumerate(hoy["values"]) if x is not None and cats[k] > m]
     det = ""
     if fut:
-        dic = next((x for c, x in fut if c.month == 12), None)
+        # diciembre del año siguiente al último dato (si no, el primero que haya)
+        dics = [(c, x) for c, x in fut if c.month == 12]
+        dics = [t for t in dics if t[0].year > m.year] or dics
+        dic = dics[0][1] if dics else None
         fin_c, fin_v = fut[-1]
         det = f" La curva de futuros al {fecha_corta(hoy['name'])} anticipa "
         partes = []
         if dic is not None:
-            dc = next(c for c, x in fut if c.month == 12)
+            dc = dics[0][0]
             partes.append(f"USD {nf(dic)} por barril a diciembre de {dc.year}")
         partes.append(f"USD {nf(fin_v)} hacia {mes_ano(fin_c)}")
         det += " y ".join(partes)
@@ -540,7 +543,8 @@ def texto_brent(spec):
             ant = curvas[1]
             comunes = [k for k, c in enumerate(cats) if c > m and hoy["values"][k] is not None and ant["values"][k] is not None]
             if comunes:
-                k = next((x for x in comunes if cats[x].month == 12), comunes[-1])
+                k = next((x for x in comunes if cats[x].month == 12 and cats[x].year > m.year),
+                         next((x for x in comunes if cats[x].month == 12), comunes[-1]))
                 a, b = ant["values"][k], hoy["values"][k]
                 if abs(b - a) < 0.05:
                     det += f" Para {mes_ano(cats[k])}, la curva no cambió respecto de la del {fecha_corta(ant['name'])} (USD {nf(a)})."

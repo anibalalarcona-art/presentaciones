@@ -305,10 +305,10 @@ Gráficos:
   la curva suelta más antigua, 27-feb).
 - **Enlace con el histórico** (como en la hoja "Oil"): cada curva parte del
   último dato mensual anterior al mes de la curva (la del 4-dic, del cierre
-  de noviembre; la del 27-feb, del de enero). Entre ese mes y el primer
-  contrato (p.ej. dic y ene, si CO1 = feb) la línea sigue recta: en el
-  PowerPoint las celdas vacías se unen (`dispBlanksAs="span"`) y en la vista
-  previa igual. Los contratos quedan en su mes de entrega.
+  de noviembre; la del 27-feb, del de enero) y sus contratos van pegados
+  desde el mes siguiente, en orden (CO1, CO2, …), sin meses vacíos. Así, el
+  eje muestra la posición en la curva y no el mes de entrega de cada
+  contrato (al 4-dic, CO1 entrega en febrero pero se grafica en diciembre).
 
 **WTI y futuros**:
 
@@ -343,8 +343,7 @@ BCCh al cierre de cada trimestre).
   - Times New Roman con la escala de `style.py`;
   - título en dos párrafos (título / unidad);
   - ejes sin mínimos ni máximos fijos, sin datos viejos guardados;
-  - celdas vacías como hueco (salvo Brent y WTI, que unen la curva con su
-    enlace), y área de dibujo automática;
+  - celdas vacías como hueco, y área de dibujo automática;
   - área del gráfico con relleno blanco, para que el fondo de la lámina no
     se vea detrás de gráficos chicos;
   - los gráficos tomados del informe usan, en la presentación, Arial negro
@@ -357,6 +356,24 @@ BCCh al cierre de cada trimestre).
   - aplica el eje;
   - arma las tablas, de dos modos: por filas, o de estructura fija rellenada
     celda a celda.
+
+## Excel de gráficos (`artifact/pptx.js`, `buildExcel` / `buildExcelInforme`)
+
+- Se arma primero el PowerPoint (presentación o informe) y se toma de él cada
+  gráfico tal como quedó: el mismo XML (plantilla, colores, fuentes, ejes,
+  títulos) y el mismo tamaño en EMU. Sólo cambian los rangos de las series,
+  que apuntan a los datos escritos en la misma hoja (valores, sin fórmulas).
+- Presentación: una hoja por lámina, con los gráficos en su posición relativa
+  y la leyenda compartida dibujada igual (líneas y textos nativos).
+- Informe: una hoja por figura o tabla. El área de esos gráficos es
+  transparente en el informe; en el Excel se rellena con el color que queda
+  detrás (página `E8EDF2`, tarjeta `6699FF`, de `style.INFORME`).
+- Tablas: Excel no admite tablas de PowerPoint como dibujo, así que se
+  escriben en celdas con su formato. Los números se convierten a número con
+  su formato; el separador decimal se deduce de cada tabla.
+- Verificación: los 28 gráficos de una presentación y un informe de prueba
+  son idénticos a los del PowerPoint (salvo los rangos), y las hojas,
+  dibujos y gráficos validan contra el esquema OOXML.
 
 ## Láminas agrupadas (`secciones.py`)
 

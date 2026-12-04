@@ -1205,15 +1205,13 @@
     }));
   }
 
-  async function buildInforme(btn) {
-    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+  /** Genera un archivo con el botón deshabilitado mientras tanto y lo guarda. */
+  async function generar(btn, hacer) {
     const txt = btn.textContent;
     btn.disabled = true;
     btn.textContent = "Generando…";
     try {
-      const { paginas } = paginarInforme();
-      const blob = await ValtinPptx.buildInforme({ titulo: tituloInforme(), paginas }, state.bundle.templates);
-      const name = archivoInforme();
+      const [name, blob] = await hacer();
       const res = await saveFile(name, blob);
       if (res && res.status === "saved") toast(`Listo: ${name}`);
     } catch (e) {
@@ -1227,6 +1225,22 @@
       btn.disabled = false;
       btn.textContent = txt;
     }
+  }
+
+  function buildInforme(btn) {
+    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+    return generar(btn, async () => {
+      const { paginas } = paginarInforme();
+      return [archivoInforme(), await ValtinPptx.buildInforme({ titulo: tituloInforme(), paginas }, state.bundle.templates)];
+    });
+  }
+  function excelInforme(btn) {
+    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+    return generar(btn, async () => {
+      const { paginas } = paginarInforme();
+      return [archivoInforme().replace(/\.pptx$/, " - gráficos.xlsx"),
+        await ValtinPptx.buildExcelInforme({ titulo: tituloInforme(), paginas }, state.bundle.templates)];
+    });
   }
 
   function vaciarInforme() {
@@ -1260,28 +1274,16 @@
     return { status: "saved" };
   }
 
-  async function buildPptx(btn) {
-    const d = state.deck;
-    if (!d.slides.length) return toast("La presentación no tiene gráficos.", true);
-    const txt = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "Generando…";
-    try {
-      const blob = await ValtinPptx.build({ slides: d.slides.map(resolvedSlide) }, state.bundle.templates);
-      const name = (d.file_name || "Presentación Valtin").replace(/\.pptx$/i, "").replace(/[\\/:*?"<>|]+/g, "-") + ".pptx";
-      const r = await saveFile(name, blob);
-      if (r && r.status === "saved") toast(`Listo: ${name}`);
-    } catch (e) {
-      const code = e && e.code;
-      if (code === "declined") toast("Descarga cancelada.");
-      else if (code === "host_unavailable") toast("Esta app no puede guardar archivos. Abre la página en un navegador o computador.", true);
-      else if (code && code !== "BuildError") toast("No se pudo guardar el archivo aquí (" + code + ").", true);
-      else toast((e && e.message) || String(e), true);
-      if (!code) console.error(e);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = txt;
-    }
+  const nombrePres = () => (state.deck.file_name || "Presentación Valtin").replace(/\.pptx$/i, "").replace(/[\\/:*?"<>|]+/g, "-");
+  function buildPptx(btn) {
+    if (!state.deck.slides.length) return toast("La presentación no tiene gráficos.", true);
+    return generar(btn, async () => [nombrePres() + ".pptx",
+      await ValtinPptx.build({ slides: state.deck.slides.map(resolvedSlide) }, state.bundle.templates)]);
+  }
+  function excelPres(btn) {
+    if (!state.deck.slides.length) return toast("La presentación no tiene gráficos.", true);
+    return generar(btn, async () => [nombrePres() + " - gráficos.xlsx",
+      await ValtinPptx.buildExcel({ slides: state.deck.slides.map(resolvedSlide) }, state.bundle.templates)]);
   }
 
   /* ---------------------------------------------------------------- presentaciones guardadas y temas (base de datos) */
@@ -1380,6 +1382,10 @@
     $("btn-repack").addEventListener("click", repack);
     $("btn-build").addEventListener("click", (e) => buildPptx(e.currentTarget));
     $("btn-build-2").addEventListener("click", (e) => buildPptx(e.currentTarget));
+    $("btn-xlsx").addEventListener("click", (e) => excelPres(e.currentTarget));
+    $("btn-xlsx-2").addEventListener("click", (e) => excelPres(e.currentTarget));
+    $("btn-xlsx-inf").addEventListener("click", (e) => excelInforme(e.currentTarget));
+    $("btn-xlsx-inf-2").addEventListener("click", (e) => excelInforme(e.currentTarget));
     $("btn-ver").addEventListener("click", () => setVista("pres"));
     $("btn-ver-inf").addEventListener("click", () => setVista("inf"));
     document.querySelectorAll(".vista").forEach((b) => b.addEventListener("click", () => setVista(b.dataset.vista)));
