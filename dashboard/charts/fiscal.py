@@ -7,7 +7,9 @@ trabajo (ver METODOLOGIA.md, sección Fiscal):
   Ingresos    F051.BT02.FLU.C.D.CLP.M   total de ingresos (millones $)
   Gastos      F051.BT03.FLU.C.D.CLP.M   total gastos (millones $)
   Corriente   F051.AT02.FLU.C.D.CLP.M   gastos (transacciones que afectan el patrimonio)
-  Capital     F051.BT01.FLU.C.D.CLP.M   adquisición neta de activos no financieros
+  Capital     total gastos - gastos corrientes = inversión + transferencias de
+              capital (definición de Dipres; F051.BT01, la adquisición NETA de
+              activos no financieros, descuenta además la venta de activos)
   PIB nominal F032.PIB.FLU.N.CLP.EP18.Z.Z.0.T  trimestral, miles de millones $ (x1000)
   IPC         F074.IPC.IND.Z.2023.C.M   para deflactar el gasto
 """
@@ -20,10 +22,9 @@ from sources import series
 S_ING = "F051.BT02.FLU.C.D.CLP.M"
 S_GAS = "F051.BT03.FLU.C.D.CLP.M"
 S_CORR = "F051.AT02.FLU.C.D.CLP.M"
-S_CAP = "F051.BT01.FLU.C.D.CLP.M"
 S_PIB = "F032.PIB.FLU.N.CLP.EP18.Z.Z.0.T"
 S_IPC = "F074.IPC.IND.Z.2023.C.M"
-FUENTES_BCCH = [(S_ING, "2012-01-01"), (S_GAS, "2012-01-01"), (S_CORR, "2012-01-01"), (S_CAP, "2012-01-01"),
+FUENTES_BCCH = [(S_ING, "2012-01-01"), (S_GAS, "2012-01-01"), (S_CORR, "2012-01-01"),
                 (S_PIB, "2011-01-01"), (S_IPC, "2012-01-01")]
 SOURCE = "Fuente: Elaboración propia en base a Dipres y BCCh."
 
@@ -33,38 +34,43 @@ def _m(sid):
 
 
 def tabla_mensual():
-    """Una fila por mes con datos fiscales: ingresos, gastos, balance, PIB
-    mensual (G), PIB anual móvil (F), balance acumulado en el año (% PIB, K)
-    y promedios móviles de 12 meses (% PIB: N ingresos, O gastos, P balance)."""
+    """Una fila por mes con datos fiscales: ingresos, gastos, balance, PIB anual
+    del año del mes (F), balance acumulado en el año (% PIB, K) y flujos
+    acumulados en 12 meses móviles (% PIB: N ingresos, O gastos, P balance).
+
+    Misma metodología que los Informes de Ejecución de Dipres:
+      * el denominador es el PIB nominal ANUAL de cada año: la suma de sus 4
+        trimestres cuando el BCCh ya los publicó; si no, el estimado del último
+        IFP (supuesto "pib_anual_ifp"); a falta de ambos, el último año móvil
+        publicado x (1 + "pib_anual_faltante" %);
+      * acumulado en el año (K) = flujo acumulado / PIB anual de ese año;
+      * 12 meses móviles (N, O, P) = flujo de 12 meses / suma de 12 PIB
+        mensuales, donde el PIB mensual es el PIB anual de su año / 12 (en
+        diciembre coincide con el PIB del año)."""
     ing, gas = _m(S_ING), _m(S_GAS)
     pib_q = {d(k).replace(day=1): v * 1000 for k, v in series.bcch(S_PIB).items()}  # inicio de trimestre
     sup = manual.supuestos()
+    ifp = {int(k): v * 1000 for k, v in (sup.get("pib_anual_ifp") or {}).items()}
     months = sorted(m for m in ing if m in gas and m >= datetime.date(2013, 1, 1))
-    qstart = lambda m: datetime.date(m.year, 3 * ((m.month - 1) // 3) + 1, 1)  # noqa: E731
-
-    # PIB trimestral, extendido con el supuesto para trimestres aún no publicados
     last_pub = max(pib_q)
-    E, estimado = dict(pib_q), set()
-    q = last_pub
-    while q < qstart(months[-1]):
-        nq = add_months(q, 3)
-        E[nq] = E[q] * (1 + sup["pib_trim_faltante_tt"] / 100)
-        estimado.add(nq)
-        q = nq
 
-    def annual(qs):  # PIB de los 4 trimestres que terminan en qs (publicados)
-        return sum(E[add_months(qs, -3 * k)] for k in range(4))
+    def movil(qs):  # PIB de los 4 trimestres que terminan en qs
+        return sum(pib_q[add_months(qs, -3 * k)] for k in range(4))
+
+    anual, origen = {}, {}
+    for y in sorted({m.year for m in months}):
+        qs = [datetime.date(y, mm, 1) for mm in (1, 4, 7, 10)]
+        if all(q in pib_q for q in qs):
+            anual[y], origen[y] = sum(pib_q[q] for q in qs), "bcch"
+        elif y in ifp:
+            anual[y], origen[y] = ifp[y], "ifp"
+        else:
+            anual[y], origen[y] = movil(last_pub) * (1 + sup["pib_anual_faltante"] / 100), "supuesto"
 
     rows = []
     for m in months:
-        qs = qstart(m)
-        G = E[qs] / 3
-        if qs in estimado:
-            F = annual(last_pub) * (1 + sup["pib_anual_faltante"] / 100)
-        else:
-            F = annual(qs)
-        rows.append({"mes": m, "ing": ing[m], "gas": gas[m], "bal": ing[m] - gas[m], "G": G, "F": F,
-                     "pib_estimado": qs in estimado})
+        rows.append({"mes": m, "ing": ing[m], "gas": gas[m], "bal": ing[m] - gas[m],
+                     "F": anual[m.year], "G": anual[m.year] / 12, "pib_origen": origen[m.year]})
     for i, row in enumerate(rows):
         ytd = sum(x["bal"] for x in rows[:i + 1] if x["mes"].year == row["mes"].year)
         row["K"] = ytd / row["F"] * 100
@@ -78,12 +84,16 @@ def tabla_mensual():
 
 
 def _nota_pib(rows):
-    est = sorted({x["mes"] for x in rows if x["pib_estimado"]})
-    if not est:
-        return ""
-    sup = manual.supuestos()
-    return (f"PIB nominal de {mes_label(est[0])} a {mes_label(est[-1])} estimado "
-            f"(+{sup['pib_trim_faltante_tt']:g}% t/t). ")
+    notas = []
+    for y in sorted({x["mes"].year for x in rows if x["pib_origen"] != "bcch"}):
+        x = next(x for x in rows if x["mes"].year == y)
+        mm = f"{x['F'] / 1000:,.0f}".replace(",", ".")
+        if x["pib_origen"] == "ifp":
+            notas.append(f"PIB nominal {y}: estimado del IFP de Dipres (${mm} miles de millones). ")
+        else:
+            sup = manual.supuestos()
+            notas.append(f"PIB nominal {y} estimado (+{sup['pib_anual_faltante']:g}% sobre el último año móvil). ")
+    return "".join(notas)
 
 
 def ingresos_gastos(anos=4):
@@ -150,9 +160,12 @@ def balance_acumulado(base_desde=2014, base_hasta=2019):
 
 def gasto(meses=8):
     """Crecimiento real anual del gasto (total, corriente, de capital): cada
-    mes contra el mismo mes del año anterior, deflactado por el IPC."""
+    mes contra el mismo mes del año anterior, deflactado por el IPC. Gasto de
+    capital = total - corriente (inversión + transferencias de capital), como
+    en los Informes de Ejecución de Dipres."""
     ipc = _m(S_IPC)
-    sers = {k: _m(s) for k, s in (("tot", S_GAS), ("cor", S_CORR), ("cap", S_CAP))}
+    sers = {k: _m(s) for k, s in (("tot", S_GAS), ("cor", S_CORR))}
+    sers["cap"] = {m: v - sers["cor"][m] for m, v in sers["tot"].items() if m in sers["cor"]}
     ms = sorted(m for m in sers["tot"] if m in ipc and add_months(m, -12) in sers["tot"] and add_months(m, -12) in ipc
                 and m in sers["cor"] and m in sers["cap"])[-int(meses):]
 

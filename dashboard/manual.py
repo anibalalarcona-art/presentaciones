@@ -15,18 +15,20 @@ Conjuntos y su forma ("datos"):
   pib_proyecciones  {"2027": {"YYYY-MM-01": {"Bloomberg": x, "FMI": y, "BCCh": z}}}
   fx_proyecciones   {"YYYY-MM-DD (fecha actual)": {"fecha_1m": iso, "horizontes": [...],
                      "monedas": {"USDCLP": {"nombre": ..., "Forward 1 mes": [...], ...}}}}
-  supuestos         {"pib_trim_faltante_tt": 3.0, "pib_anual_faltante": 4.0}
+  supuestos         {"pib_anual_faltante": 4.0, "pib_anual_ifp": {"2026": 368922}}
 """
 import datetime
 
 import store
 
 DEFAULT_SUPUESTOS = {
-    # PIB nominal del trimestre que el BCCh aún no publica: el anterior x (1 + x%)
-    "pib_trim_faltante_tt": 3.0,
-    # PIB nominal anual (4 trimestres) para meses de un trimestre aún no publicado:
-    # el último disponible x (1 + x%) (mismo supuesto que la hoja "Balance 2")
+    # PIB nominal anual para un año sin los 4 trimestres publicados ni estimado
+    # del IFP: el último año móvil publicado x (1 + x%) (supuesto de la hoja "Balance 2")
     "pib_anual_faltante": 4.0,
+    # PIB nominal anual (miles de millones $) que Dipres usa como denominador del
+    # % del PIB en los Informes de Ejecución mientras el BCCh no publica el año
+    # completo: el estimado del último Informe de Finanzas Públicas (IFP 3T26).
+    "pib_anual_ifp": {"2026": 368922, "2027": 384875},
 }
 
 

@@ -30,29 +30,32 @@ Gobierno Central Total, base devengada, millones de $ (BCCh):
 | Total de ingresos | `F051.BT02.FLU.C.D.CLP.M` |
 | Total gastos | `F051.BT03.FLU.C.D.CLP.M` |
 | Gasto corriente (transacciones que afectan el patrimonio neto) | `F051.AT02.FLU.C.D.CLP.M` |
-| Gasto de capital (adquisición neta de activos no financieros) | `F051.BT01.FLU.C.D.CLP.M` |
 | PIB nominal trimestral (miles de millones $, ×1000) | `F032.PIB.FLU.N.CLP.EP18.Z.Z.0.T` |
 | IPC (2023=100), para deflactar | `F074.IPC.IND.Z.2023.C.M` |
 
-Tabla mensual (replica la hoja "Balance 2"):
+Tabla mensual. Desde diciembre de 2026 sigue la metodología de los Informes
+de Ejecución mensual de Dipres (antes replicaba la hoja "Balance 2"; ver
+abajo):
 
 - **Balance**: D = ingresos − gastos.
-- **PIB nominal**: E es el PIB del trimestre; G = E/3 es el PIB mensual
-  (el del trimestre del mes).
-- **PIB anual**: F es la suma de los 4 trimestres que terminan en el trimestre
-  del mes.
+- **PIB anual del año del mes (F)**:
+  - la suma de sus 4 trimestres, si el BCCh ya los publicó;
+  - si no, el PIB nominal estimado en el último Informe de Finanzas Públicas
+    (IFP). Hoy es el IFP 3T26: $368.922 miles de millones para 2026 y
+    $384.875 para 2027 (`pib_anual_ifp` en `data/manual/supuestos.json`);
+  - a falta de ambos, el último año móvil publicado × (1 + 4%).
+- **PIB mensual**: G = F / 12.
 - **Balance acumulado en el año**: K = suma del balance desde enero / F × 100.
 - **12 meses**:
   - N (ingresos) = Σ12 ingresos / Σ12 G × 100
   - O (gastos) = Σ12 gastos / Σ12 G × 100
   - P (balance) = Σ12 balance / Σ12 G × 100
-- **Supuestos para trimestres que el BCCh aún no publica** (editables en
-  `data/manual/supuestos.json`):
-  - el PIB del trimestre es el anterior × (1 + 3%);
-  - F es el último anual publicado × (1 + 4%).
 
-  Son los mismos de la hoja. La nota de fuente avisa qué meses usan PIB
-  estimado.
+  Así, en octubre el denominador es (2 × PIB 2025 + 10 × PIB 2026) / 12. En
+  diciembre coincide con el PIB del año.
+
+La nota de fuente avisa qué años usan PIB estimado. Cuando Dipres publique un
+nuevo IFP, hay que actualizar `pib_anual_ifp`.
 
 Gráficos:
 
@@ -63,15 +66,34 @@ Gráficos:
   banda es un área apilada: mínimo transparente + rango gris.
 - **Crecimiento real del gasto**: (gasto_t / gasto_t−12) / (IPC_t / IPC_t−12)
   − 1, mes contra el mismo mes del año anterior, para el total, el corriente y
-  el de capital.
+  el de capital. Gasto de capital = total − corriente = inversión +
+  transferencias de capital, como lo define Dipres. `F051.BT01`, la
+  adquisición *neta* de activos no financieros, descuenta además la venta de
+  activos físicos: en octubre de 2026 daba −1,3% en vez de −1,7%.
 
-Actualización de octubre 2026 (datos al 4-dic): el 3T-26 ya está publicado
-(87.178 mil millones), así que julio a septiembre usan el PIB efectivo y sólo
-octubre (4T-26) usa los supuestos de la hoja: trimestre = 3T × 1,03 y PIB
-anual = anual al 3T × 1,04. Ese ×1,04 aplica un año de crecimiento a un
-cambio de un trimestre; reemplazar el 4T-25 por el 4T-26 estimado daría un
-anual de 356,4 billones en vez de 373,5 y un balance acumulado a octubre de
-−1,07% en vez de −1,02% del PIB. Se mantiene la fórmula de la hoja.
+Cuadre con el Informe de Ejecución de Dipres de octubre 2026 (30-nov-2026),
+Gobierno Central total:
+
+| Cifra | Dipres | Dashboard |
+|---|---|---|
+| Ingresos acumulados ene-oct (MM$) | 67.284.699 | 67.284.699 |
+| Gastos acumulados ene-oct (MM$) | 71.108.606 | 71.108.606 |
+| Ingresos / gastos / balance acumulado en el año (% PIB) | 18,2 / 19,3 / −1,0 | 18,24 / 19,27 / −1,04 |
+| Balance acumulado a oct-25 (% PIB) | −2,3 | −2,33 |
+| Ingresos / gastos / balance en 12 meses (% PIB) | 22,0 / 23,5 / −1,5 | 22,02 / 23,51 / −1,49 |
+| Balance en 12 meses a dic-25 (% PIB) | −2,8 | −2,80 |
+| Gasto total / corriente / de capital (var. real a/a) | 3,8 / 4,7 / −1,7 | 3,77 / 4,74 / −1,68 |
+
+Diferencia conocida: Dipres dice que el déficit en 12 meses de octubre es 0,3
+puntos menor que el de septiembre, lo que implica unos −1,8% en septiembre. Con
+el PIB del IFP 3T26, septiembre da −1,73%. Dipres compara con la cifra que
+publicó en septiembre, calculada con el PIB del IFP anterior (más bajo). Con
+los mismos flujos, el dashboard muestra toda la serie con el último IFP.
+
+Antes (hoja "Balance 2"): G = PIB del trimestre / 3, F = suma de los 4
+trimestres que terminan en el del mes, y para trimestres no publicados
+trimestre anterior × 1,03 y anual × 1,04. Con esa fórmula octubre daba 22,4 /
+23,9 / −1,5 en 12 meses y −1,02 acumulado.
 
 Validación (Excel 11-nov-2026, simulando que el 3T-26 aún no estaba
 publicado):
