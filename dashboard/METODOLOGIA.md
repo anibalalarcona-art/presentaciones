@@ -243,6 +243,15 @@ y en el PowerPoint, así que lo que se ve es lo que sale. Los gráficos usan
 el formato del informe (títulos "Fig. N:", colores y tamaños). En la tarjeta
 azul el texto del gráfico pasa a color claro.
 
+Tipografía: todas las figuras y tablas del informe usan la misma letra que la
+tabla y la Fig. 1 del informe original (`style.INFORME["grafico"]`): título
+"Fig. N: ..." en 7 pt negrita y ejes, leyenda y rótulos en 7 pt. Antes, los
+gráficos sin plantilla propia del informe salían con la de la presentación
+(10/12 pt) y la Fig. 3 original trae 12 pt. El rótulo ya incluye el
+subtítulo. Si no cabe en una línea, en la vista previa se parte en dos, como
+lo hace PowerPoint. Las tablas de la presentación que van al informe pasan a
+7 pt, con filas de la altura de la tabla del informe.
+
 ## Tipo de cambio (`charts/cambiario.py`)
 
 **Paridades diarias** (Bloomberg, encadenadas con el BCCh):
@@ -388,6 +397,20 @@ BCCh al cierre de cada trimestre).
   - aplica el eje;
   - arma las tablas, de dos modos: por filas, o de estructura fija rellenada
     celda a celda.
+- **Un gráfico solo en la lámina** no ocupa todo el marco: va centrado en la
+  lámina, con el tamaño de las láminas originales (`style.LAYOUT["uno"]`:
+  7,45 × 3,75 M EMU, la mediana de los gráficos únicos de Laminas 09-10,
+  11-11 y 13-11-2026). De 2 a 6 gráficos se reparten en el marco.
+- **Rótulos de datos de barras**: si al ancho del gráfico no caben (cada uno
+  necesita unas 2 veces el tamaño de letra y el área de trazado es ~85% del
+  ancho), se quitan los de esas series. Pasa, por ejemplo, con el crecimiento
+  del gasto (8 meses × 3 series) en una lámina de 2 o más gráficos o en el
+  informe; solo en la lámina, los conserva. La vista previa aplica la misma
+  regla.
+- **Vista previa**: la leyenda dibuja las líneas como trazo (punteado si la
+  serie lo es) y las barras como cuadrado, como PowerPoint. En las tarjetas
+  del dashboard se ocultan los rótulos que se encimarían, y la torta deja
+  espacio entre sus rótulos y la leyenda.
 
 ## Excel de gráficos (`artifact/pptx.js`, `buildExcel` / `buildExcelInforme`)
 

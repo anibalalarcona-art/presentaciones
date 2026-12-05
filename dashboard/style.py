@@ -32,6 +32,10 @@ LAYOUT = {
     "gap": 250_000,             # separación entre gráficos
     "table_min_row": 190_000,   # alto mínimo de fila al compactar una tabla (una línea de 10 pt)
     "max_por_lamina": 6,
+    # un gráfico solo NO ocupa todo el marco: como en las láminas originales
+    # (Laminas 09-10, 11-11 y 13-11-2026: 7,2-7,8 M de ancho x 3,6-3,8 M de
+    # alto, centrado en la lámina), mediana de esas láminas
+    "uno": {"ancho": 7_450_000, "alto": 3_750_000},
     # cajas de texto del layout "1 Columna" (x, y, ancho, alto), para la vista previa
     "textos": {
         "title": [1_925_053, 0, 8_729_720, 1_194_296],
@@ -45,10 +49,15 @@ LAYOUT = {
 
 def boxes(n, top):
     """Cajas (x, y, ancho, alto) para n gráficos, del mismo tamaño y
-    repartidas parejo en el área de contenido; 1 gráfico la ocupa entera."""
+    repartidas parejo en el área de contenido. 1 gráfico: el tamaño de las
+    láminas originales, centrado en la lámina y en el alto disponible."""
     f, gap = LAYOUT["frame"], LAYOUT["gap"]
     left, w, h = f["left"], f["right"] - f["left"], f["bottom"] - top
-    if n in (1, 2, 3):
+    if n == 1:
+        cw, ch = min(LAYOUT["uno"]["ancho"], w), min(LAYOUT["uno"]["alto"], h)
+        x = min(max(LAYOUT["slide"][0] // 2 - cw // 2, left), f["right"] - cw)
+        return [(x, top + (h - ch) // 2, cw, ch)]
+    if n in (2, 3):
         cw = (w - (n - 1) * gap) // n
         return [(left + i * (cw + gap), top, cw, h) for i in range(n)]
     if n == 4:
@@ -70,6 +79,9 @@ def boxes(n, top):
 #   C  página con un solo objeto o sólo texto (layout "Texto + objeto")
 INFORME = {
     "pagina": [6858000, 9144000],
+    # todas las figuras con la misma tipografía (pt): la de la tabla y la Fig. 1
+    # del informe original (rótulo "Fig. n: ..." en negrita, ejes y leyenda)
+    "grafico": {"sz": 7, "titulo_sz": 7},
     "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto"},
     "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2"},
     "A": {

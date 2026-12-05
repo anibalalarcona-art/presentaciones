@@ -307,7 +307,32 @@
     });
   }
 
-  function chartPartXml(spec, templates) {
+  /**
+   * ¿Se encimarían los rótulos de las barras? Cada rótulo ("-14,1") necesita
+   * unas 2 veces el tamaño de letra de ancho; el área de trazado es ~85% del
+   * gráfico. nRot = series de barras con rótulos en todos sus puntos.
+   */
+  function rotulosApretados(nCats, nRot, anchoPt, fontPt) {
+    return nRot > 0 && nCats > 0 && anchoPt > 0 && (anchoPt * 0.85) / (nCats * nRot) < 2 * fontPt;
+  }
+  function nCategorias(spec) {
+    const c = spec.categories || [];
+    return c.length && typeof c[0] === "object" ? c.reduce((a, g) => a + (g.items || []).length, 0) : c.length;
+  }
+  /** Quita los rótulos de las barras (serie entera) si no caben en anchoPt. */
+  function ajustarRotulos(doc, spec, anchoPt, fontPt) {
+    const conRot = [];
+    for (const bc of Array.from(doc.getElementsByTagNameNS(NS.c, "barChart"))) {
+      for (const ser of kids(bc, NS.c, "ser")) {
+        const sv = path(ser, "c:dLbls/c:showVal");
+        if (sv && (sv.getAttribute("val") === "1" || sv.getAttribute("val") === "true")) conRot.push(ser);
+      }
+    }
+    if (!rotulosApretados(nCategorias(spec), conRot.length, anchoPt, fontPt)) return;
+    for (const ser of conRot) ser.replaceChild(frag(doc, '<c:dLbls><c:delete val="1"/></c:dLbls>'), kid(ser, NS.c, "dLbls"));
+  }
+
+  function chartPartXml(spec, templates, anchoPt) {
     const tpl = templates.charts[spec.template];
     if (!tpl) throw new BuildError(`No hay plantilla de gráfico "${spec.template}".`);
     const doc = parse(tpl);
@@ -330,6 +355,7 @@
       const db = doc.getElementsByTagNameNS(NS.c, "dispBlanksAs")[0];
       if (db) db.setAttribute("val", "span");
     }
+    if (anchoPt) ajustarRotulos(doc, spec, anchoPt, STYLE.sizes.chart_text / 100);
     return serialize(doc);
   }
 
@@ -339,6 +365,11 @@
   function boxes(n, top) {
     const f = STYLE.layout.frame, gap = STYLE.layout.gap;
     const left = f.left, w = f.right - f.left, h = f.bottom - top;
+    if (n === 1 && STYLE.layout.uno) {  // como en las láminas originales: no ocupa todo el marco
+      const cw = Math.min(STYLE.layout.uno.ancho, w), ch = Math.min(STYLE.layout.uno.alto, h);
+      const x = Math.min(Math.max(Math.floor(STYLE.layout.slide[0] / 2) - Math.floor(cw / 2), left), f.right - cw);
+      return [[x, top + Math.floor((h - ch) / 2), cw, ch]];
+    }
     if (n >= 1 && n <= 3) {
       const cw = Math.floor((w - (n - 1) * gap) / n);
       return Array.from({ length: n }, (_, i) => [left + i * (cw + gap), top, cw, h]);
@@ -419,7 +450,12 @@
    *    combinadas) y spec.cells trae el texto de CADA fila/celda (null = dejar);
    *    spec.cell_colors / spec.cell_bold ajustan color y negrita por celda.
    */
-  function tableFrame(spec, templates, id, top, caja) {
+  /**
+   * opts (informe): {sz} pt para todo el texto de la tabla, filas tan bajas
+   * como las de la tabla del informe original (min_fila) y sin márgenes
+   * verticales de celda, como esa tabla.
+   */
+  function tableFrame(spec, templates, id, top, caja, opts) {
     const tpl = templates.tables[spec.template];
     if (!tpl) throw new BuildError(`No hay plantilla de tabla "${spec.template}".`);
     const doc = parse(tpl);
@@ -464,6 +500,14 @@
       }
     };
 
+    const minFila = opts && opts.min_fila ? opts.min_fila : STYLE.layout.table_min_row;
+    if (opts && opts.sz) {
+      for (const tag of ["rPr", "endParaRPr", "defRPr"]) {
+        for (const r of Array.from(tbl.getElementsByTagNameNS(NS.a, tag))) r.setAttribute("sz", String(Math.round(opts.sz * 100)));
+      }
+      for (const pr of Array.from(tbl.getElementsByTagNameNS(NS.a, "tcPr"))) { pr.setAttribute("marT", "3775"); pr.setAttribute("marB", "0"); }
+      for (const tr of kids(tbl, NS.a, "tr")) tr.setAttribute("h", String(Math.min(+tr.getAttribute("h"), minFila)));
+    }
     let height;
     // caja fija (x, y, ancho, alto) de una lámina agrupada, o el área de contenido del layout
     const f = caja ? { left: caja[0], right: caja[0] + caja[2], top: caja[1], bottom: caja[1] + caja[3] } : STYLE.layout.frame;
@@ -486,7 +530,7 @@
       const disponible = f.bottom - top;
       if (height > disponible) {
         const k = disponible / height;
-        filas.forEach((tr) => tr.setAttribute("h", Math.max(STYLE.layout.table_min_row, Math.floor(+tr.getAttribute("h") * k))));
+        filas.forEach((tr) => tr.setAttribute("h", Math.max(minFila, Math.floor(+tr.getAttribute("h") * k))));
         height = filas.reduce((a, tr) => a + +tr.getAttribute("h"), 0);
       }
     } else {
@@ -506,7 +550,7 @@
       // alto: filas compactadas si no caben (PowerPoint las agranda si el texto lo pide)
       const headerH = +header.getAttribute("h");
       const fit = Math.floor((f.bottom - top - headerH) / Math.max(spec.rows.length, 1));
-      const rowH = Math.max(STYLE.layout.table_min_row, Math.min(+proto.getAttribute("h"), fit));
+      const rowH = Math.max(minFila, Math.min(+proto.getAttribute("h"), fit));
       kids(tbl, NS.a, "tr").slice(1).forEach((tr) => tr.setAttribute("h", rowH));
       height = headerH + rowH * spec.rows.length;
     }
@@ -619,7 +663,7 @@
           chartNo += 1;
           const rid = `rId${k + 2}`;
           rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
-          const cx = chartPartXml(spec, templates);
+          const cx = chartPartXml(spec, templates, box[2] / 12700);
           grupo.items.push({ tipo: "grafico", xml: cx, spec, box, catFormat: catFormatOf(parse(templates.charts[spec.template])) });
           put(`ppt/charts/chart${chartNo}.xml`, cx);
           put(`ppt/charts/_rels/chart${chartNo}.xml.rels`, relsDoc([["rId1", REL.pkg, `../embeddings/Microsoft_Excel_Sheet${chartNo}.xlsx`]]));
@@ -736,6 +780,29 @@
   }
 
   /**
+   * Misma tipografía en todas las figuras del informe (pt): el título en
+   * negrita a szTit y todo lo demás (ejes, leyenda, rótulos) a sz. Los textos
+   * sin tamaño propio heredan el del c:txPr del gráfico, que se fija también.
+   */
+  function tipografiaInforme(doc, sz, szTit) {
+    const cs = doc.documentElement;
+    let tx = kid(cs, NS.c, "txPr");
+    if (!tx) {
+      tx = frag(doc, `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz * 100}"/></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>`);
+      const ext = kid(cs, NS.c, "externalData");
+      cs.insertBefore(tx, ext || null);
+    }
+    const titulo = path(cs, "c:chart/c:title");
+    for (const tag of ["defRPr", "rPr", "endParaRPr"]) {
+      for (const r of Array.from(doc.getElementsByTagNameNS(NS.a, tag))) {
+        const enTitulo = titulo && titulo.contains(r);
+        r.setAttribute("sz", String(Math.round((enTitulo ? szTit : sz) * 100)));
+        if (enTitulo && tag !== "endParaRPr") r.setAttribute("b", "1");
+      }
+    }
+  }
+
+  /**
    * Reporte de Inflación (formato vertical del informe de octubre 2026).
    * inf: {titulo, paginas: [{tipo: "A"|"B"|"C", resumen: [markup], texto: [markup],
    *       caja_texto, objetos: [{spec, caja, tarjeta, rotulo}]}]}
@@ -813,7 +880,9 @@
             s2.cells = s2.cells.map((r) => r.slice());
             s2.cells[0][0] = o.rotulo;
           }
-          const tf = tableFrame(s2, propia ? T : templates, id++, o.caja[1], o.caja);
+          // tabla de la presentación en el informe: con la tipografía de las figuras del informe
+          const tf = tableFrame(s2, propia ? T : templates, id++, o.caja[1], o.caja,
+            propia || !I.grafico ? null : { sz: I.grafico.sz, min_fila: I.min_fila_tabla || 168462 });
           shapes.push(tf);
           grupo.items.push({ tipo: "tabla", xml: tf, spec: s2 });
           return;
@@ -829,11 +898,10 @@
         if (anchor) cs.insertBefore(ext, anchor); else cs.appendChild(ext);
         writeSeries(doc, spec);
         setValueAxis(doc, spec.axis);
-        if (propia) setChartTitle(doc, o.rotulo, "");
-        else {
-          setChartTitle(doc, o.rotulo, spec.subtitle || "");
-          areaTransparente(doc);  // plantilla de la presentación (blanca): en el informe, sobre la página
-        }
+        setChartTitle(doc, o.rotulo, "");  // el rótulo "Fig. n: ..." ya incluye el subtítulo
+        if (!propia) areaTransparente(doc);  // plantilla de la presentación (blanca): en el informe, sobre la página
+        if (I.grafico) tipografiaInforme(doc, I.grafico.sz, I.grafico.titulo_sz);
+        ajustarRotulos(doc, spec, o.caja[2] / 12700, I.grafico ? I.grafico.sz : 7);
         if (spec.point_colors) {
           const s0 = doc.getElementsByTagNameNS(NS.c, "ser")[0];
           if (s0) setPointColors(doc, s0, spec.point_colors, spec.chart_type === "pie");
@@ -1272,5 +1340,5 @@
   }
 
   // boxes() y la geometría también los usa la vista previa de las láminas
-  global.ValtinPptx = { build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
+  global.ValtinPptx = { build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
 })(window);

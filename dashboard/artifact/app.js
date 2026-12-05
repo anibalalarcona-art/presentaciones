@@ -199,6 +199,40 @@
     });
   }
 
+  /** Parte un texto en líneas que quepan en maxW px con esa fuente. */
+  let medidor = null;
+  function partirTexto(text, px, family, bold, maxW) {
+    if (!text) return text;
+    medidor = medidor || document.createElement("canvas").getContext("2d");
+    medidor.font = `${bold ? 700 : 400} ${px}px ${family}`;
+    if (medidor.measureText(text).width <= maxW) return text;
+    const out = [];
+    let cur = "";
+    for (const w of text.split(" ")) {
+      const prueba = cur ? cur + " " + w : w;
+      if (cur && medidor.measureText(prueba).width > maxW) { out.push(cur); cur = w; } else cur = prueba;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  /**
+   * Símbolos de la leyenda como en PowerPoint: las líneas, un trazo (punteado
+   * si la serie lo es); sólo marcas, un círculo; barras y áreas, un cuadrado.
+   */
+  function simbolosLeyenda(chart) {
+    const base = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+    return base.map((it) => {
+      const ds = chart.data.datasets[it.datasetIndex] || {};
+      if (ds.type === "line" && ds.borderWidth !== 0) {
+        if (ds.showLine === false) return { ...it, pointStyle: "circle", fillStyle: ds.backgroundColor, strokeStyle: ds.borderColor, lineWidth: 1, lineDash: [] };
+        return { ...it, pointStyle: "line", strokeStyle: ds.borderColor, lineWidth: 2, lineDash: ds.borderDash && ds.borderDash.length ? [3, 2] : [] };
+      }
+      const fill = Array.isArray(ds.backgroundColor) ? ds.backgroundColor[0] : ds.backgroundColor;
+      return { ...it, pointStyle: "rect", fillStyle: fill, strokeStyle: ds.borderWidth ? ds.borderColor : fill, lineWidth: ds.borderWidth ? 1 : 0, lineDash: [] };
+    });
+  }
+
   /**
    * Configuración de Chart.js. opt.slide = true: versión "lámina" (fondo
    * blanco, Arial, tamaños en puntos de la lámina, título del gráfico dentro
@@ -216,12 +250,14 @@
     const font = (size, bold) => (slide ? { size, weight: bold ? 700 : 400, family } : { size, weight: bold ? 700 : 400 });
     const fs = inf ? pt(inf.sz) : slide ? 10 : 12;  // texto de gráficos: 10 pt en la lámina
     const dec = decimals(spec.number_format);
+    // título largo: en varias líneas, como PowerPoint (Chart.js lo comprimiría)
+    const lineas = (text, px, bold) => (opt.anchoPx ? partirTexto(text, px, family, bold, opt.anchoPx - 12) : text);
     const titulo = inf ? {
-      title: { display: true, text: inf.rotulo, color: hex(inf.titulo_color || inf.color), font: font(pt(inf.titulo_sz), true), padding: { bottom: 6 } },
+      title: { display: true, text: lineas(inf.rotulo, pt(inf.titulo_sz), true), color: hex(inf.titulo_color || inf.color), font: font(pt(inf.titulo_sz), true), padding: { bottom: 6 } },
       subtitle: { display: false },
     } : slide ? {
-      title: { display: !!spec.title, text: spec.title, color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
-      subtitle: { display: !!spec.subtitle, text: spec.subtitle, color: "#000", font: font(10), padding: { bottom: 6 } },
+      title: { display: !!spec.title, text: lineas(spec.title || "", 12, true), color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
+      subtitle: { display: !!spec.subtitle, text: lineas(spec.subtitle || "", 10, false), color: "#000", font: font(10), padding: { bottom: 6 } },
     } : {};
     // vistas previas (lámina/página): tamaño de diseño fijo, a la densidad que pide la escala
     // tarjetas: a la densidad de la pantalla, nunca menos de 2 para que el texto se vea nítido
@@ -230,9 +266,9 @@
       const s = spec.series[0];
       return {
         type: "pie",
-        data: { labels: spec.categories, datasets: [{ data: s.values, backgroundColor: spec.point_colors.map(hex), borderColor: card, borderWidth: 2 }] },
+        data: { labels: spec.categories, datasets: [{ data: s.values, backgroundColor: spec.point_colors.map(hex), borderColor: card, borderWidth: 2, radius: slide ? "100%" : "88%" }] },
         options: {
-          ...base, layout: { padding: slide ? { left: 70, right: 70, top: 14, bottom: 18 } : 24 },
+          ...base, layout: { padding: slide ? { left: 70, right: 70, top: 14, bottom: 18 } : { left: 24, right: 40, top: 24, bottom: 24 } },
           plugins: {
             ...titulo,
             legend: { display: !slide, position: "right", labels: { boxWidth: 12, color: ink, font: font(fs) } },
@@ -284,11 +320,23 @@
       };
     });
     const pocas = labels.length <= 16;
+    // mismos rótulos que el PowerPoint: si no caben en el ancho, se quitan (ValtinPptx.rotulosApretados)
+    if (opt.anchoPx) {
+      const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
+      if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) rot.forEach((x) => { x.showLabels = false; });
+    }
+    // rótulos sobre las barras más altas: espacio bajo el título para que no lo toquen
+    const arriba = anyBar && pocas && datasets.filter((x) => x.type === "bar").length > 1 && datasets.some((x) => x.type === "bar" && x.showLabels) ? (inf ? fs + 2 : slide ? 12 : 14) : 0;
+    if (arriba && slide) {
+      const ult = titulo.subtitle && titulo.subtitle.display ? titulo.subtitle : titulo.title;
+      ult.padding = { ...ult.padding, bottom: (ult.padding.bottom || 0) + arriba };
+    }
     return {
       type: defType,
       data: { labels, datasets },
       options: {
         ...base, indexAxis: horizontal ? "y" : "x",
+        layout: { padding: { top: slide ? 0 : arriba } },
         interaction: { mode: "index", intersect: false },
         scales: {
           x: { stacked: stackedBars, grid: { display: false }, ticks: anual ? { color: muted, autoSkip: false, maxRotation: 0, font: font(fs),
@@ -301,19 +349,22 @@
         plugins: {
           ...titulo,
           // en lámina/informe, sólo si la plantilla del PowerPoint tiene leyenda
-          legend: { display: spec.series.length > 1 && !(slide && spec.series.some((x) => ((inf && x.view_inf) || x.view || {}).leyenda === false)), position: "bottom", labels: { color: ink, boxWidth: slide ? 8 : 10, font: font(fs), filter: (it, data) => !data.datasets[it.datasetIndex].legendHidden } },
+          legend: { display: spec.series.length > 1 && !(slide && spec.series.some((x) => ((inf && x.view_inf) || x.view || {}).leyenda === false)), position: "bottom",
+            labels: { color: ink, usePointStyle: true, boxHeight: slide ? 8 : 10, padding: slide ? 8 : 10, font: font(fs), generateLabels: simbolosLeyenda,
+              filter: (it, data) => !data.datasets[it.datasetIndex].legendHidden } },
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
           datalabels: inf && datasets.some((x) => x.type === "line" && x.showLabels) ? {
             display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
             color: ink, anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
             formatter: (v, ctx) => nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v),
           } : anyBar && pocas ? {
-            display: (ctx) => ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
-              (ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels),
+            display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
+              (ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels)
+              ? (slide ? true : "auto") : false),
             color: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? ink : "#fff"),
             anchor: "end", align: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? "end" : "start"),
             rotation: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? 0 : -90), clamp: true,
-            font: font(slide ? 8 : 10, true), formatter: (v) => nf(dec).format(v),
+            font: font(inf ? fs : slide ? 8 : 10, true), formatter: (v) => nf(dec).format(v),
           } : { display: false },
           tooltip: { enabled: true, filter: (it) => !it.dataset.legendHidden, callbacks: {
             title: (items) => {
@@ -715,7 +766,7 @@
     } else if (rs.items.length) {
       (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st)).forEach((b, i) => {
         const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
-        defs.push({ caja, clase: "sl-box", config: (dpr) => chartConfig(rs.items[i], { slide: true, dpr }) });
+        defs.push({ caja, clase: "sl-box", config: (dpr) => chartConfig(rs.items[i], { slide: true, dpr, anchoPx: caja[2] }) });
       });
     }
     for (const pic of rs.pictures) {
@@ -1001,6 +1052,7 @@
     if (tarjeta && !base.tarjeta) { base.color = I.colores.texto_tarjeta; base.titulo_color = I.colores.texto_tarjeta; }
     if (!tarjeta && base.tarjeta) { base.color = I.colores.texto_grafico; base.titulo_color = I.colores.texto_grafico; }
     base.tarjeta = tarjeta;
+    if (I.grafico) { base.sz = I.grafico.sz; base.titulo_sz = I.grafico.titulo_sz; }  // misma tipografía en todas las figuras
     return base;
   }
 
@@ -1057,7 +1109,7 @@
       }
       const caja = [Math.round((o.caja[0] / EMU_PX) * 10) / 10, Math.round((o.caja[1] / EMU_PX) * 10) / 10, Math.round(o.caja[2] / EMU_PX), Math.round(o.caja[3] / EMU_PX)];
       const estilo = { ...estiloGrafico(o.spec, o.tarjeta), rotulo: o.rotulo };
-      defs.push({ caja, clase: "pg-box", config: (dpr) => chartConfig(o.spec, { inf: estilo, dpr }) });
+      defs.push({ caja, clase: "pg-box", config: (dpr) => chartConfig(o.spec, { inf: estilo, dpr, anchoPx: caja[2] }) });
     }
     ajustar(wrap, pgEl, 720, capaGraficos(wrap, defs, sink));
   }
