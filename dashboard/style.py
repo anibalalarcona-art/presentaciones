@@ -105,7 +105,8 @@ INFORME = {
         # tarjeta azul (rectángulo redondeado) e ícono ▶ del layout: se desplazan juntos con la figura de abajo
         "tarjeta_caja": [385011, 4920401, 6001502, 3549831],
         "icono": [553067, 4397722, 559496, 484179],
-        "fig_min": 0.70,  # la figura de abajo puede achicarse hasta 70% de su alto
+        "fig_min": 0.55,  # la figura de abajo puede achicarse hasta 55% de su alto
+        "fig_margen_sup": 250000,  # margen mínimo entre el borde superior de la tarjeta y la figura
         "tarjeta_color": "6699FF", "tarjeta_radio": 7448,  # relleno y "adj" del rectángulo redondeado (layout)
     },
     "C": {

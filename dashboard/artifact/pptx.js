@@ -904,8 +904,6 @@
           const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
           const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';
           shapes.push(cuadroTexto(id++, ph, pg.caja_texto, pg.texto.map((m) => parrafoXml(m, ppr, sz))));
-          // continuación a todo el ancho bajo la columna (página B): el mismo marcador, otra caja
-          if ((pg.texto2 || []).length) shapes.push(cuadroTexto(id++, ph, pg.caja_texto2, pg.texto2.map((m) => parrafoXml(m, ppr, sz))));
         }
       }
       const rels = [["rId1", REL.layout, layout], ...relsExtra];
