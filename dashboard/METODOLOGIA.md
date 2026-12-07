@@ -287,6 +287,14 @@ Cómo se arma cada texto:
     mencionar el desempleo.
   - Tras la sorpresa del IPC, el mercado empezaría a asignar mayor
     probabilidad a un alza de 25 pb.
+- **Vista previa en celular**: las páginas (720 px) y láminas (960 px) se
+  agrandan con `zoom` (texto nítido en Safari) y se achican con
+  `transform: scale`, así el texto se acomoda como en el diseño y no a ~6 px,
+  donde cambiaban los cortes de línea y el interlineado. `text-size-adjust:
+  100%` evita que iOS/Android agranden la letra por su cuenta (afectaba
+  también la medición de "no cabe"). En pantallas angostas, "Tamaño real"
+  muestra las páginas a 720 px con desplazamiento lateral. Verificado: los
+  cortes de línea en iPhone/Pixel (emulados) son idénticos a escritorio.
 - **Informes guardados** (`data/manual/informes.json`): informes terminados
   con sus bloques (gráfico y parámetros, título, párrafo, viñeta y sección),
   en el mismo formato del editor. Van en el bundle (`informes_guardados`) y

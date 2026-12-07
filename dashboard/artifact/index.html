@@ -23,6 +23,8 @@
   --blue:#5b7cff;--red:#ff6b5e;--warn-bg:#4a3510;--warn-ink:#fcd9a0;--slide:#121729;--grid:#232a45}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+/* sin agrandado automático de letra en celulares (iOS/Android): la vista previa y su medición usan el tamaño de diseño */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 "Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
@@ -201,6 +203,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .prop textarea{border:1px solid var(--line);border-radius:7px;padding:7px 8px;font:13px/1.45 "Poppins",system-ui,sans-serif;color:var(--ink);background:var(--card);resize:vertical;min-height:64px}
 .inf-layout{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:24px;max-width:1700px;margin:0 auto;align-items:start}
 .inf-layout .pages{margin:0}
+/* celular: página a tamaño real (720 px) con desplazamiento lateral, para leer y revisar el encuadre */
+.btn-real{display:none}
+@media (max-width:760px){.btn-real{display:inline-flex}}
+.pages.real{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pages.real>*{width:720px;margin-bottom:24px}
+.pages.real .pg-wrap{width:720px}
 .inf-editor{position:sticky;top:78px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
 .inf-editor h3{margin:0;font-size:15px}
 .inf-editor[hidden]{display:none}
@@ -371,6 +379,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   <div class="preview-head">
     <div><h2 id="vi-title">Informe de Inflación</h2><span id="vi-sub" class="muted"></span></div>
     <div class="row">
+      <button id="btn-real-inf" class="btn ghost btn-real" type="button" aria-pressed="false" title="Ver las páginas a tamaño real (desliza hacia el lado)">Tamaño real</button>
       <button id="btn-build-inf-2" class="btn primary" type="button">Generar informe (PowerPoint)</button>
       <button id="btn-xlsx-inf-2" class="btn ghost" type="button" title="Las figuras y tablas del informe, con sus datos, en un Excel (una hoja por figura)">Descargar Excel</button>
       <button id="btn-clear-inf-2" class="btn ghost danger" type="button">Vaciar informe</button>

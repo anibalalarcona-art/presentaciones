@@ -721,7 +721,10 @@
       const w = wrap.clientWidth;
       if (!w) return;  // vista oculta: se ajusta (y se pintan los gráficos) al mostrarse
       const k = w / ancho;
-      if (ZOOM) el0.style.zoom = k; else el0.style.transform = `scale(${k})`;
+      // al agrandar, zoom (texto nítido en Safari); al achicar (celular), transform: el texto se
+      // acomoda igual que en el diseño y no a ~6 px, donde cambian los cortes de línea y el interlineado
+      if (ZOOM && k >= 1) { el0.style.transform = ""; el0.style.zoom = k; }
+      else { el0.style.zoom = ""; el0.style.transform = `scale(${k})`; }
       graficos(k);
     };
     fit();
@@ -1570,6 +1573,12 @@
     $("btn-preset-load").addEventListener("click", loadPreset);
     $("btn-preset-del").addEventListener("click", deletePreset);
     $("btn-inf-abrir").addEventListener("click", abrirInformeGuardado);
+    $("btn-real-inf").addEventListener("click", (e) => {
+      const real = !$("inf-pages").classList.contains("real");
+      $("inf-pages").classList.toggle("real", real);
+      e.currentTarget.setAttribute("aria-pressed", String(real));
+      e.currentTarget.textContent = real ? "Ajustar a pantalla" : "Tamaño real";
+    });
 
     try {
       // versión de un solo archivo: los datos vienen incrustados en la página
