@@ -149,6 +149,11 @@ publicado):
     curso. El día mismo de la publicación no se usa: ese día la serie cambia
     de mes y trae un valor de transición. Validado contra las curvas sueltas
     del 27-feb, 6-oct, 12-oct y 6-nov (calzan).
+  - Curva del 7-dic-2026 (pedido del usuario, sin dato nuevo de Bloomberg):
+    réplica de la curva MINF del 4-dic, desde diciembre, anclada en el IPC
+    efectivo de noviembre (114,77). Se compara con la de hace 1 mes (6-nov,
+    la última en o antes del 7-nov) y con la del 27-feb (último día hábil
+    antes del 28-feb).
   - Se muestran la última curva y dos de comparación, a elección ("Comparar
     con"): hace 1 mes y la referencia (la curva suelta más antigua, 27-feb;
     por defecto), o hace 1 mes y hace 3, 6 o 12 meses, o hace 1 mes e inicio
@@ -349,6 +354,10 @@ Gráficos:
 - Sólo se aceptan números con coma decimal (si el OCR no la ve, no se
   adivina).
 - Los informes leídos quedan en `data/manual/enap_informes.json`.
+- Semanas cargadas el 7-dic-2026: 18-nov (vigente 19-nov; gasolinas −38,7,
+  diésel −141,9 $/lt, tomado de prensa porque ENAP ya no lo mostraba),
+  25-nov (sin cambios) y 2-dic (vigente 3-dic; gasolinas −33,5, diésel 0,0,
+  OCR del informe vigente).
 
 **Brent y futuros**:
 
