@@ -1007,6 +1007,69 @@
   }
   const cabeTexto = (parrafos, caja, vinetas) => altoTexto(parrafos, caja[2], vinetas) <= (caja[3] - 2 * 45720) * 0.97;
 
+  /** Divide un párrafo (markup) tras sus primeras n palabras: [primera parte, resto], cerrando y
+   *  reabriendo negrita/cursiva para que cada parte conserve su formato. */
+  function dividirParrafo(m, n) {
+    const toks = String(m).split(/(\*\*|\*|\s+)/).filter((t) => t !== "");
+    let b = false, i = false, palabras = 0, k = 0;
+    for (; k < toks.length; k++) {
+      const t = toks[k];
+      if (t === "**") b = !b;
+      else if (t === "*") i = !i;
+      else if (!/^\s+$/.test(t)) { if (palabras === n) break; palabras++; }
+    }
+    // marcadores pegados a la palabra siguiente (p.ej. "**Para") pasan a la segunda parte
+    let corte = k;
+    while (corte > 0 && /^\*+$/.test(toks[corte - 1])) {
+      corte--;
+      if (toks[corte] === "**") b = !b; else i = !i;
+    }
+    const cierre = (i ? "*" : "") + (b ? "**" : ""), apertura = (b ? "**" : "") + (i ? "*" : "");
+    return [toks.slice(0, corte).join("").trimEnd() + cierre, apertura + toks.slice(corte).join("").trimStart()];
+  }
+  const nPalabras = (m) => String(m).replace(/\*+/g, "").trim().split(/\s+/).filter(Boolean).length;
+
+  /** Página B cuyo texto no cabe en la columna izquierda: la columna se completa (cortando el párrafo
+   *  entre palabras) y el texto sigue a todo el ancho bajo la columna. La tarjeta azul, el ícono ▶ y la
+   *  figura de abajo bajan juntos lo necesario (la figura se achica hasta fig_min de su alto; la tarjeta
+   *  y el ícono se dibujan en la lámina, sobre el layout "sin tarjeta"). Si ni así cabe, no cambia nada. */
+  function continuarB(pg, cola, I) {
+    const B = I.B, col = B.texto, fig = B.objetos[1], ico = B.icono, card = B.tarjeta_caja;
+    const x = col[0], ancho = fig[0] + fig[2] - x;
+    const sep = 60000;  // entre el texto y el ícono
+    const maxDy = Math.floor(fig[3] * (1 - B.fig_min));
+    const altoCaja = (pars) => Math.ceil(altoTexto(pars, ancho) / 0.97) + 2 * 45720;
+    const texto = pg.texto.slice(), resto = cola.slice();
+    // completar la columna con la mayor parte posible del párrafo siguiente
+    const sig = resto[0], n = nPalabras(sig);
+    let lo = 0, hi = n - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (cabeTexto(texto.concat(dividirParrafo(sig, mid)[0]), col)) lo = mid; else hi = mid - 1;
+    }
+    if (lo > 0) { const [p1, p2] = dividirParrafo(sig, lo); texto.push(p1); resto[0] = p2; }
+    // el texto de abajo parte justo bajo el texto de la columna (con el mismo margen de seguridad de 3%),
+    // como línea siguiente si continúa un párrafo cortado o tras el espacio entre párrafos si no
+    const finCol = col[1] + Math.ceil(altoTexto(texto, col[2]) / 0.97) + (lo > 0 ? 0 : 10 * EMU_PX);
+    const y = Math.min(col[1] + col[3], finCol);
+    const maxAlto = ico[1] + maxDy - sep - y;
+    const abajo = [];
+    while (resto.length && altoCaja(abajo.concat(resto[0])) <= maxAlto) abajo.push(resto.shift());
+    if (!abajo.length) return;
+    const alto = altoCaja(abajo);
+    const dy = Math.max(0, y + alto + sep - ico[1]);
+    pg.texto = texto;
+    pg.texto2 = abajo;
+    pg.caja_texto2 = [x, y, ancho, alto];
+    if (dy) {
+      pg.fondo = "B2";
+      pg.tarjeta_caja = [card[0], card[1] + dy, card[2], card[3] - dy];
+      pg.icono = [ico[0], ico[1] + dy, ico[2], ico[3]];
+      pg.objetos[1].caja = [fig[0], fig[1] + dy, fig[2], fig[3] - dy];
+    }
+    cola.splice(0, cola.length, ...resto);
+  }
+
   /** Páginas del informe: A (resumen + 2 objetos + texto), B (texto + 2 objetos), C (1 objeto o sólo texto)
    *  y, al final, PM ("Política Monetaria", si la sección tiene texto o gráficos). */
   function paginarInforme() {
@@ -1030,6 +1093,7 @@
     const cola = r.parrafos.slice();
     for (const pg of paginas) {
       while (cola.length && cabeTexto(pg.texto.concat(cola[0]), pg.caja_texto)) pg.texto.push(cola.shift());
+      if (pg.tipo === "B" && cola.length) continuarB(pg, cola, I);
     }
     // página con un solo objeto y sin texto: el objeto sube bajo el título
     for (const pg of paginas) {
@@ -1101,9 +1165,14 @@
     const px = (v) => `${Math.round((v / EMU_PX) * 10) / 10}px`;
     const posi = (b) => `left:${px(b[0])};top:${px(b[1])};width:${px(b[2])};height:${px(b[3])}`;
     const wrap = el("div", { class: "pg-wrap" });
-    const fondo = T.fondos[I.fondos[pg.tipo]];
+    const fondo = T.fondos[I.fondos[pg.fondo || pg.tipo]];
     const pgEl = el("div", { class: "pg", style: fondo ? `background-image:url(${fondo})` : "" });
     wrap.append(pgEl);
+    if (pg.tarjeta_caja) {  // tarjeta azul e ícono ▶ desplazados (página B con texto a todo el ancho)
+      const c0 = I.B.tarjeta_caja, radio = (c0[3] * I.B.tarjeta_radio) / 100000;
+      pgEl.append(el("div", { style: `${posi(pg.tarjeta_caja)};position:absolute;background:#${I.B.tarjeta_color};border-radius:${px(radio)}` }));
+      if (T.icono_b) pgEl.append(el("img", { src: T.icono_b, alt: "", style: `${posi(pg.icono)};position:absolute` }));
+    }
     host.append(wrap);
     const defs = [];
     const tit = I[pg.tipo].titulo;
@@ -1124,6 +1193,7 @@
       if (!cabeTexto(pg.resumen, caja, true)) d.append(el("div", { class: "pg-over", title: "El resumen no cabe" }));
     }
     if (pg.texto.length) pgEl.append(el("div", { class: "inf-txt", style: posi(pg.caja_texto) }, pg.texto.map((x) => parrafoHtml(x))));
+    if (pg.texto2 && pg.texto2.length) pgEl.append(el("div", { class: "inf-txt", style: posi(pg.caja_texto2) }, pg.texto2.map((x) => parrafoHtml(x))));
     for (const o of pg.objetos) {
       if (o.spec.kind === "table") {
         const box = el("div", { class: "pg-table", style: posi(o.caja) });

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Fondos de las vistas previas, en alta resolución:
-    templates/informe/fondo_1.png, fondo_4.png, fondo_2.png, fondo_6.png
-                                                             (páginas A, B, C y Política Monetaria del informe)
+    templates/informe/fondo_1.png, fondo_4.png, fondo_2.png, fondo_6.png, fondo_7.png
+                                                             (páginas A, B, C, Política Monetaria y B sin tarjeta)
     templates/preview_bg.png                                 (layout "1 Columna" de la presentación)
 
 Toma los layouts de las plantillas, les quita los marcadores y los renderiza con
@@ -59,7 +59,7 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     try:
         inf = style.INFORME
-        orden = ["A", "B", "C", "PM"]
+        orden = ["A", "B", "C", "PM", "B2"]
         vacia(T / "informe" / "base.pptx", [inf["layouts"][k] for k in orden], tmp / "inf.pptx")
         for png, k in zip(render(tmp / "inf.pptx", 400, tmp), orden):
             dst = T / "informe" / f"{inf['fondos'][k]}.png"

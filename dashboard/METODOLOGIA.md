@@ -287,6 +287,17 @@ Cómo se arma cada texto:
     mencionar el desempleo.
   - Tras la sorpresa del IPC, el mercado empezaría a asignar mayor
     probabilidad a un alza de 25 pb.
+- **Página B con texto largo**: si el texto no cabe en la columna izquierda,
+  la columna se completa (cortando el párrafo entre palabras, conservando
+  negritas/cursivas) y el texto sigue a todo el ancho justo bajo la columna.
+  La tarjeta azul, el ícono ▶ y la figura de abajo bajan lo necesario: la
+  figura se achica hasta 70% de su alto (`INFORME["B"]["fig_min"]`) y su borde
+  inferior no se mueve. Como la tarjeta del layout no se puede mover, esa
+  página usa el layout "Texto-img-objetos sin tarjeta" (creado por
+  `make_templates.py`, fondo `fondo_7.png`) y la tarjeta (mismo radio) y el
+  ícono se dibujan en la lámina. Si ni así cabe, la página queda como antes y
+  el resto pasa a la siguiente. Nov-2026: el párrafo de forwards queda en la
+  página 2 (Fig 3 al 73% de su alto) y el informe queda en 3 páginas.
 - **Vista previa en celular**: las páginas (720 px) y láminas (960 px) se
   agrandan con `zoom` (texto nítido en Safari) y se achican con
   `transform: scale`, así el texto se acomoda como en el diseño y no a ~6 px,

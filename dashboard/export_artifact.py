@@ -169,7 +169,23 @@ def informe_bundle():
                    for p in sorted(INF.glob("fondo_*.png"))},
         "imagenes": {p.stem: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
                      for p in sorted(INF.glob("*.jpeg"))},
+        "icono_b": icono_b(),
     }
+
+
+def icono_b():
+    """Ícono ▶ del layout de la página B (vista previa de la página B con la tarjeta desplazada)."""
+    import re
+    import zipfile
+    with zipfile.ZipFile(INF / "base.pptx") as z:
+        for n in z.namelist():
+            if re.fullmatch(r"ppt/slideLayouts/slideLayout\d+\.xml", n) and \
+                    f'<p:cSld name="{style.INFORME["layouts"]["B"]}"' in z.read(n).decode("utf-8"):
+                rels = z.read(n.replace("slideLayouts/", "slideLayouts/_rels/") + ".rels").decode("utf-8")
+                t = re.search(r'relationships/image" Target="\.\./media/([^"]+)"', rels)
+                if t:
+                    return "data:image/png;base64," + base64.b64encode(z.read("ppt/media/" + t.group(1))).decode()
+    return None
 
 
 def titulo_informe(specs):

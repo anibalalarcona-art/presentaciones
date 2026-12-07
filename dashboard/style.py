@@ -82,8 +82,11 @@ INFORME = {
     # todas las figuras con la misma tipografía (pt): la de la tabla y la Fig. 1
     # del informe original (rótulo "Fig. n: ..." en negrita, ejes y leyenda)
     "grafico": {"sz": 7, "titulo_sz": 7},
-    "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto", "PM": "Texto + img"},
-    "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2", "PM": "fondo_6"},
+    # B2: la página B sin tarjeta ni ícono en el layout (los dibuja la lámina, más abajo, cuando el texto
+    # sigue a todo el ancho bajo la columna; make_templates.layout_sin_tarjeta)
+    "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto", "PM": "Texto + img",
+                "B2": "Texto-img-objetos sin tarjeta"},
+    "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2", "PM": "fondo_6", "B2": "fondo_7"},
     "A": {
         # caja del título más ancha que la del layout (3.423.491) y sin ajuste de línea, para que
         # "Reporte Inflación Noviembre 2026" (o Septiembre) quede en una línea; termina antes del logo (~5,5 M)
@@ -99,6 +102,11 @@ INFORME = {
         "texto": [614612, 847725, 2814388, 3425894],
         "objetos": [[3522663, 1154113, 2738437, 3119437], [654050, 5403850, 5495925, 2690813]],
         "tarjeta": 1,  # el segundo objeto va sobre la tarjeta azul del layout
+        # tarjeta azul (rectángulo redondeado) e ícono ▶ del layout: se desplazan juntos con la figura de abajo
+        "tarjeta_caja": [385011, 4920401, 6001502, 3549831],
+        "icono": [553067, 4397722, 559496, 484179],
+        "fig_min": 0.70,  # la figura de abajo puede achicarse hasta 70% de su alto
+        "tarjeta_color": "6699FF", "tarjeta_radio": 7448,  # relleno y "adj" del rectángulo redondeado (layout)
     },
     "C": {
         "titulo": [702494, 294331, 4658777, 421213],

@@ -589,6 +589,56 @@ def informe_templates(deck):
         sld_id_lst.remove(sld_id)
     prs.save(str(out / "base.pptx"))
     print("informe base  templates/informe/base.pptx")
+    layout_sin_tarjeta(out / "base.pptx")
+
+
+LAYOUT_B = "Texto-img-objetos"
+LAYOUT_B2 = "Texto-img-objetos sin tarjeta"
+
+
+def layout_sin_tarjeta(path):
+    """Copia del layout de la página B sin la tarjeta azul ni el ícono ▶: el informe los dibuja en la
+    lámina, más abajo, cuando el texto sigue a todo el ancho bajo la columna (app.js, continuarB).
+    Idempotente: si ya existe, no hace nada."""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    layouts = {n: files[n].decode("utf-8") for n in files if re.fullmatch(r"ppt/slideLayouts/slideLayout\d+\.xml", n)}
+    if any(f'<p:cSld name="{LAYOUT_B2}"' in x for x in layouts.values()):
+        return
+    src = next(n for n, x in layouts.items() if f'<p:cSld name="{LAYOUT_B}"' in x)
+    xml = layouts[src]
+    xml, n_card = re.subn(r'<p:sp>(?:(?!</p:sp>).)*?name="Rectángulo redondeado[^"]*".*?</p:sp>', "", xml, count=1, flags=re.S)
+    xml, n_icon = re.subn(r'<p:pic>(?:(?!</p:pic>).)*?name="Imagen[^"]*".*?</p:pic>', "", xml, count=1, flags=re.S)
+    if not (n_card and n_icon):
+        raise SystemExit("layout B: no encontré la tarjeta o el ícono")
+    xml = xml.replace(f'<p:cSld name="{LAYOUT_B}"', f'<p:cSld name="{LAYOUT_B2}"', 1)
+    num = 1 + max(int(re.search(r"(\d+)\.xml$", n).group(1)) for n in layouts)
+    new = f"ppt/slideLayouts/slideLayout{num}.xml"
+    files[new] = xml.encode("utf-8")
+    rels = files[src.replace("slideLayouts/", "slideLayouts/_rels/") + ".rels"].decode("utf-8")
+    rels = re.sub(r'<Relationship [^>]*relationships/image"[^>]*/>', "", rels)  # el ícono ya no está
+    files[new.replace("slideLayouts/", "slideLayouts/_rels/") + ".rels"] = rels.encode("utf-8")
+    ct = files["[Content_Types].xml"].decode("utf-8")
+    ct = ct.replace("</Types>", f'<Override PartName="/{new}" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/></Types>')
+    files["[Content_Types].xml"] = ct.encode("utf-8")
+    master = "ppt/slideMasters/slideMaster1.xml"
+    mrels_n = "ppt/slideMasters/_rels/slideMaster1.xml.rels"
+    mrels = files[mrels_n].decode("utf-8")
+    rid = "rId" + str(1 + max(int(x) for x in re.findall(r'Id="rId(\d+)"', mrels)))
+    mrels = mrels.replace("</Relationships>", f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout{num}.xml"/></Relationships>')
+    files[mrels_n] = mrels.encode("utf-8")
+    mx = files[master].decode("utf-8")
+    ids = [int(x) for x in re.findall(r'<p:sldLayoutId id="(\d+)"', mx)]
+    ids += [int(x) for x in re.findall(r'<p:sldMasterId id="(\d+)"', files["ppt/presentation.xml"].decode("utf-8"))]
+    mx = mx.replace("</p:sldLayoutIdLst>", f'<p:sldLayoutId id="{max(ids) + 1}" r:id="{rid}"/></p:sldLayoutIdLst>')
+    files[master] = mx.encode("utf-8")
+    tmp = path.with_suffix(".tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in ["[Content_Types].xml"] + [n for n in files if n != "[Content_Types].xml"]:
+            z.writestr(n, files[n])
+    tmp.replace(path)
+    print(f"informe base  + layout '{LAYOUT_B2}' (slideLayout{num})")
 
 
 def foto_politica_monetaria(deck, out):

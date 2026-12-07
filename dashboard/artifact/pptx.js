@@ -825,6 +825,13 @@
       const m = /<p:cSld name="([^"]*)"/.exec(await zip.file(name).async("string"));
       if (m) layoutDe[m[1].trim()] = name.replace("ppt/", "../");
     }
+    // ícono ▶ de la página B (media del layout), para dibujarlo en la lámina cuando la tarjeta se desplaza
+    let iconoB = null;
+    if (layoutDe[I.layouts.B]) {
+      const rl = zip.file(layoutDe[I.layouts.B].replace("../slideLayouts/", "ppt/slideLayouts/_rels/") + ".rels");
+      const m = rl && /relationships\/image" Target="(\.\.\/media\/[^"]+)"/.exec(await rl.async("string"));
+      if (m) iconoB = m[1];
+    }
     let nextRid = 1 + Math.max(0, ...Array.from(presRels.documentElement.children).map((r) => parseInt(r.getAttribute("Id").replace(/\D/g, ""), 10) || 0));
     const sldIdLst = pres.getElementsByTagNameNS(NS.p, "sldIdLst")[0];
     let nextSldId = 1 + Math.max(255, ...Array.from(sldIdLst.children).map((s) => +s.getAttribute("id")));
@@ -848,10 +855,28 @@
     const sz = I.texto.sz;
     let chartNo = 0;
     inf.paginas.forEach((pg, pi) => {
-      const layout = layoutDe[I.layouts[pg.tipo]];
-      if (!layout) throw new BuildError(`La plantilla del informe no tiene el layout "${I.layouts[pg.tipo]}".`);
+      const nomLayout = I.layouts[pg.fondo || pg.tipo];
+      const layout = layoutDe[nomLayout];
+      if (!layout) throw new BuildError(`La plantilla del informe no tiene el layout "${nomLayout}".`);
       let id = 2;
       const shapes = [];
+      const relsExtra = [];
+      if (pg.tarjeta_caja) {  // tarjeta azul e ícono ▶ más abajo (layout "sin tarjeta"): mismo radio que en el layout
+        const [cx, cy, cw, ch] = pg.tarjeta_caja;
+        const adj = Math.round((I.B.tarjeta_radio * I.B.tarjeta_caja[3]) / ch);
+        shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Tarjeta"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+          `<p:spPr><a:xfrm><a:off x="${cx}" y="${cy}"/><a:ext cx="${cw}" cy="${ch}"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>` +
+          `<a:solidFill><a:srgbClr val="${I.B.tarjeta_color}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>` +
+          '<p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="es-CL"/></a:p></p:txBody></p:sp>');
+        if (iconoB) {
+          const rid = "rIdIcono";
+          relsExtra.push([rid, REL.image, iconoB]);
+          const [ix, iy, iw, ih] = pg.icono;
+          shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Ícono" descr=""/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+            `<p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+            `<p:spPr><a:xfrm><a:off x="${ix}" y="${iy}"/><a:ext cx="${iw}" cy="${ih}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`);
+        }
+      }
       if (pg.tipo === "A") {
         // título en una línea: caja más ancha que la del layout y sin ajuste de línea
         shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="quarter" idx="13"/>', I.A.titulo,
@@ -879,9 +904,11 @@
           const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
           const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';
           shapes.push(cuadroTexto(id++, ph, pg.caja_texto, pg.texto.map((m) => parrafoXml(m, ppr, sz))));
+          // continuación a todo el ancho bajo la columna (página B): el mismo marcador, otra caja
+          if ((pg.texto2 || []).length) shapes.push(cuadroTexto(id++, ph, pg.caja_texto2, pg.texto2.map((m) => parrafoXml(m, ppr, sz))));
         }
       }
-      const rels = [["rId1", REL.layout, layout]];
+      const rels = [["rId1", REL.layout, layout], ...relsExtra];
       if (pg.imagen) {  // foto del Banco Central en el marcador de imagen del layout (recortada como en el original)
         const datos = T.imagenes && T.imagenes[pg.imagen];
         if (!datos) throw new BuildError(`Falta la imagen "${pg.imagen}" de la plantilla del informe.`);
