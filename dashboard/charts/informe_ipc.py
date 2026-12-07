@@ -61,7 +61,11 @@ CORTO = {"Alimentos y bebidas no alcoh.": "Alimentos", "Bebidas alcohólicas y t
          "Bienes y servicios diversos": "Bienes y servicios diversos", "Recreación y cultura": "Recreación y cultura",
          "Vestuario y calzado": "Vestuario y calzado"}
 S_DIV = [f"F074.IPC.IND.DIV{c}.2023.C.M" for c, _ in DIVISIONES]
-FUENTES_BCCH = [(S_SV_MM, "2018-01-01"), (S_SV_AA, "2018-01-01"), (S_EEE_MES, "2018-01-01")] + [(s, "2023-01-01") for s in S_DIV]
+# IPC analíticos (base 2023): volátiles, bienes sin volátiles y servicios sin volátiles (suman el IPC total)
+COMPONENTES_SV = [("G073.IPCV.IND.2023.M", "Volátiles"), ("G073.IPCBSV.IND.2023.M", "Bienes SV"),
+                  ("G073.IPCSSV.IND.2023.M", "Servicios SV")]
+FUENTES_BCCH = [(S_SV_MM, "2018-01-01"), (S_SV_AA, "2018-01-01"), (S_EEE_MES, "2018-01-01")] + \
+    [(s, "2023-01-01") for s in S_DIV] + [(s, "2023-01-01") for s, _ in COMPONENTES_SV]
 # peso aproximado de los bienes sensibles a eventos de descuentos en la canasta (informe de octubre 2026)
 PESO_SENSIBLES = 0.12
 def comparacion(efectivo, esperado):
@@ -92,9 +96,15 @@ def pesos(total, divs):
     return w
 
 
-def incidencias():
-    """{mes: [13 incidencias en ppts]} y {mes: var. % m/m del IPC}."""
-    total, divs = indices()
+def incidencias(componentes=None):
+    """{mes: [incidencia de cada componente en ppts]} y {mes: var. % m/m del IPC}.
+
+    Por defecto los componentes son las 13 divisiones; con `componentes` (lista de series BCCh de índices
+    que agregan al IPC total) se calcula lo mismo para otra apertura (p. ej. volátiles / SV bienes / SV servicios)."""
+    if componentes is None:
+        total, divs = indices()
+    else:
+        total, divs = _mensual(S_IPC), [_mensual(c) for c in componentes]
     w = pesos(total, divs)
     meses = sorted(set(total).intersection(*[set(x) for x in divs]))
     inc, var = {}, {}
@@ -271,6 +281,61 @@ def _texto_incidencias(m, inc, var):
     det += "."
     resumen = (f"**El IPC de {mes_txt(m)} se explicó {grado} por {nombre(a)} ({nf(vals[a], 2)} ppts) y "
                f"{nombre(b)} ({nf(vals[b], 2)} ppts).**")
+    return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
+
+
+# ------------------------------------------------------------------ Fig. 1b
+def incidencias_sv(meses=13):
+    """IPC total m/m e incidencias de volátiles, bienes sin volátiles y servicios sin volátiles."""
+    inc, var = incidencias([sid for sid, _ in COMPONENTES_SV])
+    sel = sorted(inc)[-int(meses):]
+    m = sel[-1]
+    spec = {
+        "kind": "chart", "chart_type": "combo", "template": "inf_incidencias", "template_informe": "inf_incidencias",
+        "title": "IPC total", "subtitle": "(var. %, m/m)", "titulo_informe": "IPC total (var. %, m/m)",
+        "slide_title": "Incidencias en el IPC: volátiles y sin volátiles",
+        "source": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
+        "cat_type": "date", "categories": [x.isoformat() for x in sel],
+        "series": [{"name": nombre, "values": [r(inc[x][i]) for x in sel], "type": "bar"}
+                   for i, (_, nombre) in reversed(list(enumerate(COMPONENTES_SV)))] +
+                  [{"name": "IPC total", "values": [r(var[x]) for x in sel], "type": "line", "number_format": "0.0"}],
+        "number_format": "0.00", "stacked": True, "as_of": f"IPC {mes_label(m)}", "params": {"meses": int(meses)},
+    }
+    spec["informe"] = _texto_incidencias_sv(m, inc, var)
+    return spec
+
+
+def _texto_incidencias_sv(m, inc, var):
+    vol, bsv, ssv = inc[m]
+    total = var[m]
+    sv = bsv + ssv
+    if abs(total) < 0.05:
+        lead = (f"El registro del mes resultó de la compensación entre la incidencia de los precios volátiles "
+                f"({nf(vol, 2)} ppts) y la del IPC sin volátiles ({nf(sv, 2)} ppts) {{ref}}.")
+    else:
+        share = vol / total
+        if share >= 0.6:
+            grado = "casi completamente" if share >= 0.85 else "principalmente"
+            lead = (f"El registro del mes se explicó {grado} por los precios volátiles, con una incidencia de "
+                    f"{nf(vol, 2)} ppts {{ref}}.")
+        elif share <= 0.4:
+            grado = "casi completamente" if share <= 0.15 else "principalmente"
+            lead = (f"El registro del mes se explicó {grado} por el IPC sin volátiles, con una incidencia de "
+                    f"{nf(sv, 2)} ppts {{ref}}.")
+        else:
+            lead = (f"El registro del mes se repartió entre los precios volátiles ({nf(vol, 2)} ppts) y el IPC sin "
+                    f"volátiles ({nf(sv, 2)} ppts) {{ref}}.")
+    det = (f" Dentro del IPC sin volátiles, los bienes incidieron {nf(bsv, 2)} ppts y los servicios {nf(ssv, 2)} ppts.")
+    ult = sorted(inc)[-12:]
+    acum = [sum(inc[x][i] for x in ult) for i in range(3)]
+    anual = sum(var[x] for x in ult)
+    det += (f" En los últimos doce meses, volátiles, bienes SV y servicios SV acumulan incidencias de "
+            f"{nf(acum[0], 2)}, {nf(acum[1], 2)} y {nf(acum[2], 2)} ppts, respectivamente")
+    if anual > 0.5:
+        det += f", con los servicios SV explicando cerca de {nf(acum[2] / anual * 100, 0)}% de la inflación acumulada"
+    det += "."
+    resumen = (f"**En {mes_txt(m)}, los volátiles incidieron {nf(vol, 2)} ppts y el IPC sin volátiles "
+               f"{nf(sv, 2)} ppts (bienes {nf(bsv, 2)} y servicios {nf(ssv, 2)}).**")
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
 
 

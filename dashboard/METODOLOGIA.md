@@ -194,9 +194,19 @@ aquí (ya no en Inflación ni en Energía), para no duplicarlos.
     que más restan).
 - **Fig. 1, IPC total**: barras apiladas con las incidencias de Alimentos,
   Transporte y Resto, más la línea del IPC total (13 o 25 meses).
+- **IPC total: volátiles, SV bienes y SV servicios**: el mismo gráfico, con la
+  apertura analítica del INE (vía BCCh, base 2023): Volátiles
+  (`G073.IPCV.IND.2023.M`), Bienes sin volátiles (`G073.IPCBSV.IND.2023.M`) y
+  Servicios sin volátiles (`G073.IPCSSV.IND.2023.M`).
+  - Las incidencias se calculan igual que por división: pesos por mínimos
+    cuadrados sobre los índices desde 2023 (0,380 / 0,270 / 0,351, suman 1,000)
+    e incidencia w_i · ΔI_i / I_total,t−1.
+  - Las tres suman la variación del IPC total (nov-26: 0,37 + 0,09 + 0,11 =
+    0,56%, con diferencias de redondeo de ±0,003 pp).
 - **Fig. 2, bienes sensibles a descuentos masivos**: var. % m/m por año
   (manual: pestaña "Bienes sensibles"). Su incidencia en el IPC se aproxima
   como variación × 12% (su peso en la canasta).
+  - Noviembre 2026: 0,51% m/m, informado por el usuario el 7-dic.
 - **IPC sin volátiles** (`G073.IPCSV.VAR/V12.2023.M`) y **EEE del mes**
   (`F089.IPC.VAR.11.M`): se usan solo en la redacción.
 
@@ -216,6 +226,10 @@ Cómo se arma cada texto:
   anterior al día 8 del mes siguiente y con la EEE. "En línea" si la
   diferencia es de hasta 0,05 pp.
 - **Divisiones**: las de mayor y menor incidencia, y lo acumulado en 12 meses.
+- **Volátiles / sin volátiles**: si los volátiles explican ≥60% del total,
+  "principalmente" (≥85%, "casi completamente") por volátiles; si ≤40%, por el
+  IPC sin volátiles; si no, "se repartió". Luego bienes y servicios SV, y lo
+  acumulado en 12 meses.
 - **Forwards**: el cambio frente a la curva de un mes antes ("aumentaron a /
   disminuyeron a / se mantuvieron en") y el *peak* de la curva.
 - **Combustibles**: el cambio de la última semana (fechado en la semana en
