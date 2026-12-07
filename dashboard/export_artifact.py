@@ -244,6 +244,8 @@ def main():
         "secciones": validar_secciones(specs),
         "manuales": manuales,
         "informe_titulo": titulo_informe(specs),
+        # párrafos propuestos para la página de Política Monetaria (data/manual/politica_monetaria.json)
+        "informe_pm": manual.load("politica_monetaria", []) or [],
         "templates": {
             "informe": informe_bundle(),
             "base_pptx": base64.b64encode((TEMPLATES / "valtin_base.pptx").read_bytes()).decode(),

@@ -85,7 +85,9 @@ INFORME = {
     "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto", "PM": "Texto + img"},
     "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2", "PM": "fondo_6"},
     "A": {
-        "titulo": [686496, 321407, 3423491, 465106],
+        # caja del título más ancha que la del layout (3.423.491) y sin ajuste de línea, para que
+        # "Reporte Inflación Noviembre 2026" (o Septiembre) quede en una línea; termina antes del logo (~5,5 M)
+        "titulo": [686496, 321407, 4650000, 465106],
         "resumen": [575402, 786513, 5756293, 1756954],
         "objetos": [[575402, 3144545, 2780255, 2701008], [3502344, 3144545, 2780253, 2701008]],
         "objeto_ancho": [575402, 3144545, 5707197, 2701008],

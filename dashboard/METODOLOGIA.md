@@ -256,11 +256,40 @@ Cómo se arma cada texto:
 - **IPC del mes**: se compara con los *forwards* de UF de la última curva
   anterior al día 8 del mes siguiente y con la EEE. "En línea" si la
   diferencia es de hasta 0,05 pp.
+  - Si las referencias redondean a la misma cifra: "(ambos en x% m/m)".
+  - Es una "sorpresa tanto a nivel total como subyacente" si el IPC supera a
+    todas las referencias en 0,1 pp o más y el IPC sin volátiles queda sobre
+    su mediana histórica.
+  - El IPC SV del mes se compara con la mediana del mismo mes calendario
+    desde 2010 (`G073.IPCSV.VAR.2023.M`). Se agrega "en parte por el repunte
+    en precios de bienes luego del *Cyber*" si:
+    - el mes anterior tuvo un evento de descuentos;
+    - los bienes SV (`G073.IPCBSV.VAR.2023.M`) subieron 0,15 pp o más frente
+      a ese mes.
 - **Divisiones**: las de mayor y menor incidencia, y lo acumulado en 12 meses.
-- **Volátiles / sin volátiles**: si los volátiles explican ≥60% del total,
-  "principalmente" (≥85%, "casi completamente") por volátiles; si ≤40%, por el
-  IPC sin volátiles; si no, "se repartió". Luego bienes y servicios SV, y lo
-  acumulado en 12 meses.
+- **Volátiles / sin volátiles**: si los volátiles explican ≥50% del total:
+  - "Ítems volátiles continúan inyectando inflación" si también lo hicieron el
+    mes anterior.
+  - Su parte del registro: "algo más de la mitad", "cerca de dos tercios"
+    (≥60%), "cerca de tres cuartos" (≥72%) o "casi la totalidad" (≥85%).
+  - La variación de volátiles (`G073.IPCV.VAR.2023.M`) se ubica en la
+    historia del mismo mes desde 2010: "la mayor", "solo superada por …" o
+    "sobre la mediana".
+
+  Si explican ≤40%, el párrafo atribuye el registro al IPC sin volátiles; si
+  no, "se repartió". Luego vienen bienes SV ("un repunte frente a …" si su
+  incidencia sube 0,05 pp o más) y servicios SV, y lo acumulado en 12 meses.
+- **Política Monetaria**: párrafos propuestos manuales en
+  `data/manual/politica_monetaria.json` (aparecen en la sección del panel
+  con "Incorporar párrafo"). Dic-2026:
+  - Idea central: mantener la TPM en 4,5% el 15-dic, de la columna
+    "¿Subir la tasa con desempleo de 10%?" (El Líbero, 2-dic), sin
+    mencionar el desempleo.
+  - Tras la sorpresa del IPC, el mercado empezaría a asignar mayor
+    probabilidad a un alza de 25 pb.
+- **Título de la página 1**: caja más ancha que la del layout (4,65 M EMU,
+  termina antes del logo) y sin ajuste de línea, para que "Reporte Inflación
+  Noviembre 2026" quede en una línea.
 - **Forwards**: el cambio frente a la curva de un mes antes ("aumentaron a /
   disminuyeron a / se mantuvieron en") y el *peak* de la curva.
 - **Combustibles**: el cambio de la última semana (fechado en la semana en

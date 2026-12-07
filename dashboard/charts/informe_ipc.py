@@ -64,8 +64,11 @@ S_DIV = [f"F074.IPC.IND.DIV{c}.2023.C.M" for c, _ in DIVISIONES]
 # IPC analíticos (base 2023): volátiles, bienes sin volátiles y servicios sin volátiles (suman el IPC total)
 COMPONENTES_SV = [("G073.IPCV.IND.2023.M", "Volátiles"), ("G073.IPCBSV.IND.2023.M", "Bienes SV"),
                   ("G073.IPCSSV.IND.2023.M", "Servicios SV")]
-FUENTES_BCCH = [(S_SV_MM, "2018-01-01"), (S_SV_AA, "2018-01-01"), (S_EEE_MES, "2018-01-01")] + \
-    [(s, "2023-01-01") for s in S_DIV] + [(s, "2023-01-01") for s, _ in COMPONENTES_SV]
+# var. % m/m de volátiles, bienes SV y servicios SV (para comparar el mes con su historia desde 2010)
+S_VAR = {"V": "G073.IPCV.VAR.2023.M", "BSV": "G073.IPCBSV.VAR.2023.M", "SSV": "G073.IPCSSV.VAR.2023.M"}
+FUENTES_BCCH = [(S_SV_MM, "2010-01-01"), (S_SV_AA, "2018-01-01"), (S_EEE_MES, "2018-01-01")] + \
+    [(s, "2023-01-01") for s in S_DIV] + [(s, "2023-01-01") for s, _ in COMPONENTES_SV] + \
+    [(s, "2010-01-01") for s in S_VAR.values()]
 # peso aproximado de los bienes sensibles a eventos de descuentos en la canasta (informe de octubre 2026)
 PESO_SENSIBLES = 0.12
 def comparacion(efectivo, esperado):
@@ -115,6 +118,19 @@ def incidencias(componentes=None):
         inc[m] = [w[i] * (divs[i][m] - divs[i][p]) / total[p] * 100 for i in range(len(divs))]
         var[m] = (total[m] / total[p] - 1) * 100
     return inc, var
+
+
+def historia_mes(sid, m, desde=2010):
+    """El dato del mes frente al mismo mes calendario de años anteriores (desde `desde`):
+    (valor, mediana histórica, [años con un valor mayor]) o None si falta historia."""
+    try:
+        s = _mensual(sid)
+    except Exception:
+        return None
+    prev = [(k.year, v) for k, v in s.items() if k.month == m.month and desde <= k.year < m.year]
+    if m not in s or len(prev) < 5:
+        return None
+    return s[m], float(np.median([v for _, v in prev])), sorted(y for y, v in prev if v > s[m])
 
 
 def var_anual(total, m):
@@ -182,7 +198,11 @@ def _texto_tabla(m, inc, var, proy):
     if eee is not None:
         refs.append(("lo esperado por la Encuesta de Expectativas Económicas", eee))
     comp = ""
-    if refs:
+    if len(refs) > 1 and len({nf(x) for _, x in refs}) == 1 and len({comparacion(v, x) for _, x in refs}) == 1:
+        # misma cifra en todas las referencias: "... y lo esperado por la EEE (ambos en 0,4% m/m)", como el original
+        comp = (f", {comparacion(v, refs[0][1])} " + " y ".join(t for t, _ in refs)
+                + f" ({'ambos' if len(refs) == 2 else 'todos'} en {nf(refs[0][1])}% m/m)")
+    elif refs:
         partes = []
         for i, (txt, x) in enumerate(refs):
             c = comparacion(v, x)
@@ -197,8 +217,7 @@ def _texto_tabla(m, inc, var, proy):
         anual = f"la inflación interanual se aceleró a {nf(aa)}%"
     else:
         anual = f"la inflación interanual se moderó a {nf(aa)}%"
-    lead = f"IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m {{ref}}{comp}. Con esto, {anual}."
-    detalle = ""
+    detalle, sv_sobre = "", False
     try:
         sv_mm, sv_aa = _mensual(S_SV_MM).get(m), _mensual(S_SV_AA)
         if sv_mm is not None and m in sv_aa:
@@ -206,9 +225,29 @@ def _texto_tabla(m, inc, var, proy):
             mov = ("manteniéndose en" if prev is None or abs(round(sv_aa[m], 1) - round(prev, 1)) < 0.05
                    else "subiendo a" if sv_aa[m] > prev else "bajando a")
             detalle = (f" Por su parte, el IPC sin volátiles, la medida de inflación subyacente preferida por el Banco "
-                       f"Central, se ubicó en {nf(sv_mm)}% m/m, {mov} {nf(sv_aa[m])}% a/a.")
+                       f"Central, se ubicó en {nf(sv_mm)}% m/m")
+            h = historia_mes(S_SV_MM, m)
+            if h:
+                val, med, _ = h
+                rel = ("por sobre" if val - med >= 0.05 else "por debajo de" if med - val >= 0.05 else "en línea con")
+                sv_sobre = rel == "por sobre"
+                detalle += f", {rel} la mediana histórica para un mes de {mes_txt(m)} ({nf(med)}% m/m)"
+                # repunte de los bienes SV luego de un evento de descuentos masivos el mes anterior
+                pm_ = add_months(m, -1)
+                bsv = _mensual(S_VAR["BSV"])
+                if sv_sobre and pm_.month in EVENTOS and m in bsv and pm_ in bsv and bsv[m] - bsv[pm_] >= 0.15:
+                    detalle += f", en parte por el repunte en precios de bienes luego del {EVENTOS[pm_.month]} de {mes_txt(pm_)}"
+            mov = mov.replace("manteniéndose en", "se mantuvo en").replace("subiendo a", "subió a").replace("bajando a", "bajó a")
+            detalle += f". Con ello, su variación anual {mov} {nf(sv_aa[m])}%."
     except Exception:
         pass
+    # sorpresa: el registro supera por 0,1 pp o más a todas las referencias y el IPC SV está sobre su historia
+    sorpresa = ""
+    if refs and all(v - x >= 0.1 for _, x in refs) and sv_sobre:
+        sorpresa = ", por lo que puede considerarse una sorpresa tanto a nivel total como subyacente"
+    elif refs and all(x - v >= 0.1 for _, x in refs):
+        sorpresa = ", una sorpresa a la baja"
+    lead = f"IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m {{ref}}{comp}{sorpresa}. Con esto, {anual}."
     proy_txt = ""
     if proy:
         mp = add_months(m, 1)
@@ -226,8 +265,15 @@ def _texto_tabla(m, inc, var, proy):
     nombres = [f"{CORTO.get(DIVISIONES[i][1], DIVISIONES[i][1])} ({nf(inc[m][i], 2)} ppts)" for i in top2]
     share = (inc[m][top2[0]] + inc[m][top2[1]]) / v if v > 0.05 else 0
     grado = "casi completamente" if share >= 0.85 else "principalmente" if share >= 0.6 else "en parte"  # como en Fig. 1
-    resumen = (f"**IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m{comp}.** El registro del mes se explicó "
-               f"{grado} por la incidencia de {nombres[0]} y {nombres[1]}.")
+    # viñeta del resumen con las referencias abreviadas ("*forwards* de UF y la EEE")
+    corto = comp.replace("lo esperado por la Encuesta de Expectativas Económicas", "la EEE").replace(
+        "lo plasmado en *forwards* de UF", "*forwards* de UF")
+    if sorpresa.startswith(", por lo que"):
+        resumen = (f"**IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m{corto}.** Se trató de una sorpresa tanto a nivel "
+                   f"total como subyacente.")
+    else:
+        resumen = (f"**IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m{comp}.** El registro del mes se explicó "
+                   f"{grado} por la incidencia de {nombres[0]} y {nombres[1]}.")
     return {"parrafo": f"**{lead}**{detalle}{proy_txt}", "resumen": resumen}
 
 
@@ -309,15 +355,34 @@ def _texto_incidencias_sv(m, inc, var):
     vol, bsv, ssv = inc[m]
     total = var[m]
     sv = bsv + ssv
+    pm_ = add_months(m, -1)
+    det, parte = "", None
     if abs(total) < 0.05:
         lead = (f"El registro del mes resultó de la compensación entre la incidencia de los precios volátiles "
                 f"({nf(vol, 2)} ppts) y la del IPC sin volátiles ({nf(sv, 2)} ppts) {{ref}}.")
     else:
         share = vol / total
-        if share >= 0.6:
-            grado = "casi completamente" if share >= 0.85 else "principalmente"
-            lead = (f"El registro del mes se explicó {grado} por los precios volátiles, con una incidencia de "
-                    f"{nf(vol, 2)} ppts {{ref}}.")
+        if share >= 0.5:
+            sigue = pm_ in inc and var.get(pm_, 0) > 0.05 and inc[pm_][0] / var[pm_] >= 0.5
+            lead = (f"Ítems volátiles continúan inyectando inflación {{ref}}." if sigue
+                    else f"Ítems volátiles explicaron la mayor parte de la inflación de {mes_txt(m)} {{ref}}.")
+            parte = ("casi la totalidad" if share >= 0.85 else "cerca de tres cuartos" if share >= 0.72
+                     else "cerca de dos tercios" if share >= 0.6 else "algo más de la mitad")
+            det = f" Con una incidencia de {nf(vol, 2)} ppts, explicaron {parte} del IPC del mes."
+            hv = historia_mes(S_VAR["V"], m)
+            if hv:
+                val, med, mayores = hv
+                if not mayores:
+                    pos = f"la mayor para un mes de {mes_txt(m)} desde 2010"
+                elif len(mayores) <= 2:
+                    pos = (f"entre las más altas para un mes de {mes_txt(m)} desde 2010, solo superada por "
+                           + " y ".join(str(y) for y in mayores))
+                elif val - med >= 0.05:
+                    pos = f"por sobre la mediana histórica para un mes de {mes_txt(m)} ({nf(med)}% m/m)"
+                else:
+                    pos = ""
+                if pos:
+                    det += f" La inflación de este conjunto de productos alcanzó {nf(val)}% m/m, {pos}."
         elif share <= 0.4:
             grado = "casi completamente" if share <= 0.15 else "principalmente"
             lead = (f"El registro del mes se explicó {grado} por el IPC sin volátiles, con una incidencia de "
@@ -325,7 +390,11 @@ def _texto_incidencias_sv(m, inc, var):
         else:
             lead = (f"El registro del mes se repartió entre los precios volátiles ({nf(vol, 2)} ppts) y el IPC sin "
                     f"volátiles ({nf(sv, 2)} ppts) {{ref}}.")
-    det = (f" Dentro del IPC sin volátiles, los bienes incidieron {nf(bsv, 2)} ppts y los servicios {nf(ssv, 2)} ppts.")
+    bienes = f"los bienes incidieron {nf(bsv, 2)} ppts"
+    if pm_ in inc and bsv - inc[pm_][1] >= 0.05:
+        bienes += (f", un repunte frente a {mes_txt(pm_)} ({nf(inc[pm_][1], 2)} ppts)"
+                   + (f" tras el {EVENTOS[pm_.month]}" if pm_.month in EVENTOS else ""))
+    det += f" Dentro del IPC sin volátiles, {bienes}, y los servicios {nf(ssv, 2)} ppts."
     ult = sorted(inc)[-12:]
     acum = [sum(inc[x][i] for x in ult) for i in range(3)]
     anual = sum(var[x] for x in ult)
@@ -334,8 +403,11 @@ def _texto_incidencias_sv(m, inc, var):
     if anual > 0.5:
         det += f", con los servicios SV explicando cerca de {nf(acum[2] / anual * 100, 0)}% de la inflación acumulada"
     det += "."
-    resumen = (f"**En {mes_txt(m)}, los volátiles incidieron {nf(vol, 2)} ppts y el IPC sin volátiles "
-               f"{nf(sv, 2)} ppts (bienes {nf(bsv, 2)} y servicios {nf(ssv, 2)}).**")
+    if parte:  # una línea en el resumen
+        resumen = f"**Ítems volátiles explicaron {parte} del IPC de {mes_txt(m)}** ({nf(vol, 2)} ppts)."
+    else:
+        resumen = (f"**En {mes_txt(m)}, los volátiles incidieron {nf(vol, 2)} ppts y el IPC sin volátiles "
+                   f"{nf(sv, 2)} ppts (bienes {nf(bsv, 2)} y servicios {nf(ssv, 2)}).**")
     return {"parrafo": f"**{lead}**{det}", "resumen": resumen}
 
 

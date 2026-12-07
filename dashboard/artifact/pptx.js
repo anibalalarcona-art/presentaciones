@@ -745,10 +745,10 @@
     return `<a:p>${ppr}${runs}</a:p>`;
   }
 
-  function cuadroTexto(id, ph, caja, parrafos) {
+  function cuadroTexto(id, ph, caja, parrafos, bodyPr) {
     const xfrm = caja ? `<p:spPr><a:xfrm><a:off x="${caja[0]}" y="${caja[1]}"/><a:ext cx="${caja[2]}" cy="${caja[3]}"/></a:xfrm></p:spPr>` : "<p:spPr/>";
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>${ph}</p:nvPr></p:nvSpPr>` +
-      `${xfrm}<p:txBody><a:bodyPr/><a:lstStyle/>${parrafos.join("") || "<a:p/>"}</p:txBody></p:sp>`;
+      `${xfrm}<p:txBody>${bodyPr || "<a:bodyPr/>"}<a:lstStyle/>${parrafos.join("") || "<a:p/>"}</p:txBody></p:sp>`;
   }
 
   /** Texto de un gráfico pensado para la tarjeta azul puesto sobre fondo claro (o al revés). */
@@ -853,8 +853,9 @@
       let id = 2;
       const shapes = [];
       if (pg.tipo === "A") {
-        shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="quarter" idx="13"/>', null,
-          [`<a:p><a:pPr marL="0" indent="0"><a:buNone/></a:pPr>${tituloRuns(I.titulo.sz_A)}</a:p>`]));
+        // título en una línea: caja más ancha que la del layout y sin ajuste de línea
+        shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="quarter" idx="13"/>', I.A.titulo,
+          [`<a:p><a:pPr marL="0" indent="0"><a:buNone/></a:pPr>${tituloRuns(I.titulo.sz_A)}</a:p>`], '<a:bodyPr wrap="none"/>'));
         if ((pg.resumen || []).length) {
           const ppr = '<a:pPr algn="just"><a:buClr><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:buClr></a:pPr>';
           shapes.push(cuadroTexto(id++, '<p:ph type="body" idx="19"/>', I.A.resumen, pg.resumen.map((m) => parrafoXml(m, ppr))));

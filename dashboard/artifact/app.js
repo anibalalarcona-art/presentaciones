@@ -1106,7 +1106,7 @@
     const tit = I[pg.tipo].titulo;
     const sz = pg.tipo === "A" ? I.titulo.sz_A / 100 : 14;
     const [t1, t2] = pg.tipo === "PM" ? I.PM.titulo_texto : [I.titulo.negrita, tituloInforme()];
-    pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px` },
+    pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px${pg.tipo === "A" ? ";white-space:nowrap" : ""}` },
       [el("b", { text: t1 }), el("span", { text: t2 })]));
     if (pg.imagen) {  // foto recortada a los lados (srcRect) y estirada a la caja, como en PowerPoint
       const c = I.PM.imagen, rc = I.PM.recorte;
@@ -1303,6 +1303,26 @@
       hijos.push(propuestaUI(it, r));
       return el("div", { class: "bloque" + (b.parrafo.incluir ? " incluido" : "") }, hijos);
     }));
+    if (pm) {  // párrafos propuestos de Política Monetaria que aún no están en el informe
+      const usados = new Set(inf.bloques.map((b) => b.propuesta_pm).filter(Boolean));
+      for (const p of state.bundle.informe_pm || []) {
+        if (usados.has(p.id)) continue;
+        host.append(el("div", { class: "bloque" }, [
+          el("div", { class: "bloque-head" }, [el("span", { class: "nombre", text: `Párrafo propuesto: ${p.titulo || "Política Monetaria"}` })]),
+          el("div", { class: "prop" }, [
+            el("div", { class: "prop-acciones" }, [el("span", { class: "estado", text: "Párrafo propuesto" }),
+              el("button", { class: "btn small primary", type: "button", text: "Incorporar párrafo", onclick: () => {
+                inf.bloques.push({ uid: uid(), libre: true, seccion: "pm", propuesta_pm: p.id, conResumen: !!p.resumen,
+                  parrafo: { texto: p.parrafo, incluir: true }, resumen: { texto: p.resumen || "", incluir: !!p.resumen } });
+                saveInforme();
+                renderInformePanel();
+              } })]),
+            el("div", { class: "prop-txt inf-txt" }, parrafoHtml(p.parrafo)),
+            p.resumen ? el("p", { class: "ayuda", text: "Incluye su viñeta para el resumen (página 1); se edita después de incorporarlo." }) : null,
+          ]),
+        ]));
+      }
+    }
   }
 
   function nuevoParrafo(pm) {
