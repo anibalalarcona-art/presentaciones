@@ -167,6 +167,8 @@ def informe_bundle():
         "table_style": {p.stem: informe_table_style(p.stem) for p in sorted((INF / "tables").glob("*.xml"))},
         "fondos": {p.stem: "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
                    for p in sorted(INF.glob("fondo_*.png"))},
+        "imagenes": {p.stem: "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
+                     for p in sorted(INF.glob("*.jpeg"))},
     }
 
 

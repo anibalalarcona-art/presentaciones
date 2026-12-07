@@ -804,8 +804,9 @@
 
   /**
    * Reporte de Inflación (formato vertical del informe de octubre 2026).
-   * inf: {titulo, paginas: [{tipo: "A"|"B"|"C", resumen: [markup], texto: [markup],
-   *       caja_texto, objetos: [{spec, caja, tarjeta, rotulo}]}]}
+   * inf: {titulo, paginas: [{tipo: "A"|"B"|"C"|"PM", resumen: [markup], texto: [markup],
+   *       caja_texto, objetos: [{spec, caja, tarjeta, rotulo}], imagen?}]}
+   * "PM" es la última página, "Política Monetaria", con la foto (imagen) si no lleva gráficos.
    * La paginación (qué texto y qué objetos van en cada página) la decide la
    * página web (app.js), igual que su vista previa.
    */
@@ -814,7 +815,7 @@
     STYLE = templates.style;
     const I = STYLE.informe, T = templates.informe;
     const zip = await JSZip.loadAsync(T.base_pptx, { base64: true });
-    const put = (name, data) => zip.file(name, data, { createFolders: false });
+    const put = (name, data, o) => zip.file(name, data, Object.assign({ createFolders: false }, o || {}));
     const pres = parse(await zip.file("ppt/presentation.xml").async("string"));
     const presRels = parse(await zip.file("ppt/_rels/presentation.xml.rels").async("string"));
     const types = parse(await zip.file("[Content_Types].xml").async("string"));
@@ -858,16 +859,41 @@
           const ppr = '<a:pPr algn="just"><a:buClr><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:buClr></a:pPr>';
           shapes.push(cuadroTexto(id++, '<p:ph type="body" idx="19"/>', I.A.resumen, pg.resumen.map((m) => parrafoXml(m, ppr))));
         }
+      } else if (pg.tipo === "PM") {
+        // "Política Monetaria": como la 3ª página del informe original (título del layout
+        // "Texto + img", 14 pt, la primera palabra en negrita, centrado en su caja)
+        const [t1, t2] = I.PM.titulo_texto;
+        shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Título"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
+          `<p:spPr/><p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:r><a:rPr lang="es-CL" dirty="0"/><a:t xml:space="preserve">${esc(t1)}</a:t></a:r>` +
+          `<a:r><a:rPr lang="es-CL" b="0" dirty="0"/><a:t>${esc(t2)}</a:t></a:r></a:p></p:txBody></p:sp>`);
       } else {
         shapes.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Título"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
           `<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p>${tituloRuns(null)}</a:p></p:txBody></p:sp>`);
       }
       if ((pg.texto || []).length) {
-        const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
-        const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';
-        shapes.push(cuadroTexto(id++, ph, pg.caja_texto, pg.texto.map((m) => parrafoXml(m, ppr, sz))));
+        if (pg.tipo === "PM") {  // columna izquierda: 9,5 pt (del layout), justificado, como el original
+          shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="half" idx="2"/>', pg.caja_texto,
+            pg.texto.map((m) => parrafoXml(m, '<a:pPr algn="just"/>'))));
+        } else {
+          const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
+          const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';
+          shapes.push(cuadroTexto(id++, ph, pg.caja_texto, pg.texto.map((m) => parrafoXml(m, ppr, sz))));
+        }
       }
       const rels = [["rId1", REL.layout, layout]];
+      if (pg.imagen) {  // foto del Banco Central en el marcador de imagen del layout (recortada como en el original)
+        const datos = T.imagenes && T.imagenes[pg.imagen];
+        if (!datos) throw new BuildError(`Falta la imagen "${pg.imagen}" de la plantilla del informe.`);
+        const media = `ppt/media/${pg.imagen}.jpeg`;
+        if (!zip.file(media)) put(media, datos.replace(/^data:[^,]*,/, ""), { base64: true });
+        const rid = `rId${(pg.objetos || []).length + 2}`;
+        rels.push([rid, REL.image, `../media/${pg.imagen}.jpeg`]);
+        const rc = I.PM.recorte;
+        shapes.push(`<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Imagen" descr="Edificio Banco Central de Chile"/>` +
+          '<p:cNvPicPr><a:picLocks noGrp="1" noChangeAspect="1"/></p:cNvPicPr><p:nvPr><p:ph type="pic" idx="1"/></p:nvPr></p:nvPicPr>' +
+          `<p:blipFill><a:blip r:embed="${rid}"/><a:srcRect l="${rc.l}" r="${rc.r}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+          '<p:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>');
+      }
       (pg.objetos || []).forEach((o, k) => {
         const spec = o.spec;
         const grupo = { titulo: o.rotulo || spec.title || "", fuente: spec.source || "", items: [],

@@ -82,8 +82,8 @@ INFORME = {
     # todas las figuras con la misma tipografía (pt): la de la tabla y la Fig. 1
     # del informe original (rótulo "Fig. n: ..." en negrita, ejes y leyenda)
     "grafico": {"sz": 7, "titulo_sz": 7},
-    "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto"},
-    "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2"},
+    "layouts": {"A": "Texto + 2 objetos", "B": "Texto-img-objetos", "C": "Texto + objeto", "PM": "Texto + img"},
+    "fondos": {"A": "fondo_1", "B": "fondo_4", "C": "fondo_2", "PM": "fondo_6"},
     "A": {
         "titulo": [686496, 321407, 3423491, 465106],
         "resumen": [575402, 786513, 5756293, 1756954],
@@ -103,6 +103,22 @@ INFORME = {
         "texto": [575402, 847725, 5707197, 4100000],
         "objetos": [[575402, 5100000, 5707197, 3300000]],
         "texto_sin_objetos": [575402, 847725, 5707197, 7700000],
+    },
+    # última página, "Política Monetaria" (layout "Texto + img" del informe original): título
+    # "Política Monetaria" (14 pt, centrado en su caja), texto en la columna izquierda y la
+    # foto del Banco Central a la derecha (recortada 32,287% a cada lado, como en el original).
+    # Si la sección lleva gráficos, van en el lugar de la foto (hasta 2, uno bajo el otro).
+    "PM": {
+        "titulo": [612441, 837398, 2071824, 1636295],
+        "titulo_texto": ["Política ", "Monetaria"],
+        # en el original el recuadro mide 5.793.317 de alto, pero su texto lo sobrepasa
+        # (llega a ~7,95 M EMU): se alarga hasta 8,4 M (sobre el pie de página, 8,73 M)
+        # para que el mismo texto quepa y se mida sin aviso
+        "texto": [612441, 2032000, 2071823, 6368000],
+        "imagen": [2993457, 1694046, 3252101, 6120690],
+        "recorte": {"l": 32287, "r": 32287},
+        "objetos": [[[2993457, 2032000, 3252101, 3000000]],
+                    [[2993457, 1694046, 3252101, 2960000], [2993457, 4854736, 3252101, 2960000]]],
     },
     # texto del cuerpo: Inter 9,5 pt, interlineado 90 %, 7,5 pt antes de cada párrafo
     "texto": {"sz": 950, "espacio_antes": 750, "interlineado": 0.9, "margen": [91440, 45720]},

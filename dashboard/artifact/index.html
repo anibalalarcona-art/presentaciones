@@ -208,6 +208,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 @media (max-width:980px){.inf-layout{grid-template-columns:minmax(0,1fr)}.inf-editor{position:static;max-height:none}}
 .ayuda{font-size:12px;color:var(--muted);margin:0}
 .aviso{font-size:13px;background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;margin:0}
+.pm-sec{border-top:1px solid var(--line);margin-top:6px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.pm-sec h3{margin:0;font-size:15px}
+.pm-sec h3 .muted,.inf-editor h3 .muted{font-weight:400;font-size:13px}
+.bloque .field.sec{flex-direction:row;align-items:center;gap:8px}
+.bloque select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:13px;background:var(--card);color:inherit}
 .bloque input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
 
 /* ---- lámina Valtin (vista previa): 960 x 540 "puntos", escalada ---- */
@@ -331,6 +336,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div id="inf-bloques" class="slides"></div>
     <p id="inf-empty" class="muted center">El informe está vacío. Las figuras van en el orden de la lista: las dos primeras en la página 1, junto al resumen.</p>
     <button id="btn-inf-libre" class="btn ghost small" type="button">+ Párrafo sin gráfico</button>
+    <div class="pm-sec">
+      <h3>Política Monetaria <span class="muted">(última página)</span></h3>
+      <p class="ayuda">Como en el informe original: el texto en la columna izquierda y la foto del Banco Central a la derecha. Escribe párrafos aunque no haya gráfico; un gráfico pasado a esta sección (selector <b>Sección</b>) va en el lugar de la foto (hasta 2).</p>
+      <div id="inf-bloques-pm" class="slides"></div>
+      <button id="btn-inf-pm" class="btn ghost small" type="button">+ Párrafo de Política Monetaria</button>
+    </div>
     <div class="deck-actions">
       <button id="btn-build-inf" class="btn primary wide" type="button">Generar informe (PowerPoint)</button>
       <button id="btn-xlsx-inf" class="btn ghost wide" type="button" title="Las figuras y tablas del informe, con sus datos, en un Excel (una hoja por figura)">Descargar Excel de gráficos</button>
@@ -367,6 +378,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <h3>Párrafos propuestos</h3>
       <p class="ayuda">Un párrafo por gráfico. Incorpóralo o quítalo con su botón; la vista previa se actualiza al lado.</p>
       <div id="vi-bloques" class="slides"></div>
+      <h3>Política Monetaria <span class="muted">(última página)</span></h3>
+      <div id="vi-bloques-pm" class="slides"></div>
+      <button id="btn-vi-pm" class="btn ghost small" type="button">+ Párrafo de Política Monetaria</button>
     </aside>
     <div id="inf-pages" class="pages"></div>
   </div>

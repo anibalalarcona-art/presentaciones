@@ -957,26 +957,29 @@
   }
 
   /** Bloques con su spec, numeración (Figura / Tabla) y textos finales. */
+  const esPM = (b) => b.seccion === "pm";
   function resolverInforme() {
     let nf_ = 0, nt = 0;
-    const items = state.informe.bloques.map((b) => {
-      if (b.libre) return { b, spec: null, ref: "", rotulo: "" };
+    // la sección "Política Monetaria" es la última página: sus figuras se numeran después
+    const orden = state.informe.bloques.filter((b) => !esPM(b)).concat(state.informe.bloques.filter(esPM));
+    const items = orden.map((b) => {
+      if (b.libre) return { b, spec: null, ref: "", rotulo: "", pm: esPM(b) };
       let spec;
-      try { spec = clone(specFor(b.chart_id, b.params)); } catch (e) { return { b, spec: null, error: e.message, ref: "", rotulo: "" }; }
+      try { spec = clone(specFor(b.chart_id, b.params)); } catch (e) { return { b, spec: null, error: e.message, ref: "", rotulo: "", pm: esPM(b) }; }
       spec.id = b.chart_id;
       spec.nombre = def(b.chart_id).nombre;
       const tabla = spec.kind === "table";
       const n = tabla ? ++nt : ++nf_;
       const titulo = (b.titulo || "").trim() || spec.titulo_informe || [spec.title, spec.subtitle].filter(Boolean).join(" ");
-      return { b, spec, tabla, n, ref: tabla ? `(Tabla ${n})` : `(Figura ${n})`, rotulo: `${tabla ? "Tabla" : "Fig."} ${n}: ${titulo}` };
+      return { b, spec, tabla, n, ref: tabla ? `(Tabla ${n})` : `(Figura ${n})`, rotulo: `${tabla ? "Tabla" : "Fig."} ${n}: ${titulo}`, pm: esPM(b) };
     });
     const propuesta = (it, k) => (it.spec && it.spec.informe ? it.spec.informe[k] : "") || "";
     const textoDe = (it, k) => (it.b[k].texto !== null && it.b[k].texto !== undefined ? it.b[k].texto : propuesta(it, k));
-    const parrafos = items.filter((it) => it.b.parrafo.incluir && textoDe(it, "parrafo").trim())
+    const parrafosDe = (pm) => items.filter((it) => it.pm === pm && it.b.parrafo.incluir && textoDe(it, "parrafo").trim())
       .map((it) => textoDe(it, "parrafo").replace(/\s*\{ref\}/g, it.ref ? " " + it.ref : "").trim());
     const resumen = items.filter((it) => it.b.resumen.incluir && textoDe(it, "resumen").trim())
       .map((it) => textoDe(it, "resumen").replace(/\s*\{ref\}/g, "").trim());
-    return { items, parrafos, resumen, propuesta, textoDe };
+    return { items, parrafos: parrafosDe(false), parrafosPM: parrafosDe(true), resumen, propuesta, textoDe };
   }
 
   /* -- medición del texto con la tipografía del informe (Inter 9,5 pt), igual que en la vista previa -- */
@@ -1001,11 +1004,12 @@
   }
   const cabeTexto = (parrafos, caja, vinetas) => altoTexto(parrafos, caja[2], vinetas) <= (caja[3] - 2 * 45720) * 0.97;
 
-  /** Páginas del informe: A (resumen + 2 objetos + texto), B (texto + 2 objetos), C (1 objeto o sólo texto). */
+  /** Páginas del informe: A (resumen + 2 objetos + texto), B (texto + 2 objetos), C (1 objeto o sólo texto)
+   *  y, al final, PM ("Política Monetaria", si la sección tiene texto o gráficos). */
   function paginarInforme() {
     const I = STYLE().informe;
     const r = resolverInforme();
-    const objetos = r.items.filter((it) => it.spec);
+    const objetos = r.items.filter((it) => it.spec && !it.pm);
     const avisos = [];
     const obj = (it, caja, tarjeta) => ({ spec: it.spec, caja, tarjeta: !!tarjeta, rotulo: it.rotulo });
     const A = { tipo: "A", resumen: r.resumen, texto: [], objetos: [] };
@@ -1036,9 +1040,20 @@
       while (cola.length && cabeTexto(pg.texto.concat(cola[0]), pg.caja_texto)) pg.texto.push(cola.shift());
       paginas.push(pg);
     }
+    // última página: Política Monetaria (texto a la izquierda; a la derecha la foto o hasta 2 gráficos)
+    const objPM = r.items.filter((it) => it.spec && it.pm);
+    if (r.parrafosPM.length || objPM.length) {
+      const n = Math.min(objPM.length, 2);
+      const pm = { tipo: "PM", texto: r.parrafosPM, caja_texto: I.PM.texto,
+        objetos: n ? objPM.slice(0, n).map((it, k) => obj(it, I.PM.objetos[n - 1][k])) : [],
+        imagen: n ? null : "politica_monetaria" };
+      paginas.push(pm);
+      if (objPM.length > 2) avisos.push("La página de Política Monetaria admite hasta 2 gráficos: los demás no se incluyen.");
+      if (pm.texto.length && !cabeTexto(pm.texto, pm.caja_texto)) avisos.push("El texto de Política Monetaria no cabe en su columna: acórtalo o quita algún párrafo.");
+    }
     if (r.resumen.length && !cabeTexto(r.resumen, I.A.resumen, true)) avisos.push("El resumen no cabe en su recuadro de la página 1: acorta o quita alguna viñeta.");
     for (const pg of paginas) {
-      if (pg.texto.length === 1 && !cabeTexto(pg.texto, pg.caja_texto)) avisos.push("Hay un párrafo más largo que el espacio de su página: conviene dividirlo.");
+      if (pg.tipo !== "PM" && pg.texto.length === 1 && !cabeTexto(pg.texto, pg.caja_texto)) avisos.push("Hay un párrafo más largo que el espacio de su página: conviene dividirlo.");
     }
     const errores = r.items.filter((it) => it.error);
     if (errores.length) avisos.push(`${errores.length} gráfico(s) del informe no tienen datos con sus parámetros y no se incluyen.`);
@@ -1090,8 +1105,15 @@
     const defs = [];
     const tit = I[pg.tipo].titulo;
     const sz = pg.tipo === "A" ? I.titulo.sz_A / 100 : 14;
+    const [t1, t2] = pg.tipo === "PM" ? I.PM.titulo_texto : [I.titulo.negrita, tituloInforme()];
     pgEl.append(el("div", { class: "pg-t pg-title", style: `${posi(tit)};font-size:${(sz * 4) / 3}px` },
-      [el("b", { text: I.titulo.negrita }), el("span", { text: tituloInforme() })]));
+      [el("b", { text: t1 }), el("span", { text: t2 })]));
+    if (pg.imagen) {  // foto recortada a los lados (srcRect) y estirada a la caja, como en PowerPoint
+      const c = I.PM.imagen, rc = I.PM.recorte;
+      const visible = 1 - (rc.l + rc.r) / 100000;
+      const img = el("img", { src: T.imagenes[pg.imagen], alt: "", style: `position:absolute;top:0;height:100%;width:${(100 / visible).toFixed(3)}%;left:${(-(rc.l / 100000) / visible * 100).toFixed(3)}%;max-width:none` });
+      pgEl.append(el("div", { class: "pg-img", style: `${posi(c)};position:absolute;overflow:hidden` }, img));
+    }
     if (pg.tipo === "A" && pg.resumen.length) {
       const caja = I.A.resumen;
       const d = el("div", { class: "inf-txt", style: posi(caja) }, pg.resumen.map((x) => parrafoHtml(x, true)));
@@ -1142,6 +1164,7 @@
 
   function renderVistaInforme() {
     renderBloques($("vi-bloques"));
+    renderBloques($("vi-bloques-pm"), true);
     $("vi-editor").hidden = !state.informe.bloques.length;
     renderPaginasInforme();
   }
@@ -1152,6 +1175,8 @@
    * acompaña al párrafo salvo que se desmarque; ambos textos se editan en
    * "Editar texto" y "Restaurar propuesta" vuelve a la redacción sugerida.
    */
+  // viñeta en el resumen: por defecto sí para los gráficos y no para los párrafos sin gráfico
+  const conResumen = (b) => (b.libre ? b.conResumen === true : b.conResumen !== false);
   function propuestaUI(it, r) {
     const b = it.b;
     const on = !!b.parrafo.incluir;
@@ -1168,23 +1193,23 @@
       "aria-pressed": on ? "true" : "false",
       onclick: () => {
         b.parrafo.incluir = !b.parrafo.incluir;
-        b.resumen.incluir = b.parrafo.incluir && !b.libre && b.conResumen !== false;
+        b.resumen.incluir = b.parrafo.incluir && conResumen(b);
         saveInforme();
         renderInformePanel();
       } });
     const estado = el("span", { class: "estado", text: on ? "✓ Incorporado al informe" : (b.libre ? "Sin incorporar" : "Párrafo propuesto") });
     const acciones = el("div", { class: "prop-acciones" }, [estado, accion]);
     caja.append(acciones, vista);
-    if (!b.libre) {
+    {
       const chk = el("input", { type: "checkbox" });
-      chk.checked = b.conResumen !== false;
+      chk.checked = conResumen(b);
       chk.addEventListener("change", () => {
         b.conResumen = chk.checked;
         b.resumen.incluir = !!b.parrafo.incluir && chk.checked;
         saveInforme();
-        refrescarInforme();
+        if (b.libre) renderInformePanel(); else refrescarInforme();
       });
-      caja.append(el("label", { class: "prop-chk" }, [chk, el("span", { text: "Incluir también su viñeta en el resumen (página 1)" })]));
+      caja.append(el("label", { class: "prop-chk" }, [chk, el("span", { text: b.libre ? "Incluir también una viñeta en el resumen (página 1)" : "Incluir también su viñeta en el resumen (página 1)" })]));
     }
     // edición de los textos
     const editor = (k, etiqueta) => {
@@ -1197,7 +1222,7 @@
       return el("div", { class: "prop-campo" }, [el("div", { class: "prop-head" }, [el("span", { text: etiqueta }), restaurar]), ta]);
     };
     const campos = [editor("parrafo", "Párrafo")];
-    if (!b.libre) campos.push(editor("resumen", "Viñeta del resumen"));
+    if (!b.libre || conResumen(b)) campos.push(editor("resumen", "Viñeta del resumen"));
     campos.push(el("p", { class: "ayuda", text: "**negrita**, *cursiva*; {ref} se reemplaza por la referencia (Figura N / Tabla N)." }));
     const det = el("details", { class: "prop-edit" }, [el("summary", { text: b.libre ? "Escribir el texto" : "Editar texto" }), ...campos]);
     if (b.libre && !r.textoDe(it, "parrafo").trim()) det.open = true;
@@ -1223,26 +1248,39 @@
     if (!inf.bloques.length) { $("inf-count").textContent = ""; $("n-inf").textContent = ""; }
     $("btn-ver-inf").disabled = !inf.bloques.length;
     renderBloques($("inf-bloques"));
+    renderBloques($("inf-bloques-pm"), true);
     if (state.vista === "inf") {
       renderBloques($("vi-bloques"));
+      renderBloques($("vi-bloques-pm"), true);
       $("vi-editor").hidden = !inf.bloques.length;
     }
     refrescarInforme();
   }
 
-  /** Lista de gráficos del informe con su título y su párrafo propuesto (panel y vista del informe). */
-  function renderBloques(host) {
+  /** Lista de gráficos del informe con su título y su párrafo propuesto (panel y vista del informe),
+   *  de una sección: la de inflación (pm = false) o la de Política Monetaria (última página). */
+  function renderBloques(host, pm) {
     const inf = state.informe;
     const r = resolverInforme();
-    host.replaceChildren(...r.items.map((it, i) => {
+    const mover = (b, d) => {  // sube o baja dentro de su sección
+      const idx = inf.bloques.map((x, k) => (esPM(x) === esPM(b) ? k : -1)).filter((k) => k >= 0);
+      const p = idx.indexOf(inf.bloques.indexOf(b));
+      const q = p + d;
+      if (q < 0 || q >= idx.length) return;
+      const a = idx[p], c = idx[q];
+      [inf.bloques[a], inf.bloques[c]] = [inf.bloques[c], inf.bloques[a]];
+      saveInforme();
+      renderInformePanel();
+    };
+    host.replaceChildren(...r.items.filter((it) => it.pm === !!pm).map((it) => {
       const b = it.b;
       const tools = el("span", { class: "slide-tools" }, [
-        el("button", { class: "icon", type: "button", title: "Subir", "aria-label": "Subir", text: "↑", onclick: () => { if (move(inf.bloques, i, -1)) { saveInforme(); renderInformePanel(); } } }),
-        el("button", { class: "icon", type: "button", title: "Bajar", "aria-label": "Bajar", text: "↓", onclick: () => { if (move(inf.bloques, i, 1)) { saveInforme(); renderInformePanel(); } } }),
-        el("button", { class: "icon", type: "button", title: "Eliminar del informe (gráfico y texto)", "aria-label": "Eliminar del informe", text: "✕", onclick: () => { inf.bloques.splice(i, 1); saveInforme(); renderInformePanel(); } }),
+        el("button", { class: "icon", type: "button", title: "Subir", "aria-label": "Subir", text: "↑", onclick: () => mover(b, -1) }),
+        el("button", { class: "icon", type: "button", title: "Bajar", "aria-label": "Bajar", text: "↓", onclick: () => mover(b, 1) }),
+        el("button", { class: "icon", type: "button", title: "Eliminar del informe (gráfico y texto)", "aria-label": "Eliminar del informe", text: "✕", onclick: () => { inf.bloques.splice(inf.bloques.indexOf(b), 1); saveInforme(); renderInformePanel(); } }),
       ]);
       const pdesc = b.libre ? "" : paramSummary(b.chart_id, b.params);
-      const nombre = b.libre ? "Párrafo sin gráfico" : `${def(b.chart_id).nombre}${pdesc ? ` (${pdesc})` : ""}`;
+      const nombre = b.libre ? (it.pm ? "Párrafo de Política Monetaria" : "Párrafo sin gráfico") : `${def(b.chart_id).nombre}${pdesc ? ` (${pdesc})` : ""}`;
       const hijos = [el("div", { class: "bloque-head" }, [
         it.ref ? el("b", { text: it.ref.replace(/[()]/g, "") }) : null,
         el("span", { class: "nombre", text: nombre }), tools])];
@@ -1252,9 +1290,27 @@
         tin.addEventListener("input", () => { b.titulo = tin.value; saveInforme(); refrescarInforme(); });
         hijos.push(el("label", { class: "field" }, [el("span", { text: `Título en el informe (${it.tabla ? "Tabla" : "Fig."} ${it.n}: …)` }), tin]));
       }
+      const sec = el("select", { "aria-label": "Sección del informe" }, [
+        el("option", { value: "ipc", text: "Inflación" }),
+        el("option", { value: "pm", text: "Política Monetaria (última página)" })]);
+      sec.value = it.pm ? "pm" : "ipc";
+      sec.addEventListener("change", () => {
+        if (sec.value === "pm") b.seccion = "pm"; else delete b.seccion;
+        saveInforme();
+        renderInformePanel();
+      });
+      hijos.push(el("label", { class: "field sec" }, [el("span", { text: "Sección" }), sec]));
       hijos.push(propuestaUI(it, r));
       return el("div", { class: "bloque" + (b.parrafo.incluir ? " incluido" : "") }, hijos);
     }));
+  }
+
+  function nuevoParrafo(pm) {
+    const b = { uid: uid(), libre: true, parrafo: { texto: "", incluir: true }, resumen: { texto: "", incluir: false } };
+    if (pm) b.seccion = "pm";
+    state.informe.bloques.push(b);
+    saveInforme();
+    renderInformePanel();
   }
 
   /** Genera un archivo con el botón deshabilitado mientras tanto y lo guarda. */
@@ -1447,11 +1503,9 @@
     $("btn-clear-inf").addEventListener("click", vaciarInforme);
     $("btn-clear-inf-2").addEventListener("click", vaciarInforme);
     $("btn-clear-2").addEventListener("click", vaciarPresentacion);
-    $("btn-inf-libre").addEventListener("click", () => {
-      state.informe.bloques.push({ uid: uid(), libre: true, parrafo: { texto: "", incluir: true }, resumen: { texto: "", incluir: false } });
-      saveInforme();
-      renderInformePanel();
-    });
+    $("btn-inf-libre").addEventListener("click", () => nuevoParrafo(false));
+    $("btn-inf-pm").addEventListener("click", () => nuevoParrafo(true));
+    $("btn-vi-pm").addEventListener("click", () => nuevoParrafo(true));
     $("inf-titulo").addEventListener("input", (e) => { state.informe.titulo = e.target.value; saveInforme(); $("inf-archivo").placeholder = `Reporte ${tituloInforme()}`; });
     $("inf-archivo").addEventListener("input", (e) => { state.informe.file_name = e.target.value; saveInforme(); });
     $("btn-nuevo-tema").addEventListener("click", () => { crearTema($("nt-nav").value); $("nt-nav").value = ""; });

@@ -579,6 +579,7 @@ def informe_templates(deck):
         (out / "tables" / f"{tid}.xml").write_bytes(etree.tostring(el, encoding="UTF-8"))
         print(f"informe table {tid}")
     (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    foto_politica_monetaria(deck, out)
 
     # base del informe: el mismo archivo sin páginas (masters, layouts y tema)
     _, _, prs, _ = deck(INFORME)
@@ -588,6 +589,19 @@ def informe_templates(deck):
         sld_id_lst.remove(sld_id)
     prs.save(str(out / "base.pptx"))
     print("informe base  templates/informe/base.pptx")
+
+
+def foto_politica_monetaria(deck, out):
+    """Foto del Banco Central de la página "Política Monetaria" (3ª del informe original)."""
+    z, zip_slide_parts, _, slides = deck(INFORME)
+    for i, sl in enumerate(slides):
+        for shp in sl.shapes:
+            blip = shp._element.find(".//a:blip", NS)
+            if shp._element.tag.endswith("}pic") and shp.is_placeholder and blip is not None:
+                rid = blip.get(f"{{{NS['r']}}}embed")
+                (out / "politica_monetaria.jpeg").write_bytes(z.read(rel_by_id(z, zip_slide_parts[i], rid)))
+                print(f"informe foto  templates/informe/politica_monetaria.jpeg <- página {i + 1}")
+                return
 
 
 if __name__ == "__main__":

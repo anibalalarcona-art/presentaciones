@@ -215,6 +215,32 @@ aquí (ya no en Inflación ni en Energía), para no duplicarlos.
 - **IPC sin volátiles** (`G073.IPCSV.VAR/V12.2023.M`) y **EEE del mes**
   (`F089.IPC.VAR.11.M`): se usan solo en la redacción.
 
+### Política Monetaria (última página)
+
+Réplica de la 3ª página del informe original (layout "Texto + img"):
+
+- Título "**Política** Monetaria" (14 pt, azul 06269B, centrado en su caja).
+- Texto en la columna izquierda: 9,5 pt del layout, justificado, primera
+  oración en negrita.
+- A la derecha, la foto del Banco Central del original
+  (`templates/informe/politica_monetaria.jpeg`), en el marcador de imagen del
+  layout y con el mismo recorte (32,287% a cada lado).
+- El recuadro de texto se alargó de 5,79 a 6,37 M EMU (llega a 8,4 M, sobre
+  el pie). En el original el texto ya sobrepasaba su recuadro; así el mismo
+  texto cabe y la vista previa lo mide sin aviso. Visualmente no cambia nada:
+  el recuadro no tiene borde ni relleno.
+- La página se agrega sólo si la sección tiene algún párrafo incorporado o
+  algún gráfico.
+- Se escribe con **+ Párrafo de Política Monetaria**: son párrafos sin
+  gráfico, que pueden llevar una viñeta en el resumen de la página 1 (va al
+  final del resumen, como en el original).
+- Cualquier gráfico o párrafo se puede pasar a esta sección con el selector
+  **Sección**:
+  - el gráfico va en el lugar de la foto (hasta 2, uno bajo el otro);
+  - sus figuras se numeran después de las de inflación.
+- Si el texto no cabe en la columna, aparece un aviso.
+- Fondo de la vista previa: `fondo_6.png` (`render_fondos.py`).
+
 ### Párrafos propuestos
 
 Para cada gráfico agregado al informe se propone un párrafo y una viñeta de
