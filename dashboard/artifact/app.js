@@ -1325,6 +1325,42 @@
     }
   }
 
+  /* -- informes terminados que vienen en los datos (data/manual/informes.json) -- */
+  const guardados = () => state.bundle.informes_guardados || [];
+  const versionDe = (g) => `${g.id}@${g.fecha || ""}`;
+  function renderInformesGuardados() {
+    const lista = guardados();
+    $("inf-guardados-row").hidden = !lista.length;
+    $("inf-guardado").replaceChildren(el("option", { value: "", text: "Informes guardados…" }),
+      ...lista.map((g) => el("option", { value: g.id, text: g.nombre || g.id })));
+  }
+  function abrirGuardado(g) {
+    state.informe = clone(g.informe);
+    state.informe.bloques = (state.informe.bloques || []).filter((b) => b.libre || def(b.chart_id))
+      .map((b) => ({ ...b, uid: uid() }));
+    saveInforme();
+    savePref("valtin.informe.version", versionDe(g));
+    renderInformePanel();
+    if (state.vista === "inf") renderVistaInforme();
+  }
+  function abrirInformeGuardado() {
+    const g = guardados().find((x) => x.id === $("inf-guardado").value);
+    if (!g) return toast("Elige un informe guardado.", true);
+    const abrir = () => { abrirGuardado(g); toast(`Abierto: ${g.nombre || g.id}`); };
+    if (state.informe.bloques.length) askConfirm(`¿Abrir "${g.nombre || g.id}"? Reemplaza el informe que estás editando.`, abrir);
+    else abrir();
+  }
+  /** La primera vez que llega una versión nueva de un informe guardado, se abre en el editor. */
+  function cargarUltimoGuardado() {
+    const lista = guardados();
+    if (!lista.length) return;
+    const g = lista.slice().sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).pop();
+    if (loadPref("valtin.informe.version") === versionDe(g)) return;
+    abrirGuardado(g);
+    setDoc("inf");
+    toast(`Se abrió en el editor: ${g.nombre || g.id}.`);
+  }
+
   function nuevoParrafo(pm) {
     const b = { uid: uid(), libre: true, parrafo: { texto: "", incluir: true }, resumen: { texto: "", incluir: false } };
     if (pm) b.seccion = "pm";
@@ -1533,6 +1569,7 @@
     $("btn-preset-save").addEventListener("click", savePreset);
     $("btn-preset-load").addEventListener("click", loadPreset);
     $("btn-preset-del").addEventListener("click", deletePreset);
+    $("btn-inf-abrir").addEventListener("click", abrirInformeGuardado);
 
     try {
       // versión de un solo archivo: los datos vienen incrustados en la página
@@ -1556,6 +1593,8 @@
     renderDeck();
     setDoc(state.doc === "inf" ? "inf" : "pres");
     setVista("graficos");
+    renderInformesGuardados();
+    cargarUltimoGuardado();
     renderInformePanel();
     // la paginación del informe se mide con su tipografía (Inter): se rehace cuando termina de cargar
     if (document.fonts && document.fonts.load) {

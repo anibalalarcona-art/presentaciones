@@ -287,6 +287,21 @@ Cómo se arma cada texto:
     mencionar el desempleo.
   - Tras la sorpresa del IPC, el mercado empezaría a asignar mayor
     probabilidad a un alza de 25 pb.
+- **Informes guardados** (`data/manual/informes.json`): informes terminados
+  con sus bloques (gráfico y parámetros, título, párrafo, viñeta y sección),
+  en el mismo formato del editor. Van en el bundle (`informes_guardados`) y
+  se abren con el selector "Informes guardados" del panel del informe (pide
+  confirmar si reemplaza lo que se está editando). Una versión nueva
+  (`id@fecha`) se abre sola en el editor la primera vez que se carga el
+  dashboard. Las referencias "(Tabla n)"/"(Figura n)" se guardan como `{ref}`
+  y las negritas y cursivas como `**`/`*`.
+  - Informe IPC Noviembre 2026: versión final del usuario (pptx del 7-dic),
+    texto idéntico. Tabla 1, Fig. 1 (volátiles/SV con título "IPC total"),
+    Fig. 2 (combustibles, este año), párrafo MEPCO sin gráfico, Fig. 3
+    (forwards 7-dic vs 6-nov y 27-feb) y 3 párrafos de Política Monetaria.
+    El texto de la página 2 y de Política Monetaria excede sus cajas (también
+    en el pptx del usuario), así que el dashboard lo reparte en 4 páginas y
+    lo advierte.
 - **Título de la página 1**: caja más ancha que la del layout (4,65 M EMU,
   termina antes del logo) y sin ajuste de línea, para que "Reporte Inflación
   Noviembre 2026" quede en una línea.

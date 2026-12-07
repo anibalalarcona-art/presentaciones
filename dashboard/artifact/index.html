@@ -329,6 +329,10 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <span id="inf-count" class="muted"></span>
       <button id="btn-ver-inf" class="btn ghost small" type="button">Vista previa</button>
     </div>
+    <div class="row presets" id="inf-guardados-row" hidden>
+      <select id="inf-guardado" aria-label="Informes guardados"><option value="">Informes guardados…</option></select>
+      <button id="btn-inf-abrir" class="btn ghost small" type="button">Abrir</button>
+    </div>
     <label class="field"><span>Título del informe</span><input id="inf-titulo" type="text"></label>
     <label class="field"><span>Nombre del archivo</span><input id="inf-archivo" type="text"></label>
     <p class="ayuda">Agrega gráficos con <b>+ Informe</b>. Cada uno trae un <b>párrafo propuesto</b> en el estilo del informe: <b>Incorporar párrafo</b> lo lleva al texto (con su viñeta en el resumen) y <b>Quitar párrafo</b> lo saca. "Editar texto" permite ajustarlo.</p>

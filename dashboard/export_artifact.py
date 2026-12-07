@@ -246,6 +246,8 @@ def main():
         "informe_titulo": titulo_informe(specs),
         # párrafos propuestos para la página de Política Monetaria (data/manual/politica_monetaria.json)
         "informe_pm": manual.load("politica_monetaria", []) or [],
+        # informes terminados (data/manual/informes.json): se abren en el editor con "Informes guardados"
+        "informes_guardados": manual.load("informes", []) or [],
         "templates": {
             "informe": informe_bundle(),
             "base_pptx": base64.b64encode((TEMPLATES / "valtin_base.pptx").read_bytes()).decode(),

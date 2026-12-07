@@ -1,0 +1,136 @@
+{
+ "actualizado": "2026-12-07T16:45:35",
+ "datos": [
+  {
+   "fecha": "2026-12-07",
+   "id": "informe-ipc-noviembre-2026",
+   "informe": {
+    "bloques": [
+     {
+      "chart_id": "inf_tabla_ipc",
+      "params": {},
+      "parrafo": {
+       "incluir": true,
+       "texto": "**IPC de noviembre se ubicó en 0,6% m/m {ref}, por encima de lo plasmado en *forwards* de UF y lo esperado por la Encuesta de Expectativas Económicas (ambos en 0,4% m/m). Con esto, la inflación interanual se aceleró a 4,8%.** Por su parte, el IPC sin volátiles, la medida de inflación subyacente preferida por el Banco Central, se ubicó en 0,3% m/m, por sobre la mediana histórica para un mes de noviembre (0,2% m/m), en parte por el repunte en precios de bienes luego del *Cyber Monday* de octubre. Con ello, su variación anual subió a 3,4%. **Para diciembre el mercado proyecta una inflación en torno a -0,2% m/m (4,8% a/a)**, donde Alimentos (-0,14 ppts) y Transporte (-0,08 ppts) explicarían la mayor parte del registro. De concretarse esta proyección, se ubicaría muy por sobre la estimación realizada por el Banco Central en septiembre (4,3% a/a)."
+      },
+      "resumen": {
+       "incluir": true,
+       "texto": "**IPC de noviembre se ubicó en 0,6% m/m, por encima de *forwards* de UF y encuestas (todos en 0,4% m/m).** Ítems volátiles explicaron cerca de dos tercios del IPC de noviembre (0,37 ppts)."
+      },
+      "titulo": "",
+      "uid": "nov26-t1"
+     },
+     {
+      "chart_id": "inf_incidencias_sv",
+      "params": {
+       "meses": "13"
+      },
+      "parrafo": {
+       "incluir": true,
+       "texto": "**Relevante nueva incidencia de ítems volátiles {ref}.** Con una contribución de 0,37 ppts, los bienes y servicios volátiles explicaron cerca de dos tercios del IPC del mes. La inflación de este conjunto de productos alcanzó 0,9% m/m, entre las más altas para un mes de noviembre desde 2010, solo superada por 2022 y 2023. Dentro del IPC sin volátiles, los bienes incidieron 0,09 ppts, un repunte frente a octubre (0,01 ppts) tras el *Cyber Monday*, y los servicios 0,11 ppts. En los últimos doce meses, volátiles, bienes SV y servicios SV acumulan incidencias de 2,70, 0,60 y 1,44 ppts, respectivamente, con los volátiles explicando más de 55% de la inflación acumulada en dicho periodo."
+      },
+      "resumen": {
+       "incluir": false,
+       "texto": ""
+      },
+      "titulo": "IPC total (var. %, m/m)",
+      "uid": "nov26-f1"
+     },
+     {
+      "chart_id": "combustibles",
+      "params": {
+       "desde": "inicio_ano"
+      },
+      "parrafo": {
+       "incluir": true,
+       "texto": "**Precios de gasolinas volvieron a caer en diciembre {ref}.** ENAP informó bajas de $34 por litro en las gasolinas, mientras que el diésel no experimentó cambios. Cabe señalar que, en lo que va de 2026, las gasolinas acumulan un alza de $355 por litro y el diésel un alza de $568 por litro, **explicando cerca de 1,1 ppts de inflación en el año.**"
+      },
+      "resumen": {
+       "incluir": true,
+       "texto": "**Ley que puso techo a los precios de combustibles entró en vigencia a mediados de noviembre y limitará alzas hasta principios de abril de 2027.** En lo reciente, ENAP informó bajas de $34 por litro en las gasolinas y nula variación para el diésel."
+      },
+      "titulo": "",
+      "uid": "nov26-f2"
+     },
+     {
+      "conResumen": true,
+      "libre": true,
+      "parrafo": {
+       "incluir": true,
+       "texto": "**MEPCO acumula bajas de precios de gasolinas.** Manteniendo constantes los niveles actuales de tipo de cambio ($1.027 por dólar) y de petróleo Brent (US$ 92/bbl), se estima que el MEPCO acumula una caída cercana a $60 para la gasolina de 93 y de $10 para la de 97 octanos. En el caso del diésel, el mecanismo acumularía alzas cercanas a $100 por litro, las cuales no podría traspasar gracias a la ley que fijó un techo para los precios de combustibles. Con esto, el 23 de diciembre se anunciaría una nueva caída en el precio de la gasolina de 93 octanos (en torno a $34) y algo menos para la de 97 octanos, mientras que el diésel se mantendría sin cambios."
+      },
+      "resumen": {
+       "incluir": true,
+       "texto": "**Mercado proyecta IPC de diciembre en torno a -0,2% m/m.** Dentro de los principales productos, se estima que la incidencia de combustibles (gasolinas y diésel) en el IPC de diciembre sería de -0,14 ppts."
+      },
+      "uid": "nov26-mepco"
+     },
+     {
+      "chart_id": "ipc_forwards",
+      "params": {
+       "comparar": "1m_ref",
+       "desde": "2024-01"
+      },
+      "parrafo": {
+       "incluir": true,
+       "texto": "**Expectativas de inflación en precios *forwards* disminuyeron a 4,9% para diciembre de 2026 {ref}.** Hace un mes, el mercado proyectaba una inflación de 5,0% a/a para diciembre de 2026, la que se ubicó en 4,9% a/a tras el registro de inflación de noviembre. Cabe señalar que se espera que la inflación alcance un *peak* de 5,1% en febrero de 2027, algo menos que lo esperado en noviembre."
+      },
+      "resumen": {
+       "incluir": true,
+       "texto": "**Expectativas de inflación en precios *forwards* disminuyeron a 4,9% para diciembre de 2026.** Se anticipa un *peak* de 5,1% en febrero de 2027, algo menos que lo esperado un mes atrás."
+      },
+      "titulo": "",
+      "uid": "nov26-f3"
+     },
+     {
+      "conResumen": false,
+      "libre": true,
+      "parrafo": {
+       "incluir": true,
+       "texto": "**Mercado mantiene en precios un alza de 25 pb en la TPM en los próximos 3 meses (diciembre o enero), pero posterga la segunda.** Si bien las encuestas continúan proyectando una mantención prolongada, las tasas *swaps* a 3 meses se ubican en 4,64% y a 1 año en 4,81%, consistentes con una TPM en torno a 4,75% hacia el 1T-27 y con una segunda alza recién dentro de los próximos 12 meses, más lejos que a inicios de noviembre."
+      },
+      "resumen": {
+       "incluir": false,
+       "texto": ""
+      },
+      "seccion": "pm",
+      "uid": "nov26-pm1"
+     },
+     {
+      "conResumen": false,
+      "libre": true,
+      "parrafo": {
+       "incluir": true,
+       "texto": "***Breakeven* de inflación a plazos largos retoman la baja.** Tras un repunte transitorio en la segunda mitad de noviembre, cuando llegaron a 3,25%, la inflación implícita a 10 años se redujo a 3,16% al cierre de este informe, por debajo del 3,19% del informe anterior y lejos del máximo de 3,49% de mediados de octubre."
+      },
+      "resumen": {
+       "incluir": false,
+       "texto": ""
+      },
+      "seccion": "pm",
+      "uid": "nov26-pm2"
+     },
+     {
+      "conResumen": true,
+      "libre": true,
+      "parrafo": {
+       "incluir": true,
+       "texto": "**Pese a la sorpresa del IPC de noviembre, estimamos que lo adecuado sería mantener la TPM en 4,5% en la reunión del 15 de diciembre.** Un registro de 0,6% m/m, por sobre lo plasmado en *forwards* y en la EEE, y con un IPC sin volátiles por encima de lo habitual para el mes, podría llevar a que el mercado comience a asignar una mayor probabilidad a un alza de 25 pb, con tasas *swaps* que incorporen con más fuerza un ajuste en el corto plazo. Si bien una rebaja no está en el horizonte, debido a una inflación persistentemente sobre la meta, el principal argumento para subir la tasa, el riesgo de que la depreciación del peso y el encarecimiento de la energía se traspasen a otros precios, debe ponderarse frente a la debilidad de la demanda, que limita el margen de las empresas para traspasar mayores costos a precios. En ese contexto, un alza podría profundizar el ajuste de empresas que ya enfrentan ventas débiles, sin un efecto claro sobre una inflación que hoy se explica principalmente por precios volátiles."
+      },
+      "resumen": {
+       "incluir": true,
+       "texto": "**Pese a la sorpresa del IPC, estimamos que la TPM debería mantenerse en 4,5% en diciembre**, aunque el mercado comenzaría a asignar una mayor probabilidad a un alza de 25 pb."
+      },
+      "seccion": "pm",
+      "uid": "nov26-pm3",
+      "propuesta_pm": "pm-2026-12"
+     }
+    ],
+    "file_name": "Informe IPC Noviembre 2026",
+    "titulo": "Inflación Noviembre 2026"
+   },
+   "nombre": "Informe IPC Noviembre 2026 (versión final)"
+  }
+ ],
+ "origen": "Versión final del usuario (Informe_IPC_Noviembre_2026.pptx, 7-dic-2026)"
+}
