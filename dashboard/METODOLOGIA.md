@@ -157,7 +157,11 @@ publicado):
     ("4-dic-25").
 - **Eje**: parte en el entero bajo el mínimo (como en el informe), no en 0.
 - **Tabla**: los 18 meses siguientes de la última curva (variación m/m y a/a),
-  con diciembre en negrita.
+  con diciembre en negrita. Si el INE publicó un IPC después de la fecha de la
+  curva (p. ej. IPC de noviembre el 7-dic con la curva del 4-dic), ese mes ya
+  no es forward: la tabla parte en el mes siguiente y la variación a/a se
+  encadena desde el IPC efectivo. El gráfico sigue mostrando cada curva desde
+  su propia ancla.
 - **Validación**: la tabla calza con la hoja "FRW" (4,7 / 4,9 / 4,8 …). La
   curva difiere en centésimas por diferencias mínimas del índice.
 
@@ -183,6 +187,11 @@ aquí (ya no en Inflación ni en Energía), para no duplicarlos.
     "Proyección IPC" de la planilla única, u hoja "Tabla 1" del Excel de
     figuras);
   - la última fila es el IPC (efectivo / estimado).
+  - Diciembre 2026: incidencias de la tabla enviada el 7-dic (IPC estimado
+    −0,19; redondeado −0,20), en `data/manual/proyeccion_ipc.json`.
+  - En la redacción, las divisiones que "explican" la proyección son las de
+    mayor incidencia del mismo signo que el total (si el total es negativo, las
+    que más restan).
 - **Fig. 1, IPC total**: barras apiladas con las incidencias de Alimentos,
   Transporte y Resto, más la línea del IPC total (13 o 25 meses).
 - **Fig. 2, bienes sensibles a descuentos masivos**: var. % m/m por año

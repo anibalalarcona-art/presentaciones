@@ -177,7 +177,7 @@ def _texto_tabla(m, inc, var, proy):
         for i, (txt, x) in enumerate(refs):
             c = comparacion(v, x)
             if i and c == comparacion(v, refs[0][1]):
-                partes.append(f"de {txt.replace('lo ', '', 1)} ({nf(x)}% m/m)")
+                partes.append(f"de {txt} ({nf(x)}% m/m)")
             else:
                 partes.append(f"{c} {txt} ({nf(x)}% m/m)")
         comp = ", " + " y ".join(partes)
@@ -204,16 +204,20 @@ def _texto_tabla(m, inc, var, proy):
         mp = add_months(m, 1)
         base = total.get(add_months(mp, -12))
         aa_p = ((total[m] * (1 + proy["total"] / 100)) / base - 1) * 100 if base else None
-        tops = sorted(range(len(DIVISIONES)), key=lambda i: proy["incidencias"][i], reverse=True)[:2]
+        # las divisiones que explican el registro: las de mayor incidencia del mismo signo que el total
+        signo = -1 if proy["total"] < 0 else 1
+        tops = sorted(range(len(DIVISIONES)), key=lambda i: signo * proy["incidencias"][i], reverse=True)[:2]
         quien = " y ".join(f"{CORTO.get(DIVISIONES[i][1], DIVISIONES[i][1])} ({nf(proy['incidencias'][i], 2)} ppts)"
-                           for i in tops if proy["incidencias"][i] > 0.005)
+                           for i in tops if signo * proy["incidencias"][i] > 0.005)
         proy_txt = (f" **Para {mes_txt(mp)} se proyecta una inflación en torno a {nf(proy['total'])}% m/m"
                     + (f" ({nf(aa_p)}% a/a)" if aa_p is not None else "") + "**"
                     + (f", donde {quien} explicarían la mayor parte del registro." if quien else "."))
     top2 = sorted(range(len(DIVISIONES)), key=lambda i: inc[m][i], reverse=True)[:2]
     nombres = [f"{CORTO.get(DIVISIONES[i][1], DIVISIONES[i][1])} ({nf(inc[m][i], 2)} ppts)" for i in top2]
+    share = (inc[m][top2[0]] + inc[m][top2[1]]) / v if v > 0.05 else 0
+    grado = "casi completamente" if share >= 0.85 else "principalmente" if share >= 0.6 else "en parte"  # como en Fig. 1
     resumen = (f"**IPC de {mes_txt(m)} se ubicó en {nf(v)}% m/m{comp}.** El registro del mes se explicó "
-               f"principalmente por la incidencia de {nombres[0]} y {nombres[1]}.")
+               f"{grado} por la incidencia de {nombres[0]} y {nombres[1]}.")
     return {"parrafo": f"**{lead}**{detalle}{proy_txt}", "resumen": resumen}
 
 

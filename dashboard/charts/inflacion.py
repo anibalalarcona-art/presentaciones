@@ -11,6 +11,7 @@ efectivo (o contra el proyectado, si ese mes también era proyección).
 import math
 
 from charts import curvas as cv
+from charts.redaccion import mes_txt
 from charts.util import add_months, d, dia_mes, fecha_txt, mes_label, r
 from sources import series
 
@@ -32,9 +33,13 @@ def _curva(raw):
     return anchor, dict(pts)
 
 
-def trayectoria(ipc, raw):
-    """{mes: var_12m} de una curva de forwards, desde su ancla."""
+def trayectoria(ipc, raw, efectivo_hasta=None):
+    """{mes: var_12m} de una curva de forwards, desde su ancla. Con
+    efectivo_hasta (un mes con IPC publicado después de la fecha de la curva),
+    se ancla en ese IPC efectivo y la curva se usa sólo para los meses siguientes."""
     anchor, mm = _curva(raw)
+    if efectivo_hasta and efectivo_hasta > anchor and efectivo_hasta in ipc:
+        anchor = efectivo_hasta
     idx = {anchor: ipc[anchor]}
     m = anchor
     while add_months(m, 1) in mm:
@@ -91,12 +96,16 @@ def ipc_forwards(desde="2024-01", comparar="1m_ref"):
 def tabla_forwards(meses=18):
     ipc = _ipc()
     curvas, fechas = _vintages(1, ipc=ipc)
-    anchor, yoy, mm = trayectoria(ipc, curvas[fechas[0]])
+    # si el INE publicó un IPC después de la curva, ese mes ya no es forward:
+    # la tabla parte en el mes siguiente y la var. a/a se encadena desde el efectivo
+    ultimo = max(ipc)
+    anchor, yoy, mm = trayectoria(ipc, curvas[fechas[0]], efectivo_hasta=ultimo)
     filas = [m for m in sorted(mm) if m > anchor][:int(meses)]
+    nota = f" Var. a/a desde el IPC efectivo de {mes_txt(anchor)}." if anchor > _curva(curvas[fechas[0]])[0] else ""
     return {
         "kind": "table", "template": "ipc_forwards_tabla",
         "title": "Forwards de inflación", "slide_title": "Forwards de inflación",
-        "source": f"Fuente: Bloomberg, al {fecha_txt(fechas[0])}.",
+        "source": f"Fuente: Bloomberg, al {fecha_txt(fechas[0])}.{nota}",
         "columns": ["", "Var. %, m/m", "Var. %, a/a"],
         "rows": [[mes_label(m), f"{mm[m]:.2f}", f"{yoy[m]:.1f}"] for m in filas],
         "row_bold": [m.month == 12 for m in filas],
