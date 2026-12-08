@@ -412,7 +412,7 @@ def _filtrar_analistas(b, minimo):
     return {**b, "mediana": med}, fuera
 
 
-def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas", horizontes="todos"):
+def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", horizontes="todos"):
     """Forward y mediana de analistas (pantalla FXFC de Bloomberg) desde el spot
     hasta el último horizonte con datos, hoy y hace un mes (emparejados por fecha).
     `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte.

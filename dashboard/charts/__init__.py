@@ -101,9 +101,9 @@ CATALOG = [
                     ["auto", "La más reciente"], ["bloomberg", "Bloomberg"], ["publica", "BCCh y FRED"]],
                  "default": "auto"},
                 {"name": "analistas", "label": "Mediana", "options": [
-                    ["5", "Con 5 analistas o más"], ["3", "Como Bloomberg (3 o más)"]], "default": "5"},
+                    ["3", "Como Bloomberg (3 o más)"], ["5", "Con 5 analistas o más"]], "default": "3"},
                 {"name": "muestra", "label": "Pronósticos", "options": [
-                    ["todas", "Todos los vigentes (Bloomberg)"], ["mes", "Sólo los del mes"]], "default": "todas"},
+                    ["mes", "Sólo los del mes"], ["todas", "Todos los vigentes (Bloomberg)"]], "default": "mes"},
                 {"name": "horizontes", "label": "Horizontes", "options": [
                     ["todos", "Trimestrales y anuales"], ["trimestrales", "Sólo trimestrales"]], "default": "todos"}]},
     {"id": "paridades", "nombre": "Paridades por región (índice)", "tema": "Tipo de cambio",

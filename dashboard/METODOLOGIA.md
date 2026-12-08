@@ -421,15 +421,16 @@ Gráficos:
   - los horizontes se emparejan por **fecha de término**, no por rótulo: el
     "Q4 27" de diciembre es el "2027" de noviembre (dic-27). Antes se
     emparejaban por rótulo y la línea "1 mes" se cortaba;
-  - la mediana es la de Bloomberg (regla de Bloomberg: pronósticos de los
-    últimos 36 días, publicada con 3 o más). Verificada: recalculada desde la
+  - mediana de Bloomberg (opción "Todos los vigentes"): pronósticos de los
+    últimos 36 días, publicada con 3 o más. Verificada: recalculada desde la
     tabla "Firm" calza en los 240 horizontes de las exportaciones del 13-nov y
-    4-dic. Parámetro "Mediana": por defecto se omite donde hay menos de 5
-    corredoras vigentes (lo dice la nota de fuente); "Como Bloomberg" la
-    muestra desde 3. Ejemplo: la mediana 2029 de la corona noruega (8,71)
+    4-dic. Parámetro "Mediana": por defecto "Como Bloomberg (3 o más)"; "Con
+    5 analistas o más" la omite donde hay menos de 5 (lo dice la nota de
+    fuente). Ejemplo: la mediana 2029 de la corona noruega (8,71)
     descansa en 3 corredoras, frente a 9 en 2028 y 18–21 en los trimestres;
-  - parámetro "Pronósticos": "Todos los vigentes" (la mediana de Bloomberg,
-    por defecto) o "Sólo los del mes": recalcula la mediana con las
+  - parámetro "Pronósticos": "Sólo los del mes" (por defecto, para mantener
+    la continuidad con las presentaciones anteriores) o "Todos los vigentes"
+    (la mediana de Bloomberg). "Sólo los del mes" recalcula la mediana con las
     corredoras cuyo "As Of" cae en el mismo mes calendario de cada
     exportación (criterio del Excel anterior; se guardan los pronósticos de
     cada corredora en `firmas`). En los horizontes trimestrales del 13-nov y
@@ -440,8 +441,11 @@ Gráficos:
   - parámetro "Horizontes": "Trimestrales y anuales" (por defecto) o "Sólo
     trimestrales" (spot y los trimestres de la exportación; quita 2028,
     2029…). Con la fuente pública del peso los horizontes ya son trimestrales;
-  - **comparable con la presentación anterior**: "Sólo los del mes" +
-    "Como Bloomberg (3 o más)". Con la exportación del 4-dic, las curvas
+  - **comparable con la presentación anterior** (la combinación por
+    defecto): "Sólo los del mes" + "Como Bloomberg (3 o más)". Comparado
+    también con las láminas del 13-nov: forward y mediana calzan en 14 de
+    15 monedas (spot, mar-27, jun-27 y sep-27); el peso argentino difiere
+    por la mediana de 2 analistas. Con la exportación del 4-dic, las curvas
     "1 mes" (13-nov) reproducen las "actual" de la hoja "Resumen" del
     13-nov en 146 de 150 puntos (spot, mar-27, jun-27, sep-27 y dic-27; el
     dic-26 ya no es un horizonte futuro). Las 4 diferencias son el peso
