@@ -16,6 +16,7 @@ TCR: BIS (WS_EER, real, canasta amplia, mensual), con el/los últimos meses
 estimados con la variación del tipo de cambio nominal de fin de mes.
 """
 import datetime
+import statistics
 
 import manual
 from charts.util import add_months, axis_bounds, d, dia_mes, fecha_txt, mes_label, r
@@ -382,6 +383,22 @@ def _horizontes_disponibles(b):
     return hz[:hay[-1] + 1] if hay else hz[:4]
 
 
+def _mediana_mes(b, fecha):
+    """Copia del bloque con la mediana y el conteo recalculados sólo con las
+    corredoras cuyo pronóstico es del mismo mes calendario de la exportación
+    (criterio de la hoja "Resumen" del Excel anterior)."""
+    if not b or not b.get("firmas"):
+        return b
+    mes = fecha[:7]
+    del_mes = [v for f, v in b["firmas"] if f[:7] == mes]
+    med, n = [], []
+    for j in range(len(b["horizontes"])):
+        xs = [v[j] for v in del_mes if j < len(v) and v[j] is not None]
+        med.append(statistics.median(xs) if xs else None)
+        n.append(len(xs))
+    return {**b, "mediana": med, "n": n}
+
+
 def _filtrar_analistas(b, minimo):
     """Copia del bloque sin las medianas con menos de `minimo` pronósticos vigentes
     (Bloomberg las publica desde 3). Devuelve (bloque, horizontes omitidos)."""
@@ -395,10 +412,12 @@ def _filtrar_analistas(b, minimo):
     return {**b, "mediana": med}, fuera
 
 
-def proyeccion(moneda="USDCLP", fuente="auto", analistas="5"):
+def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas"):
     """Forward y mediana de analistas (pantalla FXFC de Bloomberg) desde el spot
     hasta el último horizonte con datos, hoy y hace un mes (emparejados por fecha).
-    `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte. Para el peso chileno, si no hay
+    `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte.
+    `muestra`: "todas" (las vigentes, como la mediana de Bloomberg) o "mes" (sólo las
+    hechas en el mes calendario de cada exportación). Para el peso chileno, si no hay
     datos de Bloomberg más recientes, con fuentes públicas (ver bloque_publico)."""
     pub = _usa_publica(moneda, fuente)
     if pub:
@@ -415,15 +434,22 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="5"):
     else:
         ult, b1, previa, b0 = _bloques(moneda)
         minimo = int(analistas or 3)
+        del_mes = muestra == "mes" and bool(b1.get("firmas"))
+        if del_mes:
+            b1, b0 = _mediana_mes(b1, ult), _mediana_mes(b0, previa) if b0 else b0
         b1, fuera = _filtrar_analistas(b1, minimo)
         b0, _ = _filtrar_analistas(b0, minimo)
         hz = _horizontes_disponibles(b1)
         et = "Bloomberg"
         fuera = [_horizonte(h) for h in fuera if h in hz]
-        fuente_txt = "Fuente: Bloomberg"
+        notas = []
+        if del_mes:
+            notas.append("Mediana de los pronósticos hechos en el mes de cada fecha ("
+                         + (f"{mes_label(d(previa))} y " if previa else "") + f"{mes_label(d(ult))}).")
         if fuera:
-            fuente_txt = (f"Sin mediana donde hay menos de {minimo} analistas con pronóstico vigente "
-                          f"({', '.join(fuera)}). {fuente_txt}")
+            notas.append(f"Sin mediana donde hay menos de {minimo} analistas "
+                         f"{'del mes' if del_mes else 'con pronóstico vigente'} ({', '.join(fuera)}).")
+        fuente_txt = " ".join(notas + ["Fuente: Bloomberg"])
 
     def fila(b, campo):
         """Spot y valores en los horizontes de hz, emparejados por fecha de término
@@ -452,7 +478,7 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="5"):
         "categories": ["spot"] + [_horizonte(h) for h in hz],
         "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in nombres],
         "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
-        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente, "analistas": analistas},
+        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente, "analistas": analistas, "muestra": muestra},
         "axis": axis_bounds(*vals.values()),
     }
 

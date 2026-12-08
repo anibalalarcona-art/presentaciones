@@ -428,6 +428,15 @@ Gráficos:
     corredoras vigentes (lo dice la nota de fuente); "Como Bloomberg" la
     muestra desde 3. Ejemplo: la mediana 2029 de la corona noruega (8,71)
     descansa en 3 corredoras, frente a 9 en 2028 y 18–21 en los trimestres;
+  - parámetro "Pronósticos": "Todos los vigentes" (la mediana de Bloomberg,
+    por defecto) o "Sólo los del mes": recalcula la mediana con las
+    corredoras cuyo "As Of" cae en el mismo mes calendario de cada
+    exportación (criterio del Excel anterior; se guardan los pronósticos de
+    cada corredora en `firmas`). En los horizontes trimestrales del 13-nov y
+    4-dic usa en promedio el 54% de la muestra y difiere de la de Bloomberg
+    en 0,6% en promedio (máx. 4,3%); en 16 de 120 casos quedan menos de 5
+    corredoras, que el mínimo de analistas omite. Verificada contra el
+    recálculo de la hoja "Resumen": calza en los 240 horizontes;
   - **auditoría de la hoja "Resumen"** del Excel anterior: (1) "actual" =
     último bloque pegado y "1 mes" = bloque anterior, sin mirar fechas;
     (2) toma 5 horizontes desde la primera columna con datos de la tabla
