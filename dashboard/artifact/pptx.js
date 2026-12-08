@@ -676,7 +676,8 @@
       // elementos fijos: la leyenda compartida de las proyecciones de tipo de cambio
       // se dibuja nativa (líneas + texto); otras imágenes se insertan tal cual
       (fijas ? sdef.pictures || [] : []).forEach((pic, k) => {
-        const ley = (templates.leyendas || {})[pic.media];
+        const ley0 = (templates.leyendas || {})[pic.media];
+        const ley = ley0 && leyendaFx(ley0, items);
         if (ley) {
           grupo.items.push({ tipo: "leyenda", pic, ley });
           shapes.push(leyendaXml(pic, ley, shapeId, (templates.style && templates.style.font) || "Arial"));
@@ -1392,5 +1393,14 @@
   }
 
   // boxes() y la geometría también los usa la vista previa de las láminas
-  global.ValtinPptx = { build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
+  /** Leyenda compartida de las proyecciones de tipo de cambio: si los gráficos de la lámina usan otra
+   *  mediana que Bloomberg (p.ej. la EEE del BCCh para el peso), el rótulo la nombra; si se mezclan, "Analistas". */
+  function leyendaFx(ley, items) {
+    const ets = [...new Set((items || []).map((s) => s && s.etiqueta_mediana).filter(Boolean))];
+    if (!ets.length || (ets.length === 1 && ets[0] === "Bloomberg")) return ley;
+    const et = ets.length === 1 ? ets[0] : "Analistas";
+    return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
+  }
+
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
 })(window);

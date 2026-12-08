@@ -18,7 +18,7 @@ estimados con la variación del tipo de cambio nominal de fin de mes.
 import datetime
 
 import manual
-from charts.util import add_months, axis_bounds, d, fecha_txt, mes_label, r
+from charts.util import add_months, axis_bounds, d, dia_mes, fecha_txt, mes_label, r
 from sources import series
 
 S_CLP = "F073.TCO.PRE.Z.D"
@@ -31,7 +31,16 @@ PAISES = {
     "Dinamarca": ("DKK", False), "Noruega": ("NOK", False), "EE.UU.": ("DXY", True),
 }
 MONEDAS_BCCH = ["BRL", "COP", "MXN", "ARS", "EUR", "GBP", "CNY", "JPY", "KRW", "CAD", "SEK", "DKK", "NOK", "CHF"]
-FUENTES_BCCH = [(S_CLP, "2014-01-01")] + [(F072.format(m), "2014-01-01") for m in MONEDAS_BCCH]
+# Sin Bloomberg, el peso chileno: forward por paridad de tasas (swap promedio cámara en
+# pesos del BCCh vs. rendimientos del Tesoro de EE.UU. de FRED) y mediana de la EEE
+S_SPC = {0.25: "F022.SPC.TPR.D090.NO.Z.D", 0.5: "F022.SPC.TPR.D180.NO.Z.D", 1.0: "F022.SPC.TPR.D360.NO.Z.D",
+         2.0: "F022.SPC.TIN.AN02.NO.Z.D", 3.0: "F022.SPC.TIN.AN03.NO.Z.D", 4.0: "F022.SPC.TIN.AN04.NO.Z.D",
+         5.0: "F022.SPC.TIN.AN05.NO.Z.D"}
+S_UST = {0.25: "DGS3MO", 0.5: "DGS6MO", 1.0: "DGS1", 2.0: "DGS2", 3.0: "DGS3", 5.0: "DGS5"}
+S_EEE_TC = {2: "F089.TCN.PRE.13.M", 11: "F089.TCN.PRE.14.M", 23: "F089.TCN.PRE.15.M"}  # meses -> mediana
+FUENTES_BCCH = ([(S_CLP, "2014-01-01")] + [(F072.format(m), "2014-01-01") for m in MONEDAS_BCCH]
+                + [(sid, "2024-01-01") for sid in S_SPC.values()] + [(sid, "2023-01-01") for sid in S_EEE_TC.values()])
+FUENTES_FRED = [(sid, "2024-01-01") for sid in S_UST.values()]
 REGIONES = {
     "latam": ("Latam", ["Chile", "Brasil", "Colombia", "México", "Argentina"], "depreciación"),
     "desarrollados": ("Desarrollados", ["Europa", "Reino Unido", "EE.UU."], "apreciación"),
@@ -207,7 +216,6 @@ NOMBRES_FX = {"USDCLP": "Peso chileno", "USDBRL": "Real brasilero", "USDCOP": "P
               "USDMXN": "Peso mexicano", "USDARS": "Peso argentino", "EURUSD": "Euro", "GBPUSD": "Libra esterlina",
               "DXY": "DXY", "USDCNY": "Yuan chino", "USDJPY": "Yen japonés", "USDKRW": "Won coreano",
               "USDCAD": "Dólar canadiense", "USDSEK": "Corona sueca", "USDDKK": "Corona danesa", "USDNOK": "Corona noruega"}
-SERIES_FX = ["Forward 1 mes", "Forward actual", "Bloomberg 1 mes", "Bloomberg actual"]
 APRECIA = {"EURUSD", "GBPUSD", "DXY"}
 
 
@@ -230,11 +238,162 @@ def _bloques(moneda):
     return ult, bl[ult], previa, (bl[previa] if previa else None)
 
 
-def proyeccion(moneda="USDCLP"):
+# ------------------------------------------------------------------ peso chileno sin Bloomberg
+def _en_o_antes(obs, dia):
+    dia = dia if isinstance(dia, str) else dia.isoformat()
+    ks = [k for k in obs if k <= dia]
+    return obs[max(ks)] if ks else None
+
+
+def _interp(puntos, t):
+    """Interpolación lineal en t (plano fuera del rango). puntos: {t: valor}."""
+    ts = sorted(puntos)
+    if t <= ts[0]:
+        return puntos[ts[0]]
+    if t >= ts[-1]:
+        return puntos[ts[-1]]
+    for a, b in zip(ts, ts[1:]):
+        if a <= t <= b:
+            return puntos[a] + (puntos[b] - puntos[a]) * (t - a) / (b - a)
+
+
+def _brecha(dia, t):
+    """ln(factor en pesos / factor en dólares) / t: diferencial de tasas (anual, continuo) a t años,
+    con el swap promedio cámara en pesos (BCCh) y el rendimiento del Tesoro de EE.UU. (FRED)."""
+    import math
+    clp = {k: _en_o_antes(series.bcch(sid), dia) for k, sid in S_SPC.items()}
+    usd = {k: _en_o_antes(series.fred(sid), dia) for k, sid in S_UST.items()}
+    clp = {k: v / 100 for k, v in clp.items() if v is not None}
+    usd = {k: v / 100 for k, v in usd.items() if v is not None}
+    if not clp or not usd:
+        return None
+    rc, ru = _interp(clp, t), _interp(usd, t)
+    fc = 1 + rc * t * 365 / 360 if t <= 1 else (1 + rc) ** t  # SPC: lineal act/360 hasta 1 año
+    fu = 1 + ru * t if t <= 1 else (1 + ru / 2) ** (2 * t)    # Tesoro: rendimiento semestral
+    return math.log(fc / fu) / t
+
+
+def _fin_trimestre(h):
+    """'Q1 27' -> 2027-03-31; '2028' -> 2028-12-31."""
+    h = str(h).strip()
+    if h.upper().startswith("Q"):
+        q, y = int(h[1]), 2000 + int(h[-2:])
+        return add_months(datetime.date(y, 3 * q, 1), 1) - datetime.timedelta(days=1)
+    return datetime.date(int(h), 12, 31)
+
+
+def _trimestres(dia, n=4):
+    """Los n próximos fines de trimestre a más de 30 días (como la pantalla FXFC)."""
+    out, y, q = [], dia.year, (dia.month - 1) // 3 + 1
+    while len(out) < n:
+        h = f"Q{q} {y % 100:02d}"
+        if (_fin_trimestre(h) - dia).days > 30:
+            out.append(h)
+        q += 1
+        if q == 5:
+            q, y = 1, y + 1
+    return out
+
+
+def _base_bloomberg(hasta):
+    """Base (diferencia entre el forward de Bloomberg y el de paridad de tasas, por plazo) en la
+    última exportación FXFC del peso hasta esa fecha: {t: base}, o {} si no hay."""
+    import math
+    bl = (manual.load("fx_bloques", {}) or {}).get("USDCLP") or {}
+    fechas = [f for f in sorted(bl) if f <= hasta.isoformat()]
+    if not fechas:
+        return {}, None
+    f = fechas[-1]
+    b, dia = bl[f], d(fechas[-1])
+    out = {}
+    for h, fw in zip(b["horizontes"], b["forward"]):
+        if fw is None or not b.get("spot"):
+            continue
+        t = (_fin_trimestre(h) - dia).days / 365
+        p = _brecha(dia, t)
+        if t > 0 and p is not None:
+            out[t] = math.log(fw / b["spot"]) / t - p
+    return out, f
+
+
+def _mediana_eee(dia, horizontes):
+    """Mediana de la Encuesta de Expectativas Económicas (dólar a 2, 11 y 23 meses) de la
+    última encuesta hasta esa fecha, interpolada a cada fin de trimestre."""
+    obs = {m: series.bcch(sid) for m, sid in S_EEE_TC.items()}
+    meses = sorted(set.intersection(*(set(o) for o in obs.values())))
+    # la encuesta se publica cerca del día 10: se usa desde el 12 del mes
+    meses = [m for m in meses if (d(m) + datetime.timedelta(days=11)) <= dia]
+    if not meses:
+        return None, None
+    enc = d(meses[-1])
+    puntos = {m: obs[m][meses[-1]] for m in S_EEE_TC}
+    vals = []
+    for h in horizontes:
+        f = _fin_trimestre(h)
+        vals.append(_interp(puntos, (f.year - enc.year) * 12 + f.month - enc.month))
+    return vals, meses[-1]
+
+
+def bloque_publico(dia, horizontes=None):
+    """Bloque como los de FXFC (spot, horizontes, forward, mediana) del peso chileno con
+    fuentes públicas, a una fecha (la última con swaps del BCCh hasta ese día)."""
+    import math
+    swaps = series.bcch(S_SPC[1.0])
+    previas = [k for k in swaps if k <= dia.isoformat()]
+    if not previas:
+        return None
+    dia = d(max(previas))
+    spot = _en_o_antes(series.bcch(S_CLP), dia.isoformat())
+    hz = horizontes or _trimestres(dia)
+    base, f_base = _base_bloomberg(dia)
+    fwd = []
+    for h in hz:
+        t = (_fin_trimestre(h) - dia).days / 365
+        p = _brecha(dia, t)
+        fwd.append(None if p is None or spot is None else spot * math.exp((p + (_interp(base, t) if base else 0)) * t))
+    med, enc = _mediana_eee(dia, hz)
+    return {"fecha": dia.isoformat(), "spot": spot, "horizontes": hz, "forward": fwd,
+            "mediana": med or [None] * len(hz), "encuesta": enc, "base_bloomberg": f_base}
+
+
+def _usa_publica(moneda, fuente):
+    """Para el peso chileno, la fuente pública si se pide o si es más reciente que Bloomberg."""
+    if moneda != "USDCLP" or fuente == "bloomberg":
+        return None
+    try:
+        pub = bloque_publico(datetime.date.today())
+    except Exception:
+        pub = None
+    if not pub or pub["forward"][0] is None:
+        return None
+    bl = (manual.load("fx_bloques", {}) or {}).get(moneda) or {}
+    # automática: Bloomberg mientras su último dato tenga a lo más 7 días menos que el público
+    if fuente == "publica" or not bl or (d(pub["fecha"]) - d(max(bl))).days > 7:
+        return pub
+    return None
+
+
+def proyeccion(moneda="USDCLP", fuente="auto"):
     """Forward y mediana de analistas (pantalla FXFC de Bloomberg) para el spot
-    y los 4 trimestres siguientes, hoy y hace un mes."""
-    ult, b1, previa, b0 = _bloques(moneda)
-    hz = [h for h in b1["horizontes"] if str(h).upper().startswith("Q")][:4]
+    y los 4 trimestres siguientes, hoy y hace un mes. Para el peso chileno, si no hay
+    datos de Bloomberg más recientes, con fuentes públicas (ver bloque_publico)."""
+    pub = _usa_publica(moneda, fuente)
+    if pub:
+        ult, b1 = pub["fecha"], pub
+        b0 = bloque_publico(d(ult) - datetime.timedelta(days=30), pub["horizontes"])
+        previa = b0["fecha"] if b0 else None
+        hz = pub["horizontes"]
+        et = "EEE"
+        base = (f", ajustado por la base de Bloomberg del {dia_mes(pub['base_bloomberg'])}"
+                if pub.get("base_bloomberg") else "")
+        fuente_txt = (f"Forward por paridad de tasas (swap promedio cámara y bonos del Tesoro de EE.UU.){base}; "
+                      f"mediana de la Encuesta de Expectativas Económicas ({mes_label(pub['encuesta'])}); spot: dólar observado. "
+                      f"Fuente: BCCh y FRED")
+    else:
+        ult, b1, previa, b0 = _bloques(moneda)
+        hz = [h for h in b1["horizontes"] if str(h).upper().startswith("Q")][:4]
+        et = "Bloomberg"
+        fuente_txt = "Fuente: Bloomberg"
 
     def fila(b, campo):
         if not b:
@@ -242,25 +401,24 @@ def proyeccion(moneda="USDCLP"):
         idx = {h: i for i, h in enumerate(b["horizontes"])}
         return [b["spot"]] + [b[campo][idx[h]] if h in idx and idx[h] < len(b[campo]) else None for h in hz]
 
-    vals = {"Forward 1 mes": fila(b0, "forward"), "Forward actual": fila(b1, "forward"),
-            "Bloomberg 1 mes": fila(b0, "mediana"), "Bloomberg actual": fila(b1, "mediana")}
+    nombres = ["Forward 1 mes", "Forward actual", f"{et} 1 mes", f"{et} actual"]
+    vals = dict(zip(nombres, [fila(b0, "forward"), fila(b1, "forward"), fila(b0, "mediana"), fila(b1, "mediana")]))
     star = "*" if moneda in APRECIA else ""
     nota_1m = f" (1 mes: dato al {fecha_txt(previa)})" if previa else ""
     return {
         "kind": "chart", "chart_type": "line", "template": "fx_proyeccion",
         "title": f"{NOMBRES_FX.get(moneda, moneda)} ({moneda}){star}", "subtitle": "",
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
-        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. Fuente: Bloomberg, al {fecha_txt(ult)}.",
-        "nota_1m": nota_1m.strip(" ()"),
+        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. {fuente_txt}, al {fecha_txt(ult)}.",
+        "nota_1m": nota_1m.strip(" ()"), "etiqueta_mediana": et,
         "categories": ["spot"] + [_horizonte(h) for h in hz],
-        "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in SERIES_FX],
+        "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in nombres],
         "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
-        "as_of": fecha_txt(ult), "params": {"moneda": moneda},
+        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente},
         "axis": axis_bounds(*vals.values()),
     }
 
 
-# ------------------------------------------------------------------ TCR
 def tcr(promedio=5):
     reer = series.bis_reer()
     par = paridades()

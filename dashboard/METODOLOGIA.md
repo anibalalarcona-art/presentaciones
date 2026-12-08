@@ -418,6 +418,29 @@ Gráficos:
     y la mediana actual calzan exacto. La "Bloomberg 1 mes" de esa hoja
     estaba escrita a mano y no coincidía con la exportación del 13-oct
     (969 vs 940 en dic-26); ahora sale de la exportación.
+- **Proyección del peso chileno sin Bloomberg** (BCCh y FRED, se actualiza
+  sola con `update.py`):
+  - **Forward** por paridad de tasas: spot × e^((i$ − iUS$ + base) × t), con
+    i$ el swap promedio cámara en pesos del BCCh (90, 180 y 360 días; 2 a 5
+    años; lineal act/360 hasta un año, compuesto después) e iUS$ el
+    rendimiento del Tesoro de EE.UU. de FRED (`DGS3MO`…`DGS5`, descarga CSV
+    sin clave), interpolados al plazo de cada fin de trimestre.
+  - **Base**: el forward de Bloomberg (FXFC) trae una base de unos −0,6 a
+    −1,0 pp anuales respecto de esa paridad (premio del mercado local de
+    forwards). Se mide, por plazo, en la última exportación FXFC del peso
+    hasta esa fecha y se mantiene. Validación: con la base del 13-nov, el
+    forward calculado al 4-dic quedó a 0,5–1,3 pesos del de Bloomberg (sin
+    base, a ~7 pesos).
+  - **Mediana**: Encuesta de Expectativas Económicas del BCCh (dólar dentro
+    de 2, 11 y 23 meses, `F089.TCN.PRE.13/14/15.M`), interpolada al fin de
+    cada trimestre; cada encuesta se usa desde el día 12 de su mes. La serie
+    se llama "EEE actual"/"EEE 1 mes" y la leyenda compartida de la lámina lo
+    dice (con otras monedas de Bloomberg en la misma lámina dice "Analistas").
+  - **Spot**: dólar observado. "1 mes": el mismo cálculo 30 días antes.
+  - Parámetro "Fuente (peso chileno)": automática (Bloomberg mientras su
+    último dato tenga a lo más 7 días menos que el público), Bloomberg o
+    BCCh y FRED. Las demás monedas no tienen fuente pública de consenso: se
+    quedan con Bloomberg.
 - **TCR** (BIS `WS_EER`, real, canasta amplia, mensual):
   - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan
     como unidades por dólar, para que un aumento indique depreciación. Europa,
@@ -463,6 +486,25 @@ Gráficos:
   una misma fecha manda la de la historia.
 - Comparación: las mismas opciones que los forwards de IPC (la referencia es
   la curva suelta más antigua, 27-feb).
+- **Sin Bloomberg** (Yahoo Finance, `sources/yahoo.py`, sin clave):
+  - Curvas: cierre diario de cada contrato de NYMEX, `BZ<mes><aa>.NYM` (Brent
+    Last Day Financial, que se liquida contra el Brent de ICE) y
+    `CL<mes><aa>.NYM` (WTI), hasta 40 meses. Se guardan en
+    `data/series/yahoo/` y se suman a lo anterior en cada actualización.
+    Para una misma fecha manda Bloomberg; la curva más reciente puede ser de
+    Yahoo y la nota de fuente lo dice ("Futuros: Yahoo Finance (NYMEX), al
+    7-dic; curvas de comparación: Bloomberg").
+  - Validación: al 13-nov los cierres de Yahoo calzan exacto con Bloomberg
+    (WTI 33 contratos, Brent 15); al 4-dic difieren hasta ~1 US$ porque la
+    planilla de Bloomberg se refrescó a media tarde (precio intradía).
+  - Yahoo lista menos contratos de Brent (los primeros meses y luego
+    trimestrales): la curva se dibuja uniendo los meses que faltan.
+  - Histórico del Brent: después del último mes de Bloomberg sigue con el
+    último cierre de cada mes de `BZ=F` (Yahoo); sin Bloomberg se usa entero.
+    En los meses de cambio de contrato puede diferir de `CO1` (Yahoo cambia
+    de contrato algunos días antes).
+  - Es un servicio no oficial: si deja de responder, `update.py` lo informa y
+    los gráficos siguen con lo último guardado.
 - **Enlace con el histórico** (como en la hoja "Oil"): cada curva parte del
   último dato mensual anterior al mes de la curva (la del 4-dic, del cierre
   de noviembre; la del 27-feb, del de enero). Los contratos quedan en su mes

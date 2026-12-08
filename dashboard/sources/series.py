@@ -8,6 +8,7 @@ consultando cada fuente (refresh=True).
   bcch(id)        Banco Central de Chile, Base de Datos Estadísticos (SIETE)
   ine(dataflow)   INE, API SDMX (sin credenciales): total nacional, ambos sexos
   bis_reer()      BIS, tipo de cambio real efectivo (WS_EER, mensual, amplio)
+  fred(id)        Reserva Federal de St. Louis (FRED), descarga CSV pública (sin clave)
 
 Formato de la caché: {"actualizado": iso, "obs": {"YYYY-MM-DD": valor}}.
 """
@@ -20,6 +21,7 @@ import store
 from sources import bcch as _bcch  # credenciales y cliente del BCCh
 
 ine_base = "https://sdmx.ine.gob.cl/rest/data/CL01,{dataflow},1.0/all?format=csv"
+fred_base = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={desde}"
 bis_base = "https://stats.bis.org/api/v1/data/WS_EER/M.R.B.{areas}/all?startPeriod={start}&format=csv"
 
 # Países/áreas del TCR (orden del gráfico original) y su código en el BIS
@@ -123,3 +125,29 @@ def bis_reer(refresh=False, desde="2000-01"):
         for code, obs in per_area.items():
             _save("bis", f"reer_{code}", obs)
     return {code: _cached("bis", f"reer_{code}") for _, code in BIS_AREAS}
+
+
+# ------------------------------------------------------------------ FRED
+def fred(series_id, desde="2020-01-01", refresh=False):
+    """{fecha_iso: valor} de una serie de FRED (p.ej. DGS1, rendimiento del Tesoro a 1 año)."""
+    if refresh:
+        url = fred_base.format(sid=series_id, desde=desde)
+        raw = None
+        for intento in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=90) as resp:
+                    raw = resp.read().decode("utf-8")
+                break
+            except Exception as e:
+                if intento == 2:
+                    raise SourceError(f"FRED {series_id}: {e}") from e
+        obs = {}
+        for row in csv.reader(io.StringIO(raw)):
+            if len(row) == 2 and row[0][:1].isdigit() and row[1] not in ("", "."):
+                obs[row[0]] = float(row[1])
+        if not obs:
+            raise SourceError(f"FRED {series_id}: respuesta sin datos.")
+        prev = (_load("fred", series_id) or {}).get("obs", {})
+        prev.update(obs)
+        _save("fred", series_id, prev)
+    return _cached("fred", series_id)

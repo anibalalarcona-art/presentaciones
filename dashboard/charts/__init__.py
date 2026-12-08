@@ -94,8 +94,12 @@ CATALOG = [
                  "default": "inicio_ano"}]},
     # ---------------------------------------------------------------- tipo de cambio
     {"id": "fx_proyeccion", "nombre": "Proyección de tipo de cambio y forwards", "tema": "Tipo de cambio",
-     "fuente": "Bloomberg (forwards y mediana de analistas)", "build": cambiario.proyeccion,
-     "params": [{"name": "moneda", "label": "Moneda", "options": cambiario.monedas_proyeccion, "default": "USDCLP"}]},
+     "fuente": "Bloomberg (forwards y mediana de analistas); peso chileno sin Bloomberg: BCCh (swaps, EEE) y FRED",
+     "build": cambiario.proyeccion,
+     "params": [{"name": "moneda", "label": "Moneda", "options": cambiario.monedas_proyeccion, "default": "USDCLP"},
+                {"name": "fuente", "label": "Fuente (peso chileno)", "options": [
+                    ["auto", "La más reciente"], ["bloomberg", "Bloomberg"], ["publica", "BCCh y FRED"]],
+                 "default": "auto"}]},
     {"id": "paridades", "nombre": "Paridades por región (índice)", "tema": "Tipo de cambio",
      "fuente": "BCCh (paridades diarias)", "build": cambiario.paridades_region,
      "params": [{"name": "region", "label": "Región", "options": [["latam", "Latam"], ["desarrollados", "Desarrollados"],

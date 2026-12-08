@@ -773,7 +773,8 @@
       });
     }
     for (const pic of rs.pictures) {
-      const ley = (state.bundle.templates.leyendas || {})[pic.media];
+      const ley0 = (state.bundle.templates.leyendas || {})[pic.media];
+      const ley = ley0 && ValtinPptx.leyendaFx(ley0, rs.items);
       if (ley) {  // leyenda nativa, igual que en el PowerPoint
         const [bx, by, bw, bh] = pic.box, paso = bw / ley.length;
         ley.forEach((it, i) => {

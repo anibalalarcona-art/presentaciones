@@ -13,7 +13,8 @@ caída) se informa y se sigue con las demás; los gráficos de esa fuente
 quedan con su último dato guardado.
 
 Requisitos: credenciales del BCCh (BCCH_USER / BCCH_PASS o config.local.json)
-y, para ENAP, tesseract-ocr con idioma español.
+y, para ENAP, tesseract-ocr con idioma español. FRED (descarga CSV) y Yahoo
+Finance no piden credenciales.
 """
 import argparse
 import sys
@@ -25,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 import export_artifact  # noqa: E402
 import importar_excel  # noqa: E402
 from charts import actividad, cambiario, energia, fiscal, inflacion, informe_ipc, laboral  # noqa: E402
-from sources import bcch, enap, series  # noqa: E402
+from sources import bcch, enap, series, yahoo  # noqa: E402
 
 
 def fuentes_bcch():
@@ -66,6 +67,12 @@ def main():
             paso(f"INE {df}", lambda df=df: max(series.ine(df, refresh=True)), log)
         paso("BIS tipo de cambio real", lambda: max(series.bis_reer(refresh=True, desde="2010-01")["CL"]), log)
         paso("ENAP informe semanal", enap.actualizar, log)
+        # respaldo de Bloomberg: tasas del Tesoro de EE.UU. (forward del peso) y futuros de petróleo
+        for sid, desde in cambiario.FUENTES_FRED:
+            paso(f"FRED {sid}", lambda sid=sid, desde=desde: max(series.fred(sid, desde=desde, refresh=True)), log)
+        for nombre in yahoo.RAICES:
+            paso(f"Yahoo Finance {nombre}", lambda nombre=nombre: yahoo.actualizar_curvas(nombre), log)
+        paso("Yahoo Finance Brent mensual (BZ=F)", yahoo.actualizar_brent_mensual, log)
     print("\n".join(log))
     export_artifact.main()
 

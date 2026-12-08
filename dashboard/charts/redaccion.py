@@ -446,7 +446,8 @@ def texto_fx_proyeccion(spec):
     nombre = spec.get("title", "").split(" (")[0]
     aprecia = par in ("EURUSD", "GBPUSD", "DXY")  # cotizados en dólares por unidad (o índice del dólar)
     cats = spec["categories"]
-    bbg, fwd, bbg0 = (_serie(spec, n) for n in ("Bloomberg actual", "Forward actual", "Bloomberg 1 mes"))
+    et = spec.get("etiqueta_mediana") or "Bloomberg"
+    bbg, fwd, bbg0 = (_serie(spec, n) for n in (f"{et} actual", "Forward actual", f"{et} 1 mes"))
     if not bbg or bbg["values"][0] is None:
         return None
     spot = bbg["values"][0]
@@ -462,7 +463,8 @@ def texto_fx_proyeccion(spec):
     else:
         tipo = "apreciación" if (var > 0) == aprecia else "depreciación"
         lead = f"Analistas anticipan una {tipo} {de_moneda} hacia {plazo} {{ref}}."
-    det = (f" La mediana de las proyecciones recogidas por Bloomberg ubica el {par} en {_nivel_fx(fin, par)} a {plazo}, "
+    quien = "la Encuesta de Expectativas Económicas del Banco Central" if et == "EEE" else "Bloomberg"
+    det = (f" La mediana de las proyecciones recogidas por {quien} ubica el {par} en {_nivel_fx(fin, par)} a {plazo}, "
            f"{nf(abs(var))}% {'por sobre el' if var > 0 else 'por debajo del'} nivel *spot* ({_nivel_fx(spot, par)})")
     if fwd and fwd["values"][k] is not None:
         det += f", mientras que los *forwards* lo sitúan en {_nivel_fx(fwd['values'][k], par)}"

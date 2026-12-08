@@ -187,12 +187,12 @@ Hay dos fuentes que se cargan a mano:
 | Informe de Inflación | IPC efectivo y forwards | INE/BCCh; Bloomberg | IPC automático; forwards, Excel |
 | Informe de Inflación | Precio mayorista de combustibles | ENAP | semanal (automática si no falta una semana) |
 | Inflación | Tabla de forwards | Bloomberg | Excel |
-| Tipo de cambio | Proyecciones y forwards por moneda | Bloomberg | Excel |
+| Tipo de cambio | Proyecciones y forwards por moneda | Bloomberg; peso chileno sin Bloomberg: BCCh (swaps, EEE) y FRED | Excel; peso chileno, automática |
 | Tipo de cambio | Paridades por región | Bloomberg; BCCh | Excel; días posteriores, automática |
 | Tipo de cambio | Tabla de variaciones | Bloomberg; BCCh | Excel; días posteriores, automática |
 | Tipo de cambio | TCR vs. promedio 5/10 años | BIS + Bloomberg/BCCh | automática |
-| Energía y commodities | Brent y futuros | BCCh; Bloomberg | Brent automático; futuros, Excel |
-| Energía y commodities | WTI y futuros | BCCh; Bloomberg | WTI automático; futuros, Excel |
+| Energía y commodities | Brent y futuros | Bloomberg; Yahoo Finance (NYMEX); BCCh | Excel; sin Bloomberg, automática |
+| Energía y commodities | WTI y futuros | BCCh; Bloomberg; Yahoo Finance (NYMEX) | WTI automático; futuros, Excel o, sin Bloomberg, automática |
 | Energía y commodities | Buques en Ormuz | Bloomberg | Excel |
 | Inversión (CBC) | 4 gráficos del catastro | CBC + BCCh | PDF trimestral |
 

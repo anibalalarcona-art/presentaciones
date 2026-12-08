@@ -2,11 +2,13 @@
 Curvas por fecha de dato (forwards de IPC, futuros de Brent y WTI) y la
 elección de las curvas que se comparan en un gráfico.
 
-Hay dos orígenes:
+Hay tres orígenes:
   - curvas sueltas, de una fecha (hojas "IPC forwards", "Brent", "Gráfico fwr",
     "Oil"): data/manual/<nombre>.json;
   - historia diaria (hojas MINF, CO, CL de la planilla de Bloomberg):
-    data/manual/<nombre>_hist.json.
+    data/manual/<nombre>_hist.json;
+  - sin Bloomberg, futuros de Brent y WTI de Yahoo Finance (NYMEX, sources/yahoo.py):
+    data/series/yahoo/<nombre>.json. Para una misma fecha manda Bloomberg.
 
 Para una misma fecha manda la curva suelta en los forwards de IPC (es la que
 usó el informe) y la de la historia en los futuros (sus meses de contrato
@@ -17,16 +19,28 @@ import datetime
 
 import manual
 from charts.util import d, dia_mes
+from sources import yahoo
+
+
+ORIGEN_YAHOO = "Yahoo Finance (NYMEX)"
 
 
 def todas(nombre, prefiere_suelta):
     sueltas = manual.load(nombre, {}) or {}
     hist = manual.load(f"{nombre}_hist", {}) or {}
-    out = dict(hist)
+    out = dict(yahoo.curvas(nombre)) if nombre in yahoo.RAICES else {}
+    out.update(hist)
     for f, c in sueltas.items():
         if prefiere_suelta or f not in out:
             out[f] = c
     return dict(sorted(out.items()))
+
+
+def origen(nombre, fecha):
+    """'Bloomberg' o la fuente pública de la curva de esa fecha."""
+    if fecha in (manual.load(nombre, {}) or {}) or fecha in (manual.load(f"{nombre}_hist", {}) or {}):
+        return "Bloomberg"
+    return ORIGEN_YAHOO if nombre in yahoo.RAICES and fecha in yahoo.curvas(nombre) else "Bloomberg"
 
 
 def referencia(nombre):
