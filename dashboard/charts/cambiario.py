@@ -402,7 +402,7 @@ def _mediana_mes(b, fecha):
 def _filtrar_analistas(b, minimo):
     """Copia del bloque sin las medianas con menos de `minimo` pronósticos vigentes
     (Bloomberg las publica desde 3). Devuelve (bloque, horizontes omitidos)."""
-    if not b or not b.get("n") or minimo <= 3:
+    if not b or not b.get("n") or minimo <= 1:
         return b, []
     med, fuera = list(b.get("mediana") or []), []
     for i, n in enumerate(b["n"]):

@@ -437,6 +437,14 @@ Gráficos:
     en 0,6% en promedio (máx. 4,3%); en 16 de 120 casos quedan menos de 5
     corredoras, que el mínimo de analistas omite. Verificada contra el
     recálculo de la hoja "Resumen": calza en los 240 horizontes;
+  - **comparable con la presentación anterior**: "Sólo los del mes" +
+    "Como Bloomberg (3 o más)". Con la exportación del 4-dic, las curvas
+    "1 mes" (13-nov) reproducen las "actual" de la hoja "Resumen" del
+    13-nov en 146 de 150 puntos (spot, mar-27, jun-27, sep-27 y dic-27; el
+    dic-26 ya no es un horizonte futuro). Las 4 diferencias son el peso
+    argentino, cuya mediana del mes en el Excel salía de 1 o 2 analistas y
+    aquí queda en blanco; el forward 2027 del DXY, que el Excel mostraba
+    en 0, aquí no aparece porque Bloomberg no lo publica;
   - **auditoría de la hoja "Resumen"** del Excel anterior: (1) "actual" =
     último bloque pegado y "1 mes" = bloque anterior, sin mirar fechas;
     (2) toma 5 horizontes desde la primera columna con datos de la tabla
