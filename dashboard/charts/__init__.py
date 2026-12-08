@@ -113,11 +113,11 @@ CATALOG = [
      "params": [{"name": "promedio", "label": "Promedio de", "options": [[5, "5 años"], [10, "10 años"]], "default": 5}]},
     # ---------------------------------------------------------------- energía
     {"id": "brent_futuros", "nombre": "Brent y curvas de futuros", "tema": "Internacionales",
-     "fuente": "Bloomberg (Brent CO1, cierre de mes, y futuros)", "build": energia.brent,
+     "fuente": "Bloomberg (Brent CO1, cierre de mes, y futuros); sin Bloomberg: Yahoo Finance (NYMEX)", "build": energia.brent,
      "params": [{"name": "desde", "label": "Desde", "options": [["2015-01", "2015"], ["2018-01", "2018"], ["2022-01", "2022"]],
                  "default": "2018-01"}, _comparar("brent_futuros")]},
     {"id": "wti_futuros", "nombre": "WTI y curvas de futuros", "tema": "Internacionales",
-     "fuente": "BCCh (WTI) y Bloomberg (futuros CL)", "build": energia.wti,
+     "fuente": "BCCh (WTI) y Bloomberg (futuros CL); sin Bloomberg: Yahoo Finance (NYMEX)", "build": energia.wti,
      "params": [{"name": "desde", "label": "Desde", "options": [["2015-01", "2015"], ["2018-01", "2018"], ["2022-01", "2022"]],
                  "default": "2018-01"}, _comparar("brent_futuros")]},
     {"id": "ormuz", "nombre": "Buques en el Estrecho de Ormuz", "tema": "Internacionales",
