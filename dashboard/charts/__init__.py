@@ -103,7 +103,9 @@ CATALOG = [
                 {"name": "analistas", "label": "Mediana", "options": [
                     ["5", "Con 5 analistas o más"], ["3", "Como Bloomberg (3 o más)"]], "default": "5"},
                 {"name": "muestra", "label": "Pronósticos", "options": [
-                    ["todas", "Todos los vigentes (Bloomberg)"], ["mes", "Sólo los del mes"]], "default": "todas"}]},
+                    ["todas", "Todos los vigentes (Bloomberg)"], ["mes", "Sólo los del mes"]], "default": "todas"},
+                {"name": "horizontes", "label": "Horizontes", "options": [
+                    ["todos", "Trimestrales y anuales"], ["trimestrales", "Sólo trimestrales"]], "default": "todos"}]},
     {"id": "paridades", "nombre": "Paridades por región (índice)", "tema": "Tipo de cambio",
      "fuente": "BCCh (paridades diarias)", "build": cambiario.paridades_region,
      "params": [{"name": "region", "label": "Región", "options": [["latam", "Latam"], ["desarrollados", "Desarrollados"],

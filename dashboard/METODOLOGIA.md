@@ -437,6 +437,9 @@ Gráficos:
     en 0,6% en promedio (máx. 4,3%); en 16 de 120 casos quedan menos de 5
     corredoras, que el mínimo de analistas omite. Verificada contra el
     recálculo de la hoja "Resumen": calza en los 240 horizontes;
+  - parámetro "Horizontes": "Trimestrales y anuales" (por defecto) o "Sólo
+    trimestrales" (spot y los trimestres de la exportación; quita 2028,
+    2029…). Con la fuente pública del peso los horizontes ya son trimestrales;
   - **comparable con la presentación anterior**: "Sólo los del mes" +
     "Como Bloomberg (3 o más)". Con la exportación del 4-dic, las curvas
     "1 mes" (13-nov) reproducen las "actual" de la hoja "Resumen" del

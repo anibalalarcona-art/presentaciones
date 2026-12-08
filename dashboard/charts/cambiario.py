@@ -412,12 +412,13 @@ def _filtrar_analistas(b, minimo):
     return {**b, "mediana": med}, fuera
 
 
-def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas"):
+def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas", horizontes="todos"):
     """Forward y mediana de analistas (pantalla FXFC de Bloomberg) desde el spot
     hasta el último horizonte con datos, hoy y hace un mes (emparejados por fecha).
     `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte.
     `muestra`: "todas" (las vigentes, como la mediana de Bloomberg) o "mes" (sólo las
-    hechas en el mes calendario de cada exportación). Para el peso chileno, si no hay
+    hechas en el mes calendario de cada exportación).
+    `horizontes`: "todos" (trimestres y años) o "trimestrales". Para el peso chileno, si no hay
     datos de Bloomberg más recientes, con fuentes públicas (ver bloque_publico)."""
     pub = _usa_publica(moneda, fuente)
     if pub:
@@ -440,6 +441,8 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas"):
         b1, fuera = _filtrar_analistas(b1, minimo)
         b0, _ = _filtrar_analistas(b0, minimo)
         hz = _horizontes_disponibles(b1)
+        if horizontes == "trimestrales":
+            hz = [h for h in hz if str(h).upper().startswith("Q")]
         et = "Bloomberg"
         fuera = [_horizonte(h) for h in fuera if h in hz]
         notas = []
@@ -478,7 +481,8 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="5", muestra="todas"):
         "categories": ["spot"] + [_horizonte(h) for h in hz],
         "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in nombres],
         "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
-        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente, "analistas": analistas, "muestra": muestra},
+        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente, "analistas": analistas, "muestra": muestra,
+                   "horizontes": horizontes},
         "axis": axis_bounds(*vals.values()),
     }
 
