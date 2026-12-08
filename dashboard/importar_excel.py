@@ -444,6 +444,16 @@ def bloques_fxfc(ws):
             else:
                 cur["forward"] = vals
                 cur["spot"] = num(r[1])
+        elif tag == "Firm" and head:
+            cur["n"] = [0] * len(head)
+        elif tag.startswith("*"):
+            head = {}
+        elif tag and head and "n" in cur and r[2] is not None:
+            # Fila de una corredora: los valores con '*' (más de 36 días) vienen
+            # como texto y Bloomberg los excluye de la mediana; aquí también.
+            for j, i in enumerate(head):
+                if isinstance(r[i], (int, float)):
+                    cur["n"][j] += 1
     return [b for b in out if b["fecha"] and b["horizontes"]]
 
 
@@ -453,7 +463,7 @@ def imp_fxfc(ws, origen):
         return None
     datos = manual.load("fx_bloques", {}) or {}
     for b in bloques:
-        datos.setdefault(b["par"], {})[b["fecha"].isoformat()] = {k: b[k] for k in ("horizontes", "mediana", "forward", "spot")}
+        datos.setdefault(b["par"], {})[b["fecha"].isoformat()] = {k: b[k] for k in ("horizontes", "mediana", "forward", "spot", "n") if k in b}
     manual.save("fx_bloques", datos, origen)
     return f"fx_bloques {bloques[0]['par']}: {len(bloques)} fecha(s), última {max(b['fecha'] for b in bloques)}"
 

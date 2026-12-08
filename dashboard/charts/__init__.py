@@ -99,7 +99,9 @@ CATALOG = [
      "params": [{"name": "moneda", "label": "Moneda", "options": cambiario.monedas_proyeccion, "default": "USDCLP"},
                 {"name": "fuente", "label": "Fuente (peso chileno)", "options": [
                     ["auto", "La más reciente"], ["bloomberg", "Bloomberg"], ["publica", "BCCh y FRED"]],
-                 "default": "auto"}]},
+                 "default": "auto"},
+                {"name": "analistas", "label": "Mediana", "options": [
+                    ["5", "Con 5 analistas o más"], ["3", "Como Bloomberg (3 o más)"]], "default": "5"}]},
     {"id": "paridades", "nombre": "Paridades por región (índice)", "tema": "Tipo de cambio",
      "fuente": "BCCh (paridades diarias)", "build": cambiario.paridades_region,
      "params": [{"name": "region", "label": "Región", "options": [["latam", "Latam"], ["desarrollados", "Desarrollados"],

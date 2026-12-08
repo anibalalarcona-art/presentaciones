@@ -373,9 +373,32 @@ def _usa_publica(moneda, fuente):
     return None
 
 
-def proyeccion(moneda="USDCLP", fuente="auto"):
-    """Forward y mediana de analistas (pantalla FXFC de Bloomberg) para el spot
-    y los 4 trimestres siguientes, hoy y hace un mes. Para el peso chileno, si no hay
+def _horizontes_disponibles(b):
+    """Horizontes de una exportación FXFC desde el primero hasta el último con
+    mediana o forward (trimestres y luego años)."""
+    hz = list(b["horizontes"])
+    hay = [i for i, h in enumerate(hz)
+           if any(i < len(b.get(c) or []) and (b.get(c) or [])[i] is not None for c in ("mediana", "forward"))]
+    return hz[:hay[-1] + 1] if hay else hz[:4]
+
+
+def _filtrar_analistas(b, minimo):
+    """Copia del bloque sin las medianas con menos de `minimo` pronósticos vigentes
+    (Bloomberg las publica desde 3). Devuelve (bloque, horizontes omitidos)."""
+    if not b or not b.get("n") or minimo <= 3:
+        return b, []
+    med, fuera = list(b.get("mediana") or []), []
+    for i, n in enumerate(b["n"]):
+        if i < len(med) and med[i] is not None and n < minimo:
+            med[i] = None
+            fuera.append(b["horizontes"][i])
+    return {**b, "mediana": med}, fuera
+
+
+def proyeccion(moneda="USDCLP", fuente="auto", analistas="5"):
+    """Forward y mediana de analistas (pantalla FXFC de Bloomberg) desde el spot
+    hasta el último horizonte con datos, hoy y hace un mes (emparejados por fecha).
+    `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte. Para el peso chileno, si no hay
     datos de Bloomberg más recientes, con fuentes públicas (ver bloque_publico)."""
     pub = _usa_publica(moneda, fuente)
     if pub:
@@ -391,15 +414,29 @@ def proyeccion(moneda="USDCLP", fuente="auto"):
                       f"Fuente: BCCh y FRED")
     else:
         ult, b1, previa, b0 = _bloques(moneda)
-        hz = [h for h in b1["horizontes"] if str(h).upper().startswith("Q")][:4]
+        minimo = int(analistas or 3)
+        b1, fuera = _filtrar_analistas(b1, minimo)
+        b0, _ = _filtrar_analistas(b0, minimo)
+        hz = _horizontes_disponibles(b1)
         et = "Bloomberg"
+        fuera = [_horizonte(h) for h in fuera if h in hz]
         fuente_txt = "Fuente: Bloomberg"
+        if fuera:
+            fuente_txt = (f"Sin mediana donde hay menos de {minimo} analistas con pronóstico vigente "
+                          f"({', '.join(fuera)}). {fuente_txt}")
 
     def fila(b, campo):
+        """Spot y valores en los horizontes de hz, emparejados por fecha de término
+        (el 'Q4 27' de una exportación es el '2027' de otra)."""
         if not b:
             return [None] * (len(hz) + 1)
-        idx = {h: i for i, h in enumerate(b["horizontes"])}
-        return [b["spot"]] + [b[campo][idx[h]] if h in idx and idx[h] < len(b[campo]) else None for h in hz]
+        idx = {_fin_trimestre(h): i for i, h in enumerate(b["horizontes"])}
+        col = b.get(campo) or []
+        out = [b["spot"]]
+        for h in hz:
+            i = idx.get(_fin_trimestre(h))
+            out.append(col[i] if i is not None and i < len(col) else None)
+        return out
 
     nombres = ["Forward 1 mes", "Forward actual", f"{et} 1 mes", f"{et} actual"]
     vals = dict(zip(nombres, [fila(b0, "forward"), fila(b1, "forward"), fila(b0, "mediana"), fila(b1, "mediana")]))
@@ -409,12 +446,13 @@ def proyeccion(moneda="USDCLP", fuente="auto"):
         "kind": "chart", "chart_type": "line", "template": "fx_proyeccion",
         "title": f"{NOMBRES_FX.get(moneda, moneda)} ({moneda}){star}", "subtitle": "",
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
-        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. {fuente_txt}, al {fecha_txt(ult)}.",
+        "source": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
+                   f"{fuente_txt}, al {fecha_txt(ult)}."),
         "nota_1m": nota_1m.strip(" ()"), "etiqueta_mediana": et,
         "categories": ["spot"] + [_horizonte(h) for h in hz],
         "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in nombres],
         "number_format": "#,##0.00" if (b1["spot"] or 0) < 100 else "#,##0",
-        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente},
+        "as_of": fecha_txt(ult), "params": {"moneda": moneda, "fuente": fuente, "analistas": analistas},
         "axis": axis_bounds(*vals.values()),
     }
 

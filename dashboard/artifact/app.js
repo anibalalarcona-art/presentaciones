@@ -343,7 +343,9 @@
             callback: (v, i) => (spec.categories[i].slice(5, 7) === "01" ? labels[i] : null) }
             : { color: muted, autoSkip: !pocas || isDate, maxTicksLimit: isDate ? (slide ? 10 : 12) : undefined, maxRotation: 90, font: font(labels.length > 30 && !isDate ? fs - 2 : fs) } },
           y: { stacked: stackedBars || !!band0, min: spec.axis ? spec.axis.min : undefined, max: spec.axis ? spec.axis.max : undefined,
-            ticks: { color: muted, font: font(fs), callback: (v) => nf(spec.axis && spec.axis.decimals !== undefined ? spec.axis.decimals : (dec && Math.abs(v) < 100 ? Math.min(dec, 1) : 0)).format(v) },
+            // mismo paso que el eje del PowerPoint: sin él, Chart.js elige pasos más finos que
+            // los decimales del formato y repite rótulos (9,5 9,5 9,6 …)
+            ticks: { color: muted, font: font(fs), stepSize: spec.axis && spec.axis.major ? spec.axis.major : undefined, callback: (v) => nf(spec.axis && spec.axis.decimals !== undefined ? spec.axis.decimals : (dec && Math.abs(v) < 100 ? Math.min(dec, 1) : 0)).format(v) },
             grid: { color: grid }, border: { display: false } },
         },
         plugins: {

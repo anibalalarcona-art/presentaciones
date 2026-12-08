@@ -410,14 +410,35 @@ Gráficos:
 - **Proyecciones** (Bloomberg, pantalla FXFC exportada a Excel; una pestaña
   por moneda en la planilla de Bloomberg):
   - de cada exportación se guardan la fecha, los horizontes, la mediana de
-    analistas, el forward y el spot (`data/manual/fx_bloques.json`);
+    analistas ("Median Forecast"), el forward, el spot y, por horizonte, el
+    número de corredoras con pronóstico vigente (`n`: valores numéricos de
+    la tabla "Firm"; los marcados con "*" tienen más de 36 días y Bloomberg
+    los excluye) (`data/manual/fx_bloques.json`);
   - el gráfico usa la exportación más reciente ("actual") y la más cercana a
-    30 días antes ("1 mes"), para el spot y los 4 trimestres siguientes
-    (Q4 26 → dic-26);
-  - validado contra la hoja "Resumen": el forward actual, el de hace un mes
-    y la mediana actual calzan exacto. La "Bloomberg 1 mes" de esa hoja
-    estaba escrita a mano y no coincidía con la exportación del 13-oct
-    (969 vs 940 en dic-26); ahora sale de la exportación.
+    30 días antes con al menos 20 días de diferencia ("1 mes"), desde el spot
+    hasta el último horizonte con mediana o forward: los trimestres
+    (Q1 27 → mar-27) y luego los años (2028, 2029…);
+  - los horizontes se emparejan por **fecha de término**, no por rótulo: el
+    "Q4 27" de diciembre es el "2027" de noviembre (dic-27). Antes se
+    emparejaban por rótulo y la línea "1 mes" se cortaba;
+  - la mediana es la de Bloomberg (regla de Bloomberg: pronósticos de los
+    últimos 36 días, publicada con 3 o más). Verificada: recalculada desde la
+    tabla "Firm" calza en los 240 horizontes de las exportaciones del 13-nov y
+    4-dic. Parámetro "Mediana": por defecto se omite donde hay menos de 5
+    corredoras vigentes (lo dice la nota de fuente); "Como Bloomberg" la
+    muestra desde 3. Ejemplo: la mediana 2029 de la corona noruega (8,71)
+    descansa en 3 corredoras, frente a 9 en 2028 y 18–21 en los trimestres;
+  - **auditoría de la hoja "Resumen"** del Excel anterior: (1) "actual" =
+    último bloque pegado y "1 mes" = bloque anterior, sin mirar fechas;
+    (2) toma 5 horizontes desde la primera columna con datos de la tabla
+    "Firm" y los busca por rótulo, así que al pasar de "2027" a "Q4 27" el
+    dato queda vacío o en 0 (el forward 2027 del DXY salía 0); (3) la
+    "mediana Bloomberg" se recalculaba sólo con las corredoras cuyo "As Of"
+    cae en el mismo mes calendario de la exportación: usa cerca de la mitad
+    de la muestra, depende del día del mes en que se exporta y puede quedar
+    con 1 analista. Por eso difería de la de Bloomberg (corona noruega al
+    13-nov: 9,36 / 9,35 / 9,30 / 9,26 / 9,18 en el Excel vs 9,41 / 9,51 /
+    9,48 / 9,45 / 9,35 en Bloomberg). El forward sí calza.
 - **Proyección del peso chileno sin Bloomberg** (BCCh y FRED, se actualiza
   sola con `update.py`):
   - **Forward** por paridad de tasas: spot × e^((i$ − iUS$ + base) × t), con

@@ -451,7 +451,9 @@ def texto_fx_proyeccion(spec):
     if not bbg or bbg["values"][0] is None:
         return None
     spot = bbg["values"][0]
-    k, fin = _ultimo(bbg["values"])
+    # el último trimestre con mediana (los años lejanos suelen tener pocos analistas)
+    trim = [i for i in range(1, len(cats)) if etiqueta_mes(cats[i]) and bbg["values"][i] is not None]
+    k, fin = (trim[-1], bbg["values"][trim[-1]]) if trim else _ultimo(bbg["values"])
     if not k:
         return None
     plazo_m = etiqueta_mes(cats[k])
