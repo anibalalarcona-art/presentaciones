@@ -26,9 +26,17 @@ def empleo(desde="2024-01"):
         "kind": "chart", "chart_type": "combo", "template": "empleo",
         "title": "Creación de empleo", "subtitle": "(var. en miles, a/a)",
         "slide_title": "Empleo",
-        "source": ("Ocupación informal: trabajadores dependientes sin cotización de salud y pensión por su "
-                   "relación laboral, e independientes dueños de una unidad económica informal (sin registro en el SII). "
-                   "Fuente: INE."),
+        # nota original de las láminas (Laminas 11112026, lámina 5), en párrafos y con las mismas negritas
+        "source": ("**Ocupación Informal:** está compuesta por: Trabajadores por Cuenta Propia o Empleadores dueños de una "
+                   "**unidad económica informal**, de todos los Familiares no Remunerados del hogar, además de Asalariados "
+                   "y Trabajadores de Servicio Doméstico remunerado sin acceso a la seguridad social basado en su relación "
+                   "laboral con su Empleador (la empresa que le paga su remuneración).\n\n"
+                   "**Unidad Económica Informal:** Son todas aquellas que no cuenten con registro en el Servicio de "
+                   "Impuestos Internos (SII) y tampoco puedan ser clasificadas como cuasi-sociedades, ya que no poseen una "
+                   "contabilidad completa o simplificada que les permita realizar una efectiva separación de sus gastos, "
+                   "por el lado de los Trabajadores por Cuenta Propia o Empleadores, o a su vez, aquellas empresas que no "
+                   "tengan una oficina contable o no cuenten con los servicios de un contador, desde el punto de vista de "
+                   "los trabajadores Asalariados.\n\nFuente: INE."),
         "cat_type": "date", "categories": [m.isoformat() for m in meses],
         "series": [{"name": "Formal", "values": [r(x) for x in vf], "type": "bar"},
                    {"name": "Informal", "values": [r(x) for x in vi], "type": "bar"},

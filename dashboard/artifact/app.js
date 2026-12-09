@@ -937,7 +937,13 @@
     caja("sl-title", T.title, rs.title || (rs.items[0] && rs.items[0].slide_title) || "");
     if (subtitle) caja("sl-sub", T.subtitle, subtitle);
     if (key) caja("sl-key", T.key_message, key);
-    caja("sl-src", T.source, source);
+    // nota larga (p.ej. empleo): caja más alta, párrafos con **negrita**, y los gráficos más bajos
+    const fl = ValtinPptx.fuenteLayout(source, st);
+    if (fl || /\n|\*\*/.test(source)) {
+      const b = fl ? fl.caja : T.source;
+      sl.append(el("div", { class: "sl-t sl-src sl-nota", style: `left:${px(b[0])};top:${px(b[1])};width:${px(b[2])};height:${px(b[3])}` },
+        source.split("\n").map((l) => el("p", {}, ValtinPptx.runsNota(l).map((r) => (r.b ? el("b", { text: r.t }) : document.createTextNode(r.t)))))));
+    } else caja("sl-src", T.source, source);
 
     const f = st.layout.frame;
     const top = f.top + (subtitle ? st.layout.subtitle_shift : 0);
@@ -963,7 +969,7 @@
       box.append(el("table", {}, [el("thead", {}, el("tr", {}, tabla.columns.map((c) => el("th", { text: c })))), el("tbody", {}, filas)]));
       sl.append(box);
     } else if (rs.items.length) {
-      (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st)).forEach((b, i) => {
+      (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st, fl && fl.bottom)).forEach((b, i) => {
         const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
         if (rs.items[i].kind === "table") {  // tabla junto a gráficos: en su caja, como en el PowerPoint
           try {
@@ -1124,7 +1130,7 @@
       }),
       textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo de la lámina", repintar),
       textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
-      textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
+      textInput(s, "source", (fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente").replace(/\*\*/g, "").replace(/\s*\n+\s*/g, " "), "Fuente / nota al pie", repintar),
     ]);
   }
 

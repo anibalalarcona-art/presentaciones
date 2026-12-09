@@ -137,18 +137,19 @@ def proyecciones(ano=None, desde=None):
         return None
 
     filas = [[r(valor(i, m), 2) for i in INSTITUCIONES] for m in fechas]
+    # nota al pie en una línea (pedido del usuario); el detalle de qué informe del FMI y qué
+    # IPoM/EEE se usó en cada trimestre queda en `detalle` (ver METODOLOGIA.md)
     usados = [fmi[m] for m in reversed(fechas) if m in fmi]
-    nota_fmi = ("FMI: " + ", ".join(f"{u['doc']} (en {mes_label(_fin_trim(u['fecha']))})" for u in usados) + ". ") if usados else ""
-    if any(u["tipo"] == "LCF" for u in usados):
-        nota_fmi += "LCF: informe de la Línea de Crédito Flexible. "
-    nota_bcch = "BCCh: punto medio del rango del IPoM" + (f" ({notas['BCCh']})" if "BCCh" in notas else "") + ". "
-    extra = "".join(f"{i}: {notas[i]}. " for i in ("EEE", "Bloomberg") if i in notas)
+    detalle = [f"FMI {u['doc']} (en {mes_label(_fin_trim(u['fecha']))})" for u in usados] + \
+        [f"{i}: {notas[i]}" for i in ("BCCh", "EEE", "Bloomberg") if i in notas]
     colores = AZULES[-(len(fechas) - 1):] + [ROJO] if len(fechas) > 1 else [ROJO]
     return {
         "kind": "chart", "chart_type": "bar", "template": "pib_proyecciones",
         "title": f"Crecimiento del PIB en {ano}", "subtitle": "(var. %)",
         "slide_title": "Proyecciones de crecimiento",
-        "source": f"{nota_fmi}{nota_bcch}{extra}Fuente: FMI (WEO e informes del staff), BCCh (IPoM y EEE), Bloomberg.",
+        "source": ("FMI: último WEO o informe del staff de cada trimestre; BCCh: punto medio del rango del IPoM. "
+                   "Fuente: FMI, BCCh (IPoM y EEE), Bloomberg."),
+        "detalle": detalle,
         "categories": INSTITUCIONES,
         "series": [{"name": mes_label(m), "values": f, "color": c} for m, f, c in zip(fechas, filas, colores)],
         "number_format": "0.0", "as_of": mes_label(ultimo), "params": {"ano": int(ano), "desde": str(desde)},

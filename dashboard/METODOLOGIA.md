@@ -117,6 +117,13 @@ publicado):
 - **Actualización**: `update.py` descarga ambos dataflows de la API SDMX del
   INE (`sdmx.ine.gob.cl`, sin credenciales). El INE publica cada trimestre
   móvil a fin del mes siguiente (ago-sep-oct, a fines de noviembre).
+- **Nota al pie**: la original de las láminas (Laminas 11112026, lámina 5),
+  completa: definiciones de "Ocupación Informal" y "Unidad Económica
+  Informal" (con las mismas negritas) y "Fuente: INE.", en párrafos separados
+  por una línea en blanco, Arial 10 pt negro, sin espacio antes. Como ocupa
+  ~10 líneas, la caja de la nota es más alta (termina donde la del layout) y
+  el gráfico se acorta para dejarle espacio (`fuenteLayout` en `pptx.js`),
+  como en el original (nota desde 5,15 M EMU).
 
 ## Actividad: proyecciones de PIB (`charts/actividad.py`)
 
@@ -167,15 +174,17 @@ publicado):
 - **Dato de cada fecha**:
   - EEE, Bloomberg e IPoM: el del mes de cierre del trimestre. Si aún no está
     (p. ej. la EEE de diciembre antes del día 10, o el IPoM de diciembre antes
-    de publicarse), el último del trimestre, con nota ("en dic-26, encuesta de
-    noviembre"; "en dic-26, IPoM de septiembre"). Al llegar el dato, la nota
-    desaparece sola.
+    de publicarse), el último del trimestre ("en dic-26, encuesta de
+    noviembre"; "en dic-26, IPoM de septiembre", en `detalle` del spec).
   - FMI: cada informe va en el cierre del trimestre en que se publicó (enero en
     marzo, abril en junio, julio en septiembre, octubre en diciembre). Si hay
     más de uno en el trimestre manda el WEO, luego el Artículo IV, luego el
     resto (LCF); entre iguales, el más reciente. Así, en sep-26 va el Artículo
-    IV de julio (2,6) y no la LCF de agosto (2,8). La nota de fuente dice qué
-    informe es cada barra.
+    IV de julio (2,6) y no la LCF de agosto (2,8). Qué informe es cada barra
+    queda en `detalle` del spec (no en la lámina).
+- **Nota al pie** (una línea, pedido del usuario, 9-dic-2026): "FMI: último
+  WEO o informe del staff de cada trimestre; BCCh: punto medio del rango del
+  IPoM. Fuente: FMI, BCCh (IPoM y EEE), Bloomberg."
 - **Rótulos**: el primer y el último dato de cada institución (si la primera
   fecha no tiene dato, como el FMI en marzo, se rotula su primer dato). El eje
   parte en 0 y termina 0,25 puntos o más sobre el máximo, en pasos de 0,5, para
@@ -780,6 +789,12 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
 | Tabla de tipos de cambio | | Caja original |
 | TCR 5 años y TCR 10 años | | Gráfico centrado |
 
+- **Notas largas**: en el `source` de un gráfico, "\n" separa párrafos y
+  `**texto**` va en negrita (un "*" suelto es texto). Si la nota no cabe en
+  la caja del layout (2 líneas), `fuenteLayout` estima sus líneas (Arial
+  10 pt, ~0,5 em por carácter, interlineado 90%), sube la caja y acorta el
+  área de los gráficos; igual en la vista previa. Si la lámina junta varios
+  gráficos, las notas se unen en un solo párrafo.
 - **Nota al pie**: cada lámina lleva la nota del deck (por ejemplo, "*Aumento
   indica apreciación. Para Yuan y Yen, aumento indica depreciación."), seguida
   de las fuentes de sus gráficos.

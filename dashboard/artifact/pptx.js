@@ -419,9 +419,9 @@
   /* ------------------------------------------------------------ láminas */
   /** Igual que style.boxes(): cajas del mismo tamaño repartidas parejo en el
    *  área de contenido; 1 gráfico la ocupa entera. */
-  function boxes(n, top) {
+  function boxes(n, top, bottom) {
     const f = STYLE.layout.frame, gap = STYLE.layout.gap;
-    const left = f.left, w = f.right - f.left, h = f.bottom - top;
+    const left = f.left, w = f.right - f.left, h = Math.min(f.bottom, bottom || f.bottom) - top;
     if (n === 1 && STYLE.layout.uno) {  // como en las láminas originales: no ocupa todo el marco
       const cw = Math.min(STYLE.layout.uno.ancho, w), ch = Math.min(STYLE.layout.uno.alto, h);
       const x = Math.min(Math.max(Math.floor(STYLE.layout.slide[0] / 2) - Math.floor(cw / 2), left), f.right - cw);
@@ -443,6 +443,10 @@
   }
 
   function mergeSources(texts) {
+    // una nota larga en párrafos (con saltos de línea y **negrita**, p.ej. la de empleo) se deja tal cual
+    const unicas = [...new Set(texts.map((t) => String(t || "").trim()).filter(Boolean))];
+    if (unicas.length === 1 && unicas[0].includes("\n")) return unicas[0];
+    texts = texts.map((t) => String(t || "").replace(/\s*\n+\s*/g, " "));
     const seen = new Set(), out = [];
     for (const t of texts) {
       // corta después de cada punto (sin lookbehind: Safari < 16.4 no lo soporta)
@@ -492,16 +496,49 @@
     });
   }
 
-  function placeholder(id, ph, text, role) {
+  /** Nota al pie en párrafos: "\n" separa párrafos (una línea vacía deja un párrafo vacío, como en
+   *  el original) y **así** va en negrita. Un "*" suelto es texto (p.ej. "*Aumento indica..."). */
+  function runsNota(linea) {
+    return String(linea).split("**").map((t, k) => ({ t, b: k % 2 === 1 })).filter((r) => r.t);
+  }
+  const lineasNota = (text) => String(text || "").split("\n");
+  /** Caja de la nota al pie: la del layout (2 líneas) o, si la nota es más larga, una más alta que
+   *  termina en el mismo lugar; el área de los gráficos se acorta para dejarle espacio (como la
+   *  lámina de empleo original, con la nota de 10 líneas desde 5,15 M EMU). */
+  function fuenteLayout(text, style) {
+    const st = style || STYLE, T = st.layout.textos.source, sz = st.sizes.source / 100;
+    const util = (T[2] - 2 * 91440) / 12700;            // ancho útil en pt
+    const porLinea = Math.floor(util / (sz * 0.5));      // Arial: ~0,5 em por carácter en promedio
+    const lineas = lineasNota(text).reduce((a, l) => a + Math.max(1, Math.ceil(runsNota(l).map((r) => r.t).join("").length / porLinea)), 0);
+    const alto = Math.ceil(lineas * sz * 1.1 * 12700 + 2 * 45720);  // interlineado 90% del layout (~1,1 × tamaño)
+    if (alto <= T[3]) return null;
+    const fin = T[1] + T[3];
+    const caja = [T[0], fin - alto, T[2], alto];
+    return { caja, bottom: caja[1] - 80000 };
+  }
+
+  function placeholder(id, ph, text, role, caja) {
     const title = role === "slide_title";
     // sin fuente explícita: hereda la del layout Valtin (Verdana); el título,
     // como en las láminas originales, en negrita y azul de acento
     const font = STYLE.font ? `<a:latin typeface="${esc(STYLE.font)}"/><a:cs typeface="${esc(STYLE.font)}"/>` : "";
     const fill = title ? '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>' : "";
     const rpr = `<a:rPr lang="es-CL" sz="${STYLE.sizes[role]}"${title ? ' b="1"' : ""}>${fill}${font}</a:rPr>`;
-    const para = text ? `<a:p><a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>` : "<a:p/>";
+    let para = text ? `<a:p><a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>` : "<a:p/>";
+    if (role === "source" && text && /\n|\*\*/.test(text)) {
+      // como la nota original (Laminas 11112026, empleo): Arial 10 pt negro, sin espacio antes
+      const ppr = '<a:pPr marL="0" indent="0"><a:spcBef><a:spcPts val="0"/></a:spcBef><a:buNone/></a:pPr>';
+      const arial = '<a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/>';
+      para = lineasNota(text).map((l) => {
+        const runs = runsNota(l);
+        if (!runs.length) return `<a:p>${ppr}<a:endParaRPr lang="es-CL" sz="${STYLE.sizes[role]}">${arial}</a:endParaRPr></a:p>`;
+        return `<a:p>${ppr}` + runs.map((r) => `<a:r><a:rPr lang="es-CL" sz="${STYLE.sizes[role]}"${r.b ? ' b="1"' : ""}>${arial}</a:rPr>` +
+          `<a:t${/^\s|\s$/.test(r.t) ? ' xml:space="preserve"' : ""}>${esc(r.t)}</a:t></a:r>`).join("") + "</a:p>";
+      }).join("");
+    }
+    const spPr = caja ? `<p:spPr><a:xfrm><a:off x="${caja[0]}" y="${caja[1]}"/><a:ext cx="${caja[2]}" cy="${caja[3]}"/></a:xfrm></p:spPr>` : "<p:spPr/>";
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${title ? "Título" : "Marcador de texto"} ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>` +
-      `<p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
+      `<p:nvPr>${ph}</p:nvPr></p:nvSpPr>${spPr}<p:txBody><a:bodyPr/><a:lstStyle/>${para}</p:txBody></p:sp>`;
   }
 
   /** Leyenda nativa: una muestra de línea y su texto por serie, repartidas a lo
@@ -748,7 +785,8 @@
       const shapes = [placeholder(shapeId++, '<p:ph type="title"/>', sdef.title || items[0].slide_title || "", "slide_title")];
       if (key) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="12" sz="half"/>', key, "key_message"));
       if (subtitle) shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="14" sz="half"/>', subtitle, "slide_subtitle"));
-      shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source, "source"));
+      const fl = fuenteLayout(source);  // nota larga: caja más alta y gráficos más bajos
+      shapes.push(placeholder(shapeId++, '<p:ph type="body" idx="15" sz="half"/>', source, "source", fl && fl.caja));
 
       const rels = [["rId1", REL.layout, layout]];
       const grupo = { titulo: sdef.title || items[0].slide_title || "", fuente: source, items: [] };
@@ -761,7 +799,7 @@
         grupo.items.push({ tipo: "tabla", xml: tf, spec: tables[0] });
       } else {
         // tablas junto a gráficos: cada una en su caja, a su tamaño natural y centrada a lo ancho
-        (fijas || boxes(items.length, top)).forEach((box, k) => {
+        (fijas || boxes(items.length, top, fl && fl.bottom)).forEach((box, k) => {
           const spec = items[k];
           if (spec.kind === "table") {
             const tf = tableFrame(spec, templates, shapeId++, top, box, { centrar: !fijas });
@@ -1403,7 +1441,7 @@
     const hojas = grupos.map((g, gi) => {
       const hoja = Hoja(nombreHoja(nombres[gi], usados));
       hoja.set(0, 0, g.titulo, sTitulo); hoja.alto(0, FILAS_TITULO[0]);
-      if (g.fuente) hoja.set(1, 0, g.fuente, sFuente);
+      if (g.fuente) hoja.set(1, 0, lineasNota(g.fuente).map((l) => runsNota(l).map((r) => r.t).join("")).filter(Boolean).join(" "), sFuente);
       const r0 = FILAS_TITULO.length;
       const tabla = g.items.length === 1 && g.items[0].tipo === "tabla" ? g.items[0] : null;
       if (tabla) {
@@ -1537,7 +1575,7 @@
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); },
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
     tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);
