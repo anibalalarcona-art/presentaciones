@@ -46,6 +46,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .btn.ghost{background:transparent;border-color:var(--line)}
 .btn.ghost:hover{background:var(--soft)}
 .btn.small{padding:4px 10px;font-size:13px;min-height:32px}
+.base-row{flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+#base-info{font-size:12px}
 .btn.wide{width:100%}
 .btn.danger{color:var(--red)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
@@ -350,6 +352,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <span id="deck-count" class="muted"></span>
       <button id="btn-ancho" class="btn ghost small" type="button" aria-pressed="true" title="Ensancha el panel: cada lámina con su vista previa a la izquierda y la edición a la derecha">Panel angosto</button>
       <button id="btn-ver" class="btn ghost small" type="button">Vista previa</button>
+    </div>
+    <div class="row base-row">
+      <button id="btn-base" class="btn primary small" type="button" title="Arma la presentación base completa (mismo orden, agrupación y textos) con los datos de hoy">Crear presentación base</button>
+      <button id="btn-base-save" class="btn ghost small" type="button" title="La presentación actual pasa a ser la base (compartida)">Guardar como base</button>
+      <span id="base-info" class="muted small"></span>
     </div>
     <label class="field">
       <span>Nombre del archivo</span>
@@ -1999,6 +2006,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     viewerCharts: [],  // Chart.js del visor
     deck: loadDeck(),
     presets: [],
+    base: null,        // presentación base {deck, guardado}: compartida (db config/base) y en este navegador
     temas: loadTemas(),   // {asignacion: {chart_id: tema}, extras: [temas creados]}
     tab: loadPref("valtin.tab"),
     db: null,
@@ -2562,7 +2570,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       $("catalog").replaceChildren(el("p", { class: "vacio", text: "Pestaña vacía: usa \"Mover a pestaña\" en cualquier gráfico para traerlo aquí." }));
       return;
     }
-    $("catalog").replaceChildren(...seccionesDe(tema).map(panelSeccion), ...defs.map(buildCard));
+    $("catalog").replaceChildren(...[panelBase(tema)].filter(Boolean), ...seccionesDe(tema).map(panelSeccion), ...defs.map(buildCard));
     for (const c of defs) renderCard(c.id);
   }
 
@@ -2598,6 +2606,107 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     saveDeck();
     renderDeck();
     toast(laminas.length > 1 ? `Agregadas ${laminas.length} láminas` : `Agregada: ${laminas[0].nombre}`);
+  }
+
+  /* ---------------------------------------------------------------- presentación base */
+  // Una presentación modelo (orden, agrupación y textos de las láminas). "Crear presentación
+  // base" la arma completa con los datos del día; cada pestaña agrega sus láminas en ese orden.
+  const BASE_KEY = "valtin.base";
+  function baseLocal() {
+    try { const b = JSON.parse(loadPref(BASE_KEY) || "null"); return b && b.deck && Array.isArray(b.deck.slides) ? b : null; } catch (_) { return null; }
+  }
+  /** Láminas de la base (copias), sin gráficos que ya no existan; `filtro(chart_id)` elige láminas. */
+  function baseSlides(filtro) {
+    if (!state.base) return [];
+    return clone(state.base.deck.slides)
+      .map((s) => ({ ...s, items: s.items.filter((it) => def(it.chart_id)) }))
+      .filter((s) => s.items.length && (!filtro || s.items.some((it) => filtro(it.chart_id))))
+      .map((s) => { s.items.forEach((it) => delete it._k); if (s.boxes && s.boxes.length !== s.items.length) { delete s.boxes; delete s.pictures; } return s; });
+  }
+  function renderBaseInfo() {
+    const n = baseSlides().length;
+    $("btn-base").disabled = !n;
+    $("base-info").textContent = n ? `Base: ${n} láminas, guardada el ${fmtDate(state.base.guardado)}` : "Aún no hay presentación base";
+  }
+  function ponerBase(b) {
+    const antes = JSON.stringify(state.base);
+    state.base = b;
+    if (JSON.stringify(b) === antes) return;
+    renderBaseInfo();
+    renderCatalog();
+  }
+  async function guardarBase(auto) {
+    if (!state.deck.slides.length) return toast("La presentación está vacía.", true);
+    const deck = clone(state.deck);
+    deck.activa = 0;
+    deck.slides.forEach((s) => s.items.forEach((it) => delete it._k));
+    const b = { deck, guardado: new Date().toISOString() };
+    try {
+      if (state.db) await state.db.collection("config").doc("base").set(b);
+    } catch (e) { return toast("No se pudo guardar la base: " + ((e && e.message) || e), true); }
+    savePref(BASE_KEY, JSON.stringify(b));
+    ponerBase(b);
+    toast(auto ? "Guardé tu presentación actual como presentación base" : "Presentación base guardada");
+  }
+  function pedirGuardarBase() {
+    if (!state.deck.slides.length) return toast("La presentación está vacía.", true);
+    if (state.base) askConfirm("¿Reemplazar la presentación base por la actual?", () => guardarBase(false));
+    else guardarBase(false);
+  }
+  /** Primera vez con esta versión: si no hay base, la presentación que está armada pasa a serlo. */
+  function baseInicial() {
+    if (state.base || loadPref("valtin.base.auto") || !state.deck.slides.length) return;
+    savePref("valtin.base.auto", "1");
+    guardarBase(true);
+  }
+  function crearDesdeBase() {
+    const slides = baseSlides();
+    if (!slides.length) return toast("Aún no hay presentación base: arma una y pulsa \"Guardar como base\".", true);
+    const go = () => {
+      state.deck = { ...emptyDeck(), file_name: state.base.deck.file_name || "", per_slide: state.base.deck.per_slide || 2, slides, activa: 0 };
+      $("deck-name").value = state.deck.file_name;
+      saveDeck();
+      renderDeck();
+      if (state.vista === "pres") renderVistaPres();
+      toast(`Presentación base: ${slides.length} láminas con los datos de hoy`);
+    };
+    if (state.deck.slides.length) askConfirm("¿Reemplazar la presentación actual por la base?", go);
+    else go();
+  }
+  function panelBase(tema) {
+    const slides = baseSlides((id) => temaDe(id) === tema);
+    if (!slides.length) return null;
+    const n = slides.reduce((a, l) => a + l.items.length, 0);
+    return el("section", { class: "card wide grupos" }, [
+      el("div", { class: "card-head" }, [
+        el("div", {}, [el("h3", { text: "Como en la presentación base" }),
+          el("div", { class: "src", text: `${slides.length} ${slides.length === 1 ? "lámina" : "láminas"} con ${n} ${n === 1 ? "elemento" : "elementos"}, en el mismo orden y agrupación. Se agregan después de la lámina activa.` })]),
+        el("div", { class: "card-add" }, el("button", { class: "btn primary small", type: "button",
+          text: `Agregar en orden base (${slides.length} ${slides.length === 1 ? "lámina" : "láminas"})`, onclick: () => addBase(tema) })),
+      ]),
+    ]);
+  }
+  function addBase(tema) {
+    const slides = baseSlides((id) => temaDe(id) === tema);
+    if (!slides.length) return;
+    const d = state.deck;
+    const pos = d.slides.length ? Math.min(d.activa + 1, d.slides.length) : 0;
+    d.slides.splice(pos, 0, ...slides);
+    d.activa = pos + slides.length - 1;
+    saveDeck();
+    renderDeck();
+    toast(slides.length > 1 ? `Agregadas ${slides.length} láminas` : "Agregada 1 lámina");
+  }
+  /** Pedido puntual: en la lámina de forwards de inflación, la tabla a la izquierda del gráfico. */
+  function migrarForwards() {
+    if (loadPref("valtin.mig.fwd")) return;
+    savePref("valtin.mig.fwd", "1");
+    for (const s of state.deck.slides) {
+      const i = s.items.findIndex((it) => it.chart_id === "ipc_forwards");
+      const j = s.items.findIndex((it) => it.chart_id === "ipc_forwards_tabla");
+      if (i >= 0 && j > i) { const [t] = s.items.splice(j, 1); s.items.splice(i, 0, t); }
+    }
+    saveDeck();
   }
 
   /* ---------------------------------------------------------------- armado de la presentación */
@@ -3770,10 +3879,17 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   async function connectDb() {
     state.presets = localPresets();
     renderPresets();
-    if (!(window.claude && window.claude.use)) return;
-    const db = await window.claude.use("db");
-    if (!db) return;
+    if (!(window.claude && window.claude.use)) return baseInicial();
+    let db = null;
+    try { db = await window.claude.use("db"); } catch (_) { db = null; }
+    if (!db) return baseInicial();
     state.db = db;
+    let primera = true;
+    db.collection("config").doc("base").onSnapshot((doc) => {
+      const b = doc.exists ? doc.data() : null;
+      if (b && b.deck && Array.isArray(b.deck.slides)) { savePref(BASE_KEY, JSON.stringify(b)); ponerBase(b); }
+      if (primera) { primera = false; baseInicial(); }
+    }, () => { if (primera) { primera = false; baseInicial(); } });
     db.collection("presets").onSnapshot((snap) => {
       state.presets = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...x.data() }))
         .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -3881,6 +3997,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     $("btn-nuevo-tema").addEventListener("click", () => { crearTema($("nt-nav").value); $("nt-nav").value = ""; });
     $("btn-clear").addEventListener("click", vaciarPresentacion);
     $("btn-preset-save").addEventListener("click", savePreset);
+    $("btn-base").addEventListener("click", crearDesdeBase);
+    $("btn-base-save").addEventListener("click", pedirGuardarBase);
     $("btn-preset-load").addEventListener("click", loadPreset);
     $("btn-preset-del").addEventListener("click", deletePreset);
     $("btn-inf-abrir").addEventListener("click", abrirInformeGuardado);
@@ -3907,6 +4025,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     // descarta de la presentación guardada los gráficos que ya no existen
     state.deck.slides = state.deck.slides.map((s) => ({ ...s, items: s.items.filter((it) => def(it.chart_id)) })).filter((s) => s.items.length);
     state.informe.bloques = state.informe.bloques.filter((b) => b.libre || def(b.chart_id));
+    migrarForwards();
+    state.base = baseLocal();
+    renderBaseInfo();
     renderStatus();
     renderTabs();
     renderCatalog();

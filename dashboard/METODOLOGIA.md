@@ -786,6 +786,17 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   la misma fecha). **Agregar** sigue poniendo una tabla sola en lámina nueva.
   Si una lámina de sección cambia de gráficos, pierde la disposición original
   y usa la automática.
+- **Presentación base**: una presentación modelo (orden, agrupación y textos
+  de las láminas, y los parámetros de cada gráfico), guardada en la base de
+  datos compartida del dashboard (`config/base`) y en el navegador.
+  **Crear presentación base** la arma completa con los datos del día (si hay
+  una presentación en curso, pide confirmar antes de reemplazarla).
+  **Guardar como base** convierte la presentación actual en la base. En cada
+  pestaña de gráficos, el panel "Como en la presentación base" agrega, después
+  de la lámina activa, las láminas de la base que tienen algún gráfico de esa
+  pestaña, en el mismo orden. La primera vez que se abre esta versión, si no
+  hay base, la presentación en curso pasa a serlo; además, en la lámina de
+  forwards de inflación, la tabla queda a la izquierda del gráfico.
 - **Textos**: el botón de cada lámina abre título, títulos y subtítulos de los
   gráficos, subtítulo de la lámina, mensaje clave y fuente.
 - **Agregar** sigue llenando la lámina activa (marcada en azul) hasta

@@ -46,6 +46,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .btn.ghost{background:transparent;border-color:var(--line)}
 .btn.ghost:hover{background:var(--soft)}
 .btn.small{padding:4px 10px;font-size:13px;min-height:32px}
+.base-row{flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+#base-info{font-size:12px}
 .btn.wide{width:100%}
 .btn.danger{color:var(--red)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
@@ -350,6 +352,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <span id="deck-count" class="muted"></span>
       <button id="btn-ancho" class="btn ghost small" type="button" aria-pressed="true" title="Ensancha el panel: cada lámina con su vista previa a la izquierda y la edición a la derecha">Panel angosto</button>
       <button id="btn-ver" class="btn ghost small" type="button">Vista previa</button>
+    </div>
+    <div class="row base-row">
+      <button id="btn-base" class="btn primary small" type="button" title="Arma la presentación base completa (mismo orden, agrupación y textos) con los datos de hoy">Crear presentación base</button>
+      <button id="btn-base-save" class="btn ghost small" type="button" title="La presentación actual pasa a ser la base (compartida)">Guardar como base</button>
+      <span id="base-info" class="muted small"></span>
     </div>
     <label class="field">
       <span>Nombre del archivo</span>
