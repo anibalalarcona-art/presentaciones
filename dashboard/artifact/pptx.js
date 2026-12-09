@@ -516,11 +516,18 @@
     if (spec.mode === "fill") {
       const trs = kids(tbl, NS.a, "tr");
       if (spec.cells.length > trs.length) throw new BuildError(`La plantilla ${spec.template} tiene ${trs.length} filas y la tabla trae ${spec.cells.length}.`);
+      // negrita por fila según la tabla (p.ej. sólo Chile), y no la que traiga suelta la plantilla
+      const negritaFila = {};
+      if (!spec.cell_bold && Array.isArray(spec.preview)) {
+        const datos = spec.preview.filter((f) => f && f.cells);
+        let i = 0;
+        spec.cells.forEach((row, r) => { if (row[0] !== null && row[0] !== undefined && i < datos.length) negritaFila[r] = !!datos[i++].bold; });
+      }
       spec.cells.forEach((row, r) => {
         kids(trs[r], NS.a, "tc").forEach((tc, c) => {
           if (tc.getAttribute("hMerge") || row[c] === null || row[c] === undefined) return;
           const color = spec.cell_colors && spec.cell_colors[r] ? spec.cell_colors[r][c] : null;
-          const bold = spec.cell_bold && spec.cell_bold[r] ? spec.cell_bold[r][c] : null;
+          const bold = spec.cell_bold && spec.cell_bold[r] ? spec.cell_bold[r][c] : (r in negritaFila ? negritaFila[r] : null);
           fillCell(tc, row[c], color || bold !== null ? { color, bold } : null);
         });
       });
@@ -1402,5 +1409,7 @@
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); } };
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); },
+    // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
+    tablaXml: (spec, templates, top, caja) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja); } };
 })(window);

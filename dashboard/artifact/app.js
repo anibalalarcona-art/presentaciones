@@ -345,7 +345,7 @@
           y: { stacked: stackedBars || !!band0, min: spec.axis ? spec.axis.min : undefined, max: spec.axis ? spec.axis.max : undefined,
             // mismo paso que el eje del PowerPoint: sin él, Chart.js elige pasos más finos que
             // los decimales del formato y repite rótulos (9,5 9,5 9,6 …)
-            ticks: { color: muted, font: font(fs), stepSize: spec.axis && spec.axis.major ? spec.axis.major : undefined, callback: (v) => nf(spec.axis && spec.axis.decimals !== undefined ? spec.axis.decimals : (dec && Math.abs(v) < 100 ? Math.min(dec, 1) : 0)).format(v) },
+            ticks: { color: muted, font: font(fs), stepSize: spec.axis && spec.axis.major ? spec.axis.major : undefined, callback: (v, _i, ts) => nf(spec.axis && spec.axis.decimals !== undefined ? spec.axis.decimals : (dec && !(ts || []).every((t) => Number.isInteger(t.value)) && Math.abs(v) < 100 ? Math.min(dec, 1) : 0)).format(v) },  // mismos decimales en todo el eje
             grid: { color: grid }, border: { display: false } },
         },
         plugins: {
@@ -392,7 +392,76 @@
     return spec.preview || spec.rows.map((r, i) => ({ cells: r, bold: spec.row_bold && spec.row_bold[i] }));
   }
 
+  /**
+   * Tabla de plantilla (XML del graphicFrame del PowerPoint) dibujada en HTML con su mismo formato:
+   * anchos de columna, alto de filas, rellenos, bordes, alineación, letra y colores.
+   * k: px por EMU (vista previa a escala de la lámina) o null (tarjeta: ancho fluido, letra fija).
+   */
+  const A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main";
+  function tablaPlantilla(xml, k, letraPx) {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const hijos = (n, name) => Array.from(n ? n.children : []).filter((c) => c.namespaceURI === A_NS && c.localName === name);
+    const uno = (n, name) => hijos(n, name)[0] || null;
+    const rgb = (n) => { const f = uno(n, "solidFill"); const c = f && uno(f, "srgbClr"); return c ? "#" + c.getAttribute("val") : null; };
+    const tbl = doc.getElementsByTagNameNS(A_NS, "tbl")[0];
+    const cols = hijos(uno(tbl, "tblGrid"), "gridCol").map((g) => +g.getAttribute("w"));
+    const total = cols.reduce((a, b) => a + b, 0);
+    const px = (emu) => `${Math.round(emu * k * 100) / 100}px`;
+    const colgroup = el("colgroup", {}, cols.map((w) => el("col", { style: k ? `width:${px(w)}` : `width:${(w / total) * 100}%` })));
+    const filas = hijos(tbl, "tr").map((tr) => {
+      const h = +tr.getAttribute("h");
+      const celdas = hijos(tr, "tc").filter((tc) => !tc.getAttribute("hMerge") && !tc.getAttribute("vMerge")).map((tc) => {
+        const pr = uno(tc, "tcPr");
+        const css = [];
+        const fondo = rgb(pr);
+        if (fondo) css.push(`background:${fondo}`);
+        for (const [lado, nom] of [["left", "lnL"], ["right", "lnR"], ["top", "lnT"], ["bottom", "lnB"]]) {
+          const ln = uno(pr, nom), c = ln && rgb(ln);
+          if (c) css.push(`border-${lado}:${k ? Math.max(0.5, +(ln.getAttribute("w") || 12700) * k) + "px" : "1px"} solid ${c}`);
+        }
+        const mar = (a, def) => +(pr && pr.getAttribute(a) !== null ? pr.getAttribute(a) : def);
+        if (k) css.push(`padding:0 ${px(mar("marR", 91440))} 0 ${px(mar("marL", 91440))};height:${px(h)}`);
+        css.push(`vertical-align:${{ t: "top", b: "bottom" }[pr && pr.getAttribute("anchor")] || "middle"}`);
+        const parrafos = hijos(uno(tc, "txBody"), "p").map((p) => {
+          const algn = (uno(p, "pPr") || { getAttribute: () => null }).getAttribute("algn");
+          const runs = hijos(p, "r").map((r) => {
+            const rp = uno(r, "rPr");
+            const s = [];
+            if (rp) {
+              if (rp.getAttribute("b") === "1") s.push("font-weight:700");
+              if (rp.getAttribute("i") === "1") s.push("font-style:italic");
+              const c = rgb(rp); if (c) s.push(`color:${c}`);
+              const sz = rp.getAttribute("sz"); if (sz && k) s.push(`font-size:${px(+sz * 127)}`);
+            }
+            return el("span", { style: s.join(";") || null, text: (uno(r, "t") || {}).textContent || "" });
+          });
+          return { algn, runs };
+        });
+        const algn = (parrafos[0] && parrafos[0].algn) || "l";
+        css.push(`text-align:${{ ctr: "center", r: "right", just: "justify" }[algn] || "left"}`);
+        const cont = parrafos.length > 1 ? parrafos.map((q) => el("div", {}, q.runs)) : (parrafos[0] ? parrafos[0].runs : []);
+        return el("td", { colspan: tc.getAttribute("gridSpan") || null, style: css.join(";") }, cont);
+      });
+      return el("tr", {}, celdas);
+    });
+    const t = el("table", { class: "tpl-table", style: k ? `width:${px(total)}` : `font-size:${letraPx || 13}px` }, [colgroup, el("tbody", {}, filas)]);
+    const xf = doc.getElementsByTagNameNS("http://schemas.openxmlformats.org/presentationml/2006/main", "xfrm")[0];
+    const off = xf && uno(xf, "off"), ext = xf && uno(xf, "ext");
+    return { table: t, x: off ? +off.getAttribute("x") : 0, y: off ? +off.getAttribute("y") : 0, cx: ext ? +ext.getAttribute("cx") : total, cy: ext ? +ext.getAttribute("cy") : 0 };
+  }
+
+  /** Tabla con plantilla "fill" (estructura fija, como la de tipos de cambio): se dibuja como la original. */
+  const conPlantilla = (spec) => spec.mode === "fill" && spec.template && state.bundle.templates.tables[spec.template];
+
   function renderTable(box, spec) {
+    if (conPlantilla(spec)) {
+      try {
+        const st = STYLE();
+        const t = tablaPlantilla(ValtinPptx.tablaXml(spec, state.bundle.templates, st.layout.frame.top, null), null, 13);
+        box.replaceChildren(el("div", { class: "table-scroll" }, t.table));
+        return;
+      } catch (e) { console.warn("tabla de plantilla", e); }
+    }
     const numeric = (v) => /^[-+]?[\d.,]+$/.test(String(v || ""));
     const head = el("tr", {}, spec.columns.map((c, i) => el("th", { class: i > 0 && numeric(spec.rows[0] && spec.rows[0][i]) ? "num" : null, text: c })));
     const rows = tableRows(spec).map((f) => f.section
@@ -760,7 +829,18 @@
     const top = f.top + (subtitle ? st.layout.subtitle_shift : 0);
     const tabla = rs.items.find((x) => x.kind === "table");
     const defs = [];
-    if (tabla) {
+    let tablaLista = false;
+    if (tabla && tabla.template && state.bundle.templates.tables[tabla.template]) {
+      // la misma tabla del PowerPoint (plantilla original, misma caja y posición), dibujada a escala
+      try {
+        const t = tablaPlantilla(ValtinPptx.tablaXml(tabla, state.bundle.templates, top, rs.boxes ? rs.boxes[0] : null), k);
+        sl.append(el("div", { class: "sl-tpl", style: `left:${px(t.x)};top:${px(t.y)};width:${px(t.cx)}` }, t.table));
+        tablaLista = true;
+      } catch (e) { console.warn("tabla de plantilla", e); }
+    }
+    if (tablaLista) {
+      /* dibujada arriba */
+    } else if (tabla) {
       const box = el("div", { class: "sl-table", style: `left:${px(f.left)};top:${px(top)};width:${px(f.right - f.left)}` });
       const numeric = (v) => /^[-+]?[\d.,]+$/.test(String(v || ""));
       const filas = tableRows(tabla).map((r) => r.section
