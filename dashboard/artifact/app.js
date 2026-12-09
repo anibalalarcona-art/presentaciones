@@ -20,8 +20,8 @@
     vista: "graficos",                       // graficos | pres | inf
     doc: loadPref("valtin.doc") || "pres",   // documento en el panel derecho: pres | inf
     infCharts: [],                           // Chart.js de la vista previa del informe
-    sel: new Set(),                          // láminas marcadas para agrupar (no se guarda)
-    ultimaSel: null,                         // índice de la última casilla tocada (Mayús + clic)
+    editando: null,                          // lámina con el editor de textos abierto
+    foco: null,                              // ficha que recupera el foco tras moverla con el teclado
   };
 
   const nf = (dec) => new Intl.NumberFormat("es-CL", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -635,33 +635,6 @@
     toast(`Agregado a la lámina ${d.activa + 1}`);
   }
 
-  /** Cambia cuántos gráficos admite una lámina. En una lámina suelta, si sube, trae los
-   *  gráficos de las láminas sueltas de abajo (en orden, hasta llenarla o hasta una
-   *  sección o tabla); si baja, lo que sobra pasa a una lámina nueva justo debajo. */
-  function setCap(si, n) {
-    const d = state.deck;
-    const s = d.slides[si];
-    s.cap = n;
-    delete s.boxes;     // la disposición original de una lámina agrupada deja de aplicar
-    delete s.pictures;
-    if (s.items.length > n) {
-      const sobran = s.items.splice(n);
-      const nuevas = [];
-      for (let i = 0; i < sobran.length; i += n) nuevas.push(newSlide(sobran.slice(i, i + n), n));
-      d.slides.splice(si + 1, 0, ...nuevas);
-    } else if (!s.grupo && !s.items.some((it) => isTable(it.chart_id))) {
-      while (s.items.length < n) {
-        const sig = d.slides[si + 1];
-        if (!sig || sig.grupo || !sig.items.length || isTable(sig.items[0].chart_id)) break;
-        s.items.push(sig.items.shift());
-        if (!sig.items.length) d.slides.splice(si + 1, 1);
-        else if (sig.cap && sig.items.length < sig.cap) { delete sig.boxes; delete sig.pictures; }
-      }
-    }
-    saveDeck();
-    renderDeck();
-  }
-
   /** Reparte los gráficos de `old` (en orden) en láminas de `n`; las tablas van solas.
    *  Cada lámina nueva conserva título, subtítulo, mensaje y fuente de la lámina de donde
    *  viene su primer gráfico. */
@@ -679,24 +652,6 @@
     return slides;
   }
 
-  /** Agrupa de a n sólo las láminas seleccionadas: sus gráficos, en orden, quedan donde
-   *  estaba la primera seleccionada; el resto de la presentación no cambia. */
-  function agruparSeleccion(n) {
-    const d = state.deck;
-    const idx = d.slides.map((s, i) => (state.sel.has(s) ? i : -1)).filter((i) => i >= 0);
-    if (!idx.length) return;
-    const elegidas = idx.map((i) => d.slides[i]);
-    const nuevas = empacar(elegidas, n);
-    const pos = idx[0];
-    d.slides = d.slides.filter((s) => !state.sel.has(s));
-    d.slides.splice(pos, 0, ...nuevas);
-    state.sel = new Set(nuevas);
-    d.activa = pos;
-    saveDeck();
-    renderDeck();
-    toast(`${nuevas.length} lámina(s) de ${n} gráfico${n > 1 ? "s" : ""}`);
-  }
-
   /** Reorganiza toda la presentación con "Gráficos por lámina nueva", sin tocar las
    *  láminas que vienen de una sección agrupada (botón "Agregar sección completa"). */
   function repack() {
@@ -710,39 +665,9 @@
     }
     cerrar();
     d.slides = out;
-    state.sel = new Set();
     d.activa = Math.max(0, Math.min(d.activa, out.length - 1));
     saveDeck();
     renderDeck();
-  }
-
-  /** Barra de selección: agrupar de a 1-4 las láminas marcadas. */
-  function renderSelBar() {
-    const d = state.deck;
-    state.sel = new Set(d.slides.filter((s) => state.sel.has(s)));
-    const k = state.sel.size;
-    const sueltas = d.slides.filter((s) => !s.grupo);
-    const bar = $("sel-bar");
-    bar.hidden = d.slides.length < 2;
-    if (bar.hidden) return;
-    const nGraf = d.slides.filter((s) => state.sel.has(s)).reduce((a, s) => a + s.items.length, 0);
-    bar.replaceChildren(
-      el("div", { class: "row" }, [
-        el("b", { text: k ? `${k} lámina(s) seleccionada(s) · ${nGraf} gráfico(s)` : "Marca las láminas que quieres agrupar" }),
-        el("span", { class: "muted", text: k ? "" : "(Mayús + clic marca un rango)" }),
-      ]),
-      el("div", { class: "row" }, k ? [
-        el("span", { class: "seg-label", text: "Agrupar de a" }),
-        segmented(0, (n) => agruparSeleccion(n), "Gráficos por lámina para las seleccionadas"),
-        el("button", { class: "btn ghost small", type: "button", text: "Quitar selección", onclick: () => { state.sel = new Set(); renderDeck(); } }),
-      ] : [
-        sueltas.length && sueltas.length < d.slides.length ? el("button", {
-          class: "btn ghost small", type: "button", text: `Marcar las sueltas (${sueltas.length})`,
-          title: "Las láminas que no vienen de una sección agrupada", onclick: () => { state.sel = new Set(sueltas); renderDeck(); },
-        }) : null,
-        el("button", { class: "btn ghost small", type: "button", text: "Marcar todas", onclick: () => { state.sel = new Set(d.slides); renderDeck(); } }),
-      ].filter(Boolean)),
-    );
   }
 
   function move(arr, i, delta) {
@@ -964,6 +889,13 @@
     ajustar(wrap, sl, 960, capaGraficos(wrap, defs, sink));
   }
 
+  /* ---------------------------------------------------------------- organizador de láminas
+   * Cada lámina es una fila: miniatura + fichas de sus gráficos. Las fichas se arrastran
+   * (mouse o dedo) a otra posición, a otra lámina o a un espacio entre láminas (lámina
+   * nueva); las láminas se arrastran por su asa. Con teclado: flechas sobre una ficha.
+   * Los textos (títulos, subtítulos, fuente) se editan aparte con el botón "Textos". */
+  const nombreDe = (id) => (def(id) || { nombre: id }).nombre;
+
   function renderDeck() {
     const d = state.deck;
     state.slideCharts.forEach((c) => c.destroy());
@@ -976,90 +908,236 @@
     $("deck-empty").hidden = d.slides.length > 0;
     $("btn-ver").disabled = !d.slides.length;
     $("n-pres").textContent = d.slides.length ? `(${d.slides.length})` : "";
-    renderSelBar();
-    const name = (id) => (def(id) || { nombre: id }).nombre;
+    const filas = [hueco(0)];
+    d.slides.forEach((s, si) => { filas.push(filaLamina(s, si), hueco(si + 1)); });
+    $("slides").replaceChildren(...filas);
+    if (state.foco) {  // la ficha movida con el teclado conserva el foco
+      const t = document.querySelector(`.org-tile[data-key="${state.foco}"]`);
+      if (t) t.focus();
+      state.foco = null;
+    }
+  }
 
-    $("slides").replaceChildren(...d.slides.map((s, si) => {
-      const specs = s.items.map(itemSpec);
-      const activa = si === d.activa;
-      const prev = el("div", { class: "sl-host" });
-      const repintar = debounce(() => {
-        const viejos = state.slideCharts.filter((c) => prev.contains(c.canvas));
-        viejos.forEach((c) => c.destroy());
-        state.slideCharts = state.slideCharts.filter((c) => !viejos.includes(c));
-        prev.replaceChildren();
-        renderSlide(prev, s, state.slideCharts);
-      }, 250);
-      const tools = el("div", { class: "slide-tools" }, [
-        el("button", { class: "icon", type: "button", title: "Subir lámina", "aria-label": "Subir lámina", text: "↑", onclick: (e) => { e.stopPropagation(); if (move(d.slides, si, -1)) { if (d.activa === si) d.activa--; saveDeck(); renderDeck(); } } }),
-        el("button", { class: "icon", type: "button", title: "Bajar lámina", "aria-label": "Bajar lámina", text: "↓", onclick: (e) => { e.stopPropagation(); if (move(d.slides, si, 1)) { if (d.activa === si) d.activa++; saveDeck(); renderDeck(); } } }),
-        el("button", { class: "icon", type: "button", title: "Eliminar lámina", "aria-label": "Eliminar lámina", text: "✕", onclick: (e) => { e.stopPropagation(); d.slides.splice(si, 1); saveDeck(); renderDeck(); } }),
-      ]);
-      const items = s.items.map((it, ii) => {
+  /** Espacio entre láminas: durante un arrastre, soltar aquí crea una lámina nueva. */
+  function hueco(pos) {
+    return el("div", { class: "org-gap", "data-gap": pos }, el("span", { text: "Soltar aquí: lámina nueva" }));
+  }
+
+  function filaLamina(s, si) {
+    const d = state.deck;
+    const specs = s.items.map(itemSpec);
+    const thumb = el("div", { class: "org-thumb", title: "Así queda la lámina" });
+    const abierta = state.editando === s;
+    const titulo = s.title || (specs[0] && specs[0].slide_title) || "Sin título";
+    const tiles = el("div", { class: "org-tiles" }, s.items.map((it, ii) => ficha(s, si, it, ii, specs[ii])));
+    const head = el("div", { class: "org-head" }, [
+      el("span", { class: "org-handle", title: "Arrastra para mover la lámina", "aria-hidden": "true", text: "⠿" }),
+      el("b", { class: "org-num", text: String(si + 1) }),
+      el("span", { class: "org-title", text: titulo, title: titulo }),
+      s.grupo ? el("span", { class: "org-tag", text: "sección", title: "Viene de una sección agrupada (disposición original)" }) : null,
+      el("span", { class: "org-actions" }, [
+        el("button", { class: "icon", type: "button", title: "Subir lámina", "aria-label": `Subir lámina ${si + 1}`, text: "↑", onclick: () => { if (move(d.slides, si, -1)) { d.activa = si - 1; saveDeck(); renderDeck(); } } }),
+        el("button", { class: "icon", type: "button", title: "Bajar lámina", "aria-label": `Bajar lámina ${si + 1}`, text: "↓", onclick: () => { if (move(d.slides, si, 1)) { d.activa = si + 1; saveDeck(); renderDeck(); } } }),
+        el("button", { class: "btn ghost small", type: "button", text: abierta ? "Cerrar" : "Textos", "aria-expanded": abierta ? "true" : "false",
+          title: "Título de la lámina, títulos de los gráficos, mensaje clave y fuente",
+          onclick: () => { state.editando = abierta ? null : s; renderDeck(); } }),
+        el("button", { class: "icon", type: "button", title: "Eliminar lámina", "aria-label": `Eliminar lámina ${si + 1}`, text: "✕", onclick: () => { d.slides.splice(si, 1); saveDeck(); renderDeck(); } }),
+      ]),
+    ]);
+    const fila = el("div", { class: "org-slide" + (si === d.activa ? " activa" : ""), "data-si": si }, [
+      head,
+      el("div", { class: "org-body" }, [thumb, tiles]),
+      abierta ? editorTextos(s, specs, thumb) : null,
+    ]);
+    fila.addEventListener("click", (e) => {
+      if (d.activa === si || e.target.closest("input,button,summary,.org-tile")) return;
+      d.activa = si;
+      saveDeck();
+      document.querySelectorAll(".org-slide").forEach((x) => x.classList.toggle("activa", x === fila));
+    });
+    head.querySelector(".org-handle").addEventListener("pointerdown", (e) => arrastrar(e, { tipo: "lamina", si }));
+    requestAnimationFrame(() => renderSlide(thumb, s, state.slideCharts));
+    return fila;
+  }
+
+  function ficha(s, si, it, ii, sp) {
+    const pdesc = paramSummary(it.chart_id, it.params);
+    const nombre = nombreDe(it.chart_id);
+    it._k = it._k || Math.random().toString(36).slice(2, 9);  // identifica la ficha entre renders
+    const t = el("div", {
+      class: "org-tile" + (sp.kind === "table" ? " tabla" : ""), tabindex: "0", role: "button", "data-key": it._k,
+      "aria-label": `${nombre}${pdesc ? ` (${pdesc})` : ""}, gráfico ${ii + 1} de la lámina ${si + 1}. Flechas para moverlo, Supr para quitarlo.`,
+      title: "Arrastra para moverlo a otra posición, a otra lámina o entre láminas",
+    }, [
+      el("span", { class: "org-grip", "aria-hidden": "true", text: "⠿" }),
+      el("span", { class: "org-name" }, [el("span", { text: nombre }), pdesc ? el("small", { text: pdesc }) : null]),
+      el("button", { class: "icon org-x", type: "button", title: "Quitar de la presentación", "aria-label": `Quitar ${nombre}`, text: "✕",
+        onclick: (e) => { e.stopPropagation(); quitarItem(si, ii); } }),
+    ]);
+    t.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) arrastrar(e, { tipo: "item", si, ii }); });
+    t.addEventListener("keydown", (e) => {
+      const delta = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (delta) { e.preventDefault(); state.foco = it._k; moveItem(si, ii, delta); }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); quitarItem(si, ii); }
+    });
+    return t;
+  }
+
+  function quitarItem(si, ii) {
+    const d = state.deck;
+    const s = d.slides[si];
+    s.items.splice(ii, 1);
+    delete s.boxes; delete s.pictures;
+    if (!s.items.length) d.slides.splice(si, 1);
+    saveDeck();
+    renderDeck();
+  }
+
+  /** Textos de una lámina (segundo plano): título, títulos de los gráficos, mensaje y fuente. */
+  function editorTextos(s, specs, thumb) {
+    const repintar = debounce(() => {
+      const viejos = state.slideCharts.filter((c) => thumb.contains(c.canvas));
+      viejos.forEach((c) => c.destroy());
+      state.slideCharts = state.slideCharts.filter((c) => !viejos.includes(c));
+      thumb.replaceChildren();
+      renderSlide(thumb, s, state.slideCharts);
+      const t = thumb.closest(".org-slide").querySelector(".org-title");
+      if (t) t.textContent = s.title || (specs[0] && specs[0].slide_title) || "Sin título";
+    }, 250);
+    return el("div", { class: "org-editor" }, [
+      textInput(s, "title", specs[0] && specs[0].slide_title ? specs[0].slide_title : "Título de la lámina", "Título de la lámina", repintar),
+      ...s.items.map((it, ii) => {
         const sp = specs[ii];
-        const fields = [textInput(it, "title", sp.title || "Título del gráfico", null, repintar)];
-        if (sp.kind !== "table") fields.push(textInput(it, "subtitle", sp.subtitle || "Subtítulo / unidad", null, repintar));
-        const pdesc = paramSummary(it.chart_id, it.params);
-        return el("div", { class: "item" }, [
-          el("div", { class: "item-head" }, [
-            el("span", { text: name(it.chart_id) + (pdesc ? ` (${pdesc})` : "") }),
-            el("span", { class: "slide-tools" }, [
-              el("button", { class: "icon", type: "button", title: "Mover antes", "aria-label": "Mover antes", text: "↑", onclick: () => moveItem(si, ii, -1) }),
-              el("button", { class: "icon", type: "button", title: "Mover después", "aria-label": "Mover después", text: "↓", onclick: () => moveItem(si, ii, 1) }),
-              el("button", { class: "icon", type: "button", title: "Quitar", "aria-label": "Quitar", text: "✕", onclick: () => { s.items.splice(ii, 1); if (!s.items.length) d.slides.splice(si, 1); saveDeck(); renderDeck(); } }),
-            ]),
-          ]),
-          ...fields,
-        ]);
-      });
-      const node = el("div", { class: "slide" + (activa ? " activa" : "") + (state.sel.has(s) ? " sel" : "") }, [
-        el("div", { class: "slide-head" }, [
-          el("label", { class: "sel" }, [
-            el("input", { type: "checkbox", checked: state.sel.has(s), "aria-label": `Seleccionar lámina ${si + 1}`, onclick: (e) => {
-              e.stopPropagation();
-              const marcar = e.target.checked;
-              if (e.shiftKey && state.ultimaSel != null && state.ultimaSel < d.slides.length) {
-                const [a, b] = [Math.min(state.ultimaSel, si), Math.max(state.ultimaSel, si)];
-                for (let i = a; i <= b; i++) marcar ? state.sel.add(d.slides[i]) : state.sel.delete(d.slides[i]);
-              } else if (marcar) state.sel.add(s); else state.sel.delete(s);
-              state.ultimaSel = si;
-              renderDeck();
-            } }),
-            el("b", { text: `Lámina ${si + 1}` }), activa ? el("span", { class: "activa-tag", text: " · activa" }) : null,
-            s.grupo ? el("span", { class: "grupo-tag", text: " · sección", title: "Viene de una sección agrupada" }) : null,
-          ]),
-          el("span", { class: "row" }, [el("span", { class: "seg-label", text: "Gráficos" }), segmented(capDe(s), (n) => setCap(si, n), `Gráficos en la lámina ${si + 1}`)]),
-          tools,
-        ]),
-        el("div", { class: "slide-body" }, [
-          el("div", { class: "slide-prev" }, prev),
-          el("div", { class: "slide-edit" }, [
-            textInput(s, "title", specs[0] && specs[0].slide_title ? specs[0].slide_title : "Título de la lámina", "Título de la lámina", repintar),
-            ...items,
-            el("details", {}, [
-              el("summary", { text: "Subtítulo, mensaje clave y fuente" }),
-              textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo", repintar),
-              textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
-              textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
-            ]),
-          ]),
-        ]),
-      ]);
-      node.addEventListener("click", (e) => {
-        if (d.activa === si || e.target.closest("input,button,select,summary,label")) return;
-        d.activa = si;
-        saveDeck();
-        document.querySelectorAll(".slide").forEach((x, i) => {
-          x.classList.toggle("activa", i === si);
-          const tag = x.querySelector(".activa-tag");
-          if (tag) tag.remove();
-          if (i === si) x.querySelector(".slide-head b").after(el("span", { class: "activa-tag", text: " · activa" }));
-        });
-      });
-      // la miniatura se dibuja cuando el nodo ya tiene ancho
-      requestAnimationFrame(() => renderSlide(prev, s, state.slideCharts));
-      return node;
-    }));
+        const campos = [textInput(it, "title", sp.title || "Título del gráfico", `Gráfico ${ii + 1}: ${nombreDe(it.chart_id)}`, repintar)];
+        if (sp.kind !== "table") campos.push(textInput(it, "subtitle", sp.subtitle || "Subtítulo / unidad", null, repintar));
+        return el("div", { class: "org-ed-item" }, campos);
+      }),
+      textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo de la lámina", repintar),
+      textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
+      textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
+    ]);
+  }
+
+  /* ---- arrastrar y soltar con eventos de puntero (mouse, lápiz y dedo; también Safari en iPad) */
+  function arrastrar(e, src) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const origen = e.currentTarget;
+    const x0 = e.clientX, y0 = e.clientY;
+    let fantasma = null, destino = null, marcado = null;
+    const cont = $("slides");
+    const scroller = cont.closest(".deck");
+    let auto = null;
+    const marcar = (nodo, clase) => {
+      if (marcado) marcado.n.classList.remove(marcado.c);
+      marcado = nodo ? { n: nodo, c: clase } : null;
+      if (nodo) nodo.classList.add(clase);
+    };
+    const buscar = (x, y) => {
+      const bajo = document.elementFromPoint(x, y);
+      if (!bajo || !cont.contains(bajo)) return null;
+      const gap = bajo.closest(".org-gap");
+      if (gap) return { gap: +gap.dataset.gap, nodo: gap, clase: "sobre" };
+      const fila = bajo.closest(".org-slide");
+      if (!fila) return null;
+      const si = +fila.dataset.si;
+      if (src.tipo === "lamina") {
+        const r = fila.getBoundingClientRect();
+        const antes = y < r.top + r.height / 2;
+        return { gap: antes ? si : si + 1, nodo: fila, clase: antes ? "antes" : "despues" };
+      }
+      const tile = bajo.closest(".org-tile");
+      if (tile && tile !== origen) {
+        const tiles = Array.from(fila.querySelectorAll(".org-tile"));
+        const ii = tiles.indexOf(tile);
+        const r = tile.getBoundingClientRect();
+        const antes = x < r.left + r.width / 2;
+        return { si, ii: antes ? ii : ii + 1, nodo: tile, clase: antes ? "antes" : "despues" };
+      }
+      return { si, ii: Infinity, nodo: fila, clase: "dentro" };
+    };
+    const mover = (ev) => {
+      if (!fantasma) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        const caja = (src.tipo === "lamina" ? origen.closest(".org-slide") : origen).getBoundingClientRect();
+        fantasma = el("div", { class: "org-ghost", text: src.tipo === "lamina" ? `Lámina ${src.si + 1}` : origen.querySelector(".org-name span").textContent });
+        fantasma.style.width = `${Math.min(caja.width, 260)}px`;
+        document.body.append(fantasma);
+        cont.classList.add("arrastrando");
+        (src.tipo === "lamina" ? origen.closest(".org-slide") : origen).classList.add("origen");
+      }
+      ev.preventDefault();
+      fantasma.style.transform = `translate(${ev.clientX + 8}px, ${ev.clientY + 8}px)`;
+      destino = buscar(ev.clientX, ev.clientY);
+      marcar(destino && destino.nodo, destino && destino.clase);
+      // desplazamiento automático cerca de los bordes del panel (o de la ventana)
+      clearInterval(auto);
+      const caja = scroller && scroller.scrollHeight > scroller.clientHeight ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const paso = ev.clientY < caja.top + 50 ? -14 : ev.clientY > caja.bottom - 50 ? 14 : 0;
+      if (paso) auto = setInterval(() => { if (scroller && scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop += paso; else window.scrollBy(0, paso); }, 16);
+    };
+    const fin = () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", fin);
+      window.removeEventListener("pointercancel", cancelar);
+      clearInterval(auto);
+      if (!fantasma) return;
+      fantasma.remove();
+      cont.classList.remove("arrastrando");
+      marcar(null);
+      if (destino) soltar(src, destino); else renderDeck();
+    };
+    const cancelar = () => { destino = null; fin(); };
+    window.addEventListener("pointermove", mover, { passive: false });
+    window.addEventListener("pointerup", fin);
+    window.addEventListener("pointercancel", cancelar);
+  }
+
+  function soltar(src, dst) {
+    const d = state.deck;
+    if (src.tipo === "lamina") {
+      const s = d.slides[src.si];
+      const ref = d.slides[dst.gap] || null;  // la lámina antes de la cual queda
+      if (ref === s) return renderDeck();
+      d.slides.splice(src.si, 1);
+      const pos = ref ? d.slides.indexOf(ref) : d.slides.length;
+      d.slides.splice(pos, 0, s);
+      d.activa = pos;
+      saveDeck();
+      return renderDeck();
+    }
+    const desde = d.slides[src.si];
+    const it = desde.items[src.ii];
+    const tabla = isTable(it.chart_id);
+    if (dst.gap !== undefined) {
+      const ref = d.slides[dst.gap] || null;
+      if (desde.items.length === 1 && (ref === desde || d.slides[dst.gap - 1] === desde)) return renderDeck();  // ya está sola ahí
+      desde.items.splice(src.ii, 1);
+      if (desde.items.length) { delete desde.boxes; delete desde.pictures; }
+      const nueva = newSlide([it], tabla ? 1 : d.per_slide);
+      const pos = ref ? d.slides.indexOf(ref) : d.slides.length;
+      d.slides.splice(pos, 0, nueva);
+      if (!desde.items.length) d.slides.splice(d.slides.indexOf(desde), 1);
+      d.activa = d.slides.indexOf(nueva);
+      saveDeck();
+      return renderDeck();
+    }
+    const hacia = d.slides[dst.si];
+    if (hacia !== desde) {
+      if (tabla || hacia.items.some((x) => isTable(x.chart_id))) { toast("Las tablas van solas en su lámina: suéltala entre dos láminas.", true); return renderDeck(); }
+      if (hacia.items.length >= MAX_POR_LAMINA) { toast(`Una lámina admite hasta ${MAX_POR_LAMINA} gráficos.`, true); return renderDeck(); }
+    }
+    let ii = Math.min(dst.ii, hacia.items.length);
+    desde.items.splice(src.ii, 1);
+    if (hacia === desde && src.ii < ii) ii -= 1;
+    if (hacia === desde && ii === src.ii) { desde.items.splice(src.ii, 0, it); return renderDeck(); }
+    hacia.items.splice(ii, 0, it);
+    hacia.cap = Math.max(capDe(hacia), hacia.items.length);
+    delete hacia.boxes; delete hacia.pictures;   // cambió la disposición
+    if (desde !== hacia) { delete desde.boxes; delete desde.pictures; }
+    if (!desde.items.length) d.slides.splice(d.slides.indexOf(desde), 1);
+    d.activa = d.slides.indexOf(hacia);
+    saveDeck();
+    renderDeck();
   }
 
   function moveItem(si, ii, delta) {
@@ -1071,10 +1149,18 @@
       const ti = si + (delta < 0 ? -1 : 1);
       if (ti < 0 || ti >= slides.length) return;
       const [it] = s.items.splice(ii, 1);
+      if (isTable(it.chart_id) || slides[ti].items.some((x) => isTable(x.chart_id)) || slides[ti].items.length >= MAX_POR_LAMINA) {
+        s.items.splice(ii, 0, it);
+        toast(isTable(it.chart_id) || slides[ti].items.some((x) => isTable(x.chart_id)) ? "Las tablas van solas en su lámina." : `Una lámina admite hasta ${MAX_POR_LAMINA} gráficos.`, true);
+        return;
+      }
       if (delta < 0) slides[ti].items.push(it); else slides[ti].items.unshift(it);
       slides[ti].cap = Math.max(capDe(slides[ti]), slides[ti].items.length);
-      if (!s.items.length) slides.splice(si, 1);
+      delete slides[ti].boxes; delete slides[ti].pictures;
+      state.deck.activa = ti;
+      if (!s.items.length) { slides.splice(si, 1); if (ti > si) state.deck.activa = ti - 1; }
     }
+    delete s.boxes; delete s.pictures;
     saveDeck();
     renderDeck();
   }

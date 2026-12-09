@@ -116,22 +116,48 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .slides{display:flex;flex-direction:column;gap:12px}
 .slide{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px;cursor:default}
 .slide.activa{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
-.slide.sel{background:var(--soft)}
-/* panel ancho: vista previa a la izquierda, edición a la derecha */
-.layout.deck-ancho{grid-template-columns:170px minmax(340px,1fr) minmax(600px,1.5fr)}
-.slides{container-type:inline-size}
-.slide-body{display:flex;flex-direction:column;gap:8px}
-.slide-edit{display:flex;flex-direction:column;gap:8px;min-width:0}
-.slide-prev{min-width:0}
-@container (min-width:600px){
-  .slide-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:12px}
+/* organizador de láminas: fila = miniatura + fichas de gráficos (arrastrar y soltar) */
+.layout.deck-ancho{grid-template-columns:170px minmax(340px,1fr) minmax(520px,1.2fr)}
+.slides{container-type:inline-size;gap:0}
+.org-gap{height:10px;border-radius:8px;display:flex;align-items:center;justify-content:center;transition:height .12s}
+.org-gap span{display:none;font-size:12px;color:var(--blue);font-weight:600}
+.arrastrando .org-gap{height:30px;border:1.5px dashed var(--line)}
+.arrastrando .org-gap span{display:inline}
+.org-gap.sobre{border-color:var(--blue);background:var(--soft)}
+.org-slide{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--slide);display:flex;flex-direction:column;gap:8px}
+.org-slide.activa{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.org-slide.origen,.org-tile.origen{opacity:.45}
+.org-slide.antes{box-shadow:0 -3px 0 var(--blue)}
+.org-slide.despues{box-shadow:0 3px 0 var(--blue)}
+.org-slide.dentro{background:var(--soft);border-color:var(--blue)}
+.org-head{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px}
+.org-handle{cursor:grab;touch-action:none;color:var(--muted);font-size:16px;padding:2px 4px;user-select:none}
+.org-num{min-width:18px;color:var(--ink)}
+.org-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.org-tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+.org-actions{display:flex;gap:2px;align-items:center;flex-shrink:0}
+.org-body{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:start}
+.org-thumb{min-width:0;border-radius:4px;overflow:hidden}
+.org-tiles{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:40px}
+.org-tile{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 4px 5px 6px;font-size:12.5px;cursor:grab;touch-action:none;user-select:none;max-width:100%}
+.org-tile:hover{border-color:var(--blue)}
+.org-tile:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.org-tile.tabla{border-style:dashed}
+.org-tile.antes{box-shadow:-3px 0 0 var(--blue)}
+.org-tile.despues{box-shadow:3px 0 0 var(--blue)}
+.org-grip{color:var(--muted)}
+.org-name{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.org-name small{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.org-x{min-width:26px;min-height:26px;padding:2px 6px}
+.org-ayuda{font-size:12px;margin:0}
+.org-editor{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.org-ed-item{display:flex;flex-direction:column;gap:4px}
+.org-editor input{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px;background:var(--card)}
+.org-ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;background:var(--blue);color:var(--blue-ink);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (min-width:560px){.org-body{grid-template-columns:240px minmax(0,1fr)}}
+@container (max-width:340px){.org-body{grid-template-columns:minmax(0,1fr)}}
   .slide-prev{position:sticky;top:0}
 }
-.slide-head .sel{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.slide-head .sel input{width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
-.slide-head .grupo-tag{color:var(--muted)}
-.sel-bar{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:12.5px}
-.sel-bar b{color:var(--ink)}
 .slide-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .slide-head b{color:var(--ink)}
 .slide-head .activa-tag{color:var(--blue);font-weight:600}
@@ -334,8 +360,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <div id="per-slide" class="seg" role="group" aria-label="Gráficos por lámina nueva"></div>
       <button id="btn-repack" class="btn ghost small" type="button" title="Reparte con esa cantidad por lámina los gráficos de las láminas sueltas; las secciones agrupadas no cambian">Reorganizar</button>
     </div>
-    <div id="sel-bar" class="sel-bar" role="region" aria-label="Agrupar láminas seleccionadas" hidden></div>
 
+    <p class="muted org-ayuda">Arrastra los gráficos (⠿) para reordenarlos o pasarlos a otra lámina; suéltalos entre dos láminas para crear una nueva. Las láminas se mueven por su asa ⠿. Títulos y fuente: botón <b>Textos</b>.</p>
     <div id="slides" class="slides"></div>
     <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>Agregar</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
 

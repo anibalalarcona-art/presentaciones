@@ -762,28 +762,29 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
 - **Agregar otra sección**: una entrada en `SECCIONES` con sus cajas (EMU) y
   correr el export.
 
-### Agrupar láminas en el panel de la presentación (`app.js`)
+### Organizar la presentación (`app.js`, organizador de láminas)
 
-- Cada lámina tiene una casilla; Mayús + clic marca un rango. Las láminas que
-  vienen de una sección agrupada llevan la etiqueta "sección".
-- **Marcar las sueltas**: marca de una vez las láminas que no vienen de una
-  sección (las agregadas con "Agregar" o "+ Nueva lámina").
-- **Agrupar de a 1-6**: reparte, en orden, los gráficos de las láminas
-  marcadas en láminas de esa cantidad, en el lugar de la primera marcada; el
-  resto de la presentación no cambia. Las tablas van solas. Cada lámina nueva
-  conserva título, subtítulo, mensaje y fuente de la lámina de su primer
-  gráfico. La selección queda en las láminas nuevas, para probar otra cantidad.
-- **Reorganizar** (con "Gráficos por lámina nueva"): reparte sólo las láminas
-  sueltas; las secciones agrupadas quedan como están.
-- **"Gráficos" de cada lámina (1-6)**: en una lámina suelta, subir el número
-  trae los gráficos de las láminas sueltas de abajo, en orden, hasta llenarla
-  (se detiene en una lámina de sección o en una tabla; las láminas que quedan
-  vacías se borran). Bajarlo pasa lo que sobra a una lámina nueva justo debajo.
-  En una lámina de sección sólo cambia su capacidad.
-- **Panel ancho** (por defecto; botón "Panel angosto" para volver): cada lámina
-  muestra la vista previa a la izquierda y la edición (título, gráficos, fuente)
-  a la derecha. En pantallas angostas el panel ocupa todo el ancho y la edición
-  pasa abajo cuando no cabe al lado.
+- Cada lámina es una fila: miniatura de cómo queda y, al lado, una ficha por
+  gráfico. Lo principal es ubicar los gráficos; los textos van aparte.
+- **Arrastrar y soltar** (mouse, lápiz o dedo; eventos de puntero, funciona en
+  Safari de iPad):
+  - una ficha sobre otra ficha: queda antes o después de ella (marca azul);
+  - una ficha sobre otra lámina: va al final de esa lámina;
+  - una ficha en el espacio entre dos láminas: crea una lámina nueva ahí;
+  - una lámina por su asa ⠿: se mueve a otra posición.
+  Cerca del borde del panel, la lista se desplaza sola.
+- **Teclado**: con una ficha enfocada, las flechas la mueven (al pasar el
+  primer o último lugar cambia de lámina) y Supr la quita.
+- **Reglas**: las tablas van solas en su lámina; una lámina admite hasta 6
+  gráficos. Si una lámina de sección cambia de gráficos, pierde la disposición
+  original y usa la automática.
+- **Textos**: el botón de cada lámina abre título, títulos y subtítulos de los
+  gráficos, subtítulo de la lámina, mensaje clave y fuente.
+- **Agregar** sigue llenando la lámina activa (marcada en azul) hasta
+  "Gráficos por lámina nueva"; **Reorganizar** reparte con esa cantidad sólo
+  las láminas sueltas (las secciones agrupadas no cambian).
+- **Panel ancho / angosto**: botón en la cabecera; con más ancho, la miniatura
+  crece.
 
 ## Agregar un gráfico nuevo
 
