@@ -448,7 +448,10 @@ Gráficos:
     recálculo de la hoja "Resumen": calza en los 240 horizontes;
   - parámetro "Horizontes": "Trimestrales y anuales" (por defecto) o "Sólo
     trimestrales" (spot y los trimestres de la exportación; quita 2028,
-    2029…). Con la fuente pública del peso los horizontes ya son trimestrales;
+    2029…). Con la fuente pública del peso los horizontes ya son trimestrales.
+    El botón "Agregar sección completa" de Tipo de cambio (y las láminas de
+    proyecciones de esa sección) envía sólo los trimestres; el gráfico suelto
+    usa lo elegido en su selector;
   - **comparable con la presentación anterior** (la combinación por
     defecto): "Sólo los del mes" + "Como Bloomberg (3 o más)". Comparado
     también con las láminas del 13-nov: forward y mediana calzan en 14 de

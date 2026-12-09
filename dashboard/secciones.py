@@ -47,7 +47,9 @@ TITULO_FX = "Proyecciones de Tipo de Cambio y precios forward"
 
 
 def _fx(monedas):
-    return [["fx_proyeccion", {"moneda": m}] for m in monedas]
+    # la sección va con los 4 trimestres (como las láminas originales); el gráfico
+    # suelto sigue ofreciendo también los años
+    return [["fx_proyeccion", {"moneda": m, "horizontes": "trimestrales"}] for m in monedas]
 
 
 SECCIONES = [
