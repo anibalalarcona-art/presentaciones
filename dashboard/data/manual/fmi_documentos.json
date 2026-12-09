@@ -1,0 +1,60 @@
+{
+ "actualizado": "2026-12-09T12:14:55",
+ "datos": {
+  "CHL": [
+   {
+    "doc": "Artículo IV 2024",
+    "fecha": "2025-02-05",
+    "informe": "IMF Country Report No. 25/37 (informe del staff del 16-ene-2025; Directorio 30-ene-2025)",
+    "pib": {
+     "2025": 2.2,
+     "2026": 2.3,
+     "2027": 2.3
+    },
+    "tabla": "Table 1. Chile: Selected Economic Indicators, 2023-27",
+    "tipo": "Artículo IV",
+    "url": "https://www.imf.org/-/media/files/publications/cr/2025/english/1chlea2025001-print-pdf.pdf"
+   },
+   {
+    "doc": "revisión de la Línea de Crédito Flexible (ago-25)",
+    "fecha": "2025-08-26",
+    "informe": "Revisión de medio término de la LCF (informe del staff del 17-jul-2025; Directorio 26-ago-2025)",
+    "pib": {
+     "2025": 2.3,
+     "2026": 2.0,
+     "2027": 2.3
+    },
+    "tabla": "Table 1. Chile: Selected Social and Economic Indicators",
+    "tipo": "LCF",
+    "url": "https://www.imf.org/-/media/files/publications/cr/2025/english/1chlea2025003-source-pdf.pdf"
+   },
+   {
+    "doc": "Artículo IV 2026",
+    "fecha": "2026-07-06",
+    "informe": "IMF Country Report No. 26/169 (informe del staff del 18-jun-2026; Directorio 6-jul-2026)",
+    "pib": {
+     "2025": 2.5,
+     "2026": 1.8,
+     "2027": 2.6
+    },
+    "tabla": "Table 1: Chile: Selected Economic Indicators, 2024-27",
+    "tipo": "Artículo IV",
+    "url": "https://www.imf.org/-/media/files/publications/cr/2026/english/1chlea2026001.pdf"
+   },
+   {
+    "doc": "nueva Línea de Crédito Flexible (ago-26)",
+    "fecha": "2026-08-26",
+    "informe": "Solicitud de LCF (informe del staff del 20-jul-2026; Directorio 26-ago-2026)",
+    "pib": {
+     "2025": 2.5,
+     "2026": 1.6,
+     "2027": 2.8
+    },
+    "tabla": "Table 1. Chile: Selected Social and Economic Indicators 1/",
+    "tipo": "LCF",
+    "url": "https://www.imf.org/-/media/files/publications/cr/2026/english/1chlea2026003.pdf"
+   }
+  ]
+ },
+ "origen": "Informes del FMI (tabla 1 de cada informe del staff), verificados en los PDF oficiales"
+}

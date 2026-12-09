@@ -9,6 +9,7 @@ consultando cada fuente (refresh=True).
   ine(dataflow)   INE, API SDMX (sin credenciales): total nacional, ambos sexos
   bis_reer()      BIS, tipo de cambio real efectivo (WS_EER, mensual, amplio)
   fred(id)        Reserva Federal de St. Louis (FRED), descarga CSV pública (sin clave)
+  fmi_weo()       FMI, API SDMX 3.0: cada edición (vintage) del WEO publicada en la API
 
 Formato de la caché: {"actualizado": iso, "obs": {"YYYY-MM-DD": valor}}.
 """
@@ -24,6 +25,9 @@ ine_base = "https://sdmx.ine.gob.cl/rest/data/CL01,{dataflow},1.0/all?format=csv
 fred_base = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={desde}"
 bis_base = "https://stats.bis.org/api/v1/data/WS_EER/M.R.B.{areas}/all?startPeriod={start}&format=csv"
 # tipo de cambio nominal efectivo diario (canasta amplia): estima los meses que el TCR mensual aún no trae
+# FMI: dataflows WEO (el vigente y las ediciones anteriores, "WEO_<año>_<mes>_VINTAGE")
+fmi_flujos = "https://api.imf.org/external/sdmx/3.0/structure/dataflow/IMF.RES/*/*?detail=allstubs"
+fmi_datos = "https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/{flujo}/{version}/{pais}.{indicador}.A?attributes=all"
 bis_neer_d = "https://stats.bis.org/api/v1/data/WS_EER/D.N.B.{areas}/all?startPeriod={start}&format=csv"
 
 # Países/áreas del TCR (orden del gráfico original) y su código en el BIS
@@ -156,6 +160,47 @@ def bis_neer_diario(refresh=False, desde=None):
             prev.update(obs)
             _save("bis", f"neer_d_{code}", prev)
     return {code: (_load("bis", f"neer_d_{code}") or {}).get("obs", {}) for _, code in BIS_AREAS}
+
+
+# ------------------------------------------------------------------ FMI (WEO)
+def _get_json(url, timeout=120):
+    import json
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    for intento in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as e:
+            if intento == 2:
+                raise SourceError(f"FMI: {e}") from e
+
+
+def fmi_weo(pais="CHL", indicador="NGDP_RPCH", refresh=False):
+    """{fecha_publicacion_iso: {"flujo": id/versión, "obs": {año: valor}}} de cada edición
+    del WEO que publica la API del FMI. Las ediciones ya guardadas se conservan aunque la
+    API deje de servirlas (sólo mantiene algunas)."""
+    sid = f"weo_{pais}_{indicador}"
+    if refresh:
+        flujos = [(f["id"], f["version"]) for f in _get_json(fmi_flujos)["data"]["dataflows"]
+                  if f["id"] == "WEO" or (f["id"].startswith("WEO_") and f["id"].endswith("_VINTAGE"))]
+        if not flujos:
+            raise SourceError("FMI: la API no lista ediciones del WEO.")
+        prev = dict((_load("fmi", sid) or {}).get("obs", {}))
+        for fid, ver in flujos:
+            d = _get_json(fmi_datos.format(flujo=fid, version=ver, pais=pais, indicador=indicador))
+            ds, st = d["data"]["dataSets"][0], d["data"]["structures"][0]
+            attrs = dict(zip([a["id"] for a in st["attributes"].get("dataSet", [])], ds.get("attributes", [])))
+            pub = attrs.get("PUBLICATION_DATE")
+            pub = (pub[0] if isinstance(pub, list) else pub or "")[:10]
+            anos = [v["value"] for v in st["dimensions"]["observation"][0]["values"]]
+            for serie in ds.get("series", {}).values():
+                obs = {anos[int(i)]: float(o[0]) for i, o in serie["observations"].items() if o and o[0] not in (None, "")}
+                if pub and obs:
+                    prev[pub] = {"flujo": f"{fid}/{ver}", "obs": obs}
+        if not prev:
+            raise SourceError("FMI: respuesta sin datos del WEO.")
+        _save("fmi", sid, prev)
+    return _cached("fmi", sid)
 
 
 # ------------------------------------------------------------------ FRED

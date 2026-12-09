@@ -127,10 +127,34 @@ publicado):
   - Bloomberg (consenso, ECGDCL), FMI (WEO) e IPoM BCCh (punto medio del
     rango): manuales, en `data/manual/pib_proyecciones.json` (importados de la
     hoja "PIB <año>").
-  - FMI: WEO de abril y octubre, y las actualizaciones de enero y julio cuando
-    traen a Chile. Se comprueba con la API DataMapper del FMI
-    (`www.imf.org/external/datamapper/api/v1/NGDP_RPCH/CHL`): Chile 2027 =
-    2,6 en el WEO de oct-26, igual que la planilla.
+  - FMI (datos oficiales, sin la planilla):
+    - WEO: cada edición desde la API SDMX del FMI (`api.imf.org`, dataflows
+      `IMF.RES/WEO` y `WEO_<año>_<mes>_VINTAGE`, serie `CHL.NGDP_RPCH.A`), con
+      su fecha de publicación (`sources/series.py: fmi_weo`, en `update.py`).
+      Las ediciones guardadas se conservan aunque la API deje de servirlas.
+      Las actualizaciones de enero y julio del WEO no traen a Chile.
+    - Informes del staff (tabla 1, "Selected Economic Indicators"), leídos en
+      los PDF oficiales y guardados en `data/manual/fmi_documentos.json` con el
+      informe, la tabla y la URL: Artículo IV y Línea de Crédito Flexible (LCF).
+    - La planilla sólo completa un trimestre sin ningún informe oficial.
+  - Verificación (dic-26), PIB 2027:
+
+    | Informe | Publicación | 2027 | Planilla |
+    |---|---|---|---|
+    | Artículo IV 2024 (CR 25/37) | feb-25 | 2,3 | — |
+    | WEO abr-25 | abr-25 | 2,258 | 2,258 |
+    | Revisión LCF (informe del staff jul-25) | ago-25 | 2,3 | — |
+    | WEO oct-25 | oct-25 | 2,278 | 2,278 |
+    | WEO abr-26 | abr-26 | 2,572 | 2,572 |
+    | Artículo IV 2026 (CR 26/169) | jul-26 | 2,6 | 2,6 |
+    | Nueva LCF (informe del staff jul-26) | ago-26 | 2,8 | — |
+    | WEO oct-26 | oct-26 | 2,611 | 2,6 |
+
+    Entre ene-26 y mar-26 el FMI no publicó proyecciones para Chile: mar-26
+    queda sin barra. El resumen en Markdown que el sitio del FMI ofrece para el
+    informe de la LCF de ago-25 dice 2,2 para 2027, pero ese número es el
+    supuesto del Ministerio de Hacienda (IFP de julio) citado en el suplemento;
+    la tabla 1 del staff dice 2,3. Por eso se leen siempre los PDF.
 - **Fechas**: sólo cierres de trimestre (mar, jun, sep, dic), desde el primer
   trimestre del año elegido en "Desde" (año anterior o el previo; por defecto
   el año anterior) hasta el trimestre en curso. Van en azules de claro a
@@ -141,9 +165,12 @@ publicado):
     de publicarse), el último del trimestre, con nota ("en dic-26, encuesta de
     noviembre"; "en dic-26, IPoM de septiembre"). Al llegar el dato, la nota
     desaparece sola.
-  - FMI: cada WEO va dos meses después de su publicación: enero en marzo,
-    abril en junio, julio en septiembre y octubre en diciembre. La nota de
-    fuente dice a qué WEO corresponde cada barra.
+  - FMI: cada informe va en el cierre del trimestre en que se publicó (enero en
+    marzo, abril en junio, julio en septiembre, octubre en diciembre). Si hay
+    más de uno en el trimestre manda el WEO, luego el Artículo IV, luego el
+    resto (LCF); entre iguales, el más reciente. Así, en sep-26 va el Artículo
+    IV de julio (2,6) y no la LCF de agosto (2,8). La nota de fuente dice qué
+    informe es cada barra.
 - **Rótulos**: el primer y el último dato de cada institución (si la primera
   fecha no tiene dato, como el FMI en marzo, se rotula su primer dato). El eje
   parte en 0 y termina 0,25 puntos o más sobre el máximo, en pasos de 0,5, para

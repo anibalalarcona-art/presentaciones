@@ -4,7 +4,9 @@ por fecha de la proyección.
 
   EEE        BCCh, Encuesta de Expectativas Económicas: F089.PIB.V12.<año>.M
   Bloomberg  consenso Bloomberg (manual: hoja "PIB <año>")
-  FMI        WEO (abril y octubre; a veces enero y julio) (manual)
+  FMI        WEO de cada edición (API del FMI, series.fmi_weo) y otros informes del staff
+             con proyección (Artículo IV, Línea de Crédito Flexible: manual "fmi_documentos");
+             la planilla sólo completa trimestres sin informe oficial
   BCCh       punto medio del rango del IPoM (manual)
 """
 import datetime
@@ -49,13 +51,45 @@ def _eje(filas):
     return {"min": 0, "max": tope, "major": 0.5, "decimals": 1, "format": "#,##0.0"}
 
 
+# prioridad dentro de un trimestre: WEO, luego Artículo IV, luego otros informes y la planilla
+_PRIORIDAD = {"WEO": 0, "Artículo IV": 1, "LCF": 2, "planilla": 3}
+
+
+def _fmi(ano, man):
+    """{cierre de trimestre: {"valor", "fecha", "doc", "tipo"}}: la proyección del FMI para
+    `ano` de cada trimestre, ubicada en el cierre del trimestre en que se publicó (WEO de
+    enero en marzo, abril en junio, julio en septiembre, octubre en diciembre). Si en un
+    trimestre hay más de un informe, manda el WEO, luego el Artículo IV, luego el resto;
+    entre iguales, el más reciente."""
+    cand = []
+    try:
+        for pub, ed in series.fmi_weo().items():
+            v = ed["obs"].get(str(ano))
+            if v is not None:
+                cand.append({"valor": v, "fecha": d(pub), "tipo": "WEO", "doc": f"WEO {mes_label(d(pub))}"})
+    except series.SourceError:
+        pass
+    for doc in (manual.load("fmi_documentos", {}) or {}).get("CHL", []):
+        v = doc["pib"].get(str(ano))
+        if v is not None:
+            f = d(doc["fecha"])
+            cand.append({"valor": v, "fecha": f, "tipo": doc["tipo"], "doc": f"{doc['tipo']} {mes_label(f)}"})
+    oficiales = {_fin_trim(c["fecha"]) for c in cand}
+    for m, v in man.items():  # planilla: sólo trimestres sin informe oficial
+        if v.get("FMI") is not None and _fin_trim(m) not in oficiales:
+            cand.append({"valor": v["FMI"], "fecha": m, "tipo": "planilla", "doc": f"planilla {mes_label(m)}"})
+    out = {}
+    for c in sorted(cand, key=lambda c: (-_PRIORIDAD.get(c["tipo"], 9), c["fecha"])):
+        out[_fin_trim(c["fecha"])] = c  # el último en el orden (mayor prioridad, más reciente) queda
+    return out
+
+
 def proyecciones(ano=None, desde=None):
     """Proyecciones de crecimiento del PIB de `ano` por institución, en los cierres de
     trimestre (mar, jun, sep, dic) desde `desde` hasta el trimestre en curso.
     EEE y Bloomberg: dato del mes de cierre (o el último del trimestre, con nota).
     BCCh: punto medio del rango del IPoM (mar/jun/sep/dic; si el del trimestre aún
-    no sale, el anterior, con nota). FMI: el WEO de ene/abr/jul/oct va en el cierre
-    del trimestre siguiente a su publicación (mar/jun/sep/dic), con nota de su fecha."""
+    no sale, el anterior, con nota). FMI: ver _fmi (nota con el informe de cada barra)."""
     hoy = datetime.date.today()
     ano = str(ano or hoy.year + 1)
     desde = int(desde or int(ano) - 2)
@@ -66,9 +100,7 @@ def proyecciones(ano=None, desde=None):
         eee = {}
     mensual = {"EEE": eee, "Bloomberg": {m: v["Bloomberg"] for m, v in man.items() if v.get("Bloomberg") is not None}}
     ipom = {m: v["BCCh"] for m, v in man.items() if v.get("BCCh") is not None}
-    # el WEO se guarda en su mes de publicación (ene/abr/jul/oct) y va al cierre del trimestre siguiente
-    weo = {m: v["FMI"] for m, v in man.items() if v.get("FMI") is not None}
-    fmi = {datetime.date(m.year, m.month + 2, 1) if m.month <= 10 else m: (v, m) for m, v in weo.items()}
+    fmi = _fmi(ano, man)
     todos = set(eee) | set(man)
     if not todos:
         raise RuntimeError(f"No hay proyecciones de PIB {ano}.")
@@ -82,7 +114,7 @@ def proyecciones(ano=None, desde=None):
     def valor(inst, m):
         if inst == "FMI":
             v = fmi.get(m)
-            return v[0] if v else None
+            return v["valor"] if v else None
         if inst == "BCCh":
             if m in ipom:
                 return ipom[m]
@@ -105,8 +137,10 @@ def proyecciones(ano=None, desde=None):
         return None
 
     filas = [[r(valor(i, m), 2) for i in INSTITUCIONES] for m in fechas]
-    usados = [(fmi[m][1], m) for m in fechas if m in fmi]
-    nota_fmi = ("FMI: WEO de " + ", ".join(f"{mes_label(w)} (en {mes_label(m)})" for w, m in reversed(usados)) + ". ") if usados else ""
+    usados = [fmi[m] for m in reversed(fechas) if m in fmi]
+    nota_fmi = ("FMI: " + ", ".join(f"{u['doc']} (en {mes_label(_fin_trim(u['fecha']))})" for u in usados) + ". ") if usados else ""
+    if any(u["tipo"] == "LCF" for u in usados):
+        nota_fmi += "LCF: informe de la Línea de Crédito Flexible. "
     nota_bcch = "BCCh: punto medio del rango del IPoM" + (f" ({notas['BCCh']})" if "BCCh" in notas else "") + ". "
     extra = "".join(f"{i}: {notas[i]}. " for i in ("EEE", "Bloomberg") if i in notas)
     colores = AZULES[-(len(fechas) - 1):] + [ROJO] if len(fechas) > 1 else [ROJO]
@@ -114,7 +148,7 @@ def proyecciones(ano=None, desde=None):
         "kind": "chart", "chart_type": "bar", "template": "pib_proyecciones",
         "title": f"Crecimiento del PIB en {ano}", "subtitle": "(var. %)",
         "slide_title": "Proyecciones de crecimiento",
-        "source": f"{nota_fmi}{nota_bcch}{extra}Fuente: FMI (WEO), BCCh (IPoM y EEE), Bloomberg.",
+        "source": f"{nota_fmi}{nota_bcch}{extra}Fuente: FMI (WEO e informes del staff), BCCh (IPoM y EEE), Bloomberg.",
         "categories": INSTITUCIONES,
         "series": [{"name": mes_label(m), "values": f, "color": c} for m, f, c in zip(fechas, filas, colores)],
         "number_format": "0.0", "as_of": mes_label(ultimo), "params": {"ano": int(ano), "desde": str(desde)},

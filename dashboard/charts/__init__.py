@@ -43,7 +43,7 @@ def _anos_pib():
 CATALOG = [
     # ---------------------------------------------------------------- actividad
     {"id": "pib_proyecciones", "nombre": "Proyecciones de crecimiento del PIB por institución",
-     "tema": "Actividad", "fuente": "EEE (BCCh), Bloomberg, FMI, IPoM",
+     "tema": "Actividad", "fuente": "EEE (BCCh), Bloomberg, FMI (API WEO e informes del staff), IPoM",
      "build": actividad.proyecciones,
      "params": [{"name": "ano", "label": "Año proyectado", "options": _anos_pib,
                  "default": lambda: str(datetime.date.today().year + 1)},

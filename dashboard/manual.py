@@ -13,6 +13,8 @@ Conjuntos y su forma ("datos"):
   brent_futuros     {"YYYY-MM-DD (fecha del dato)": {"YYYY-MM-01": precio}}
   ipc_forwards      {"YYYY-MM-DD (fecha del dato)": {"YYYY-MM-01": var_mensual_%}}
   pib_proyecciones  {"2027": {"YYYY-MM-01": {"Bloomberg": x, "FMI": y, "BCCh": z}}}
+  fmi_documentos    {"CHL": [{"fecha": iso, "tipo": "Artículo IV"|"LCF", "doc", "informe",
+                     "tabla", "url", "pib": {"2027": x}}]}  (tabla 1 de cada informe del FMI)
   fx_proyecciones   {"YYYY-MM-DD (fecha actual)": {"fecha_1m": iso, "horizontes": [...],
                      "monedas": {"USDCLP": {"nombre": ..., "Forward 1 mes": [...], ...}}}}
   supuestos         {"pib_anual_faltante": 4.0, "pib_anual_ifp": {"2026": 368922}}

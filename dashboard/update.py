@@ -67,6 +67,7 @@ def main():
             paso(f"INE {df}", lambda df=df: max(series.ine(df, refresh=True)), log)
         paso("BIS tipo de cambio real", lambda: max(series.bis_reer(refresh=True, desde="2010-01")["CL"]), log)
         paso("BIS tipo de cambio nominal efectivo diario", lambda: max(series.bis_neer_diario(refresh=True)["CL"]), log)
+        paso("FMI WEO (ediciones, PIB Chile)", lambda: max(series.fmi_weo(refresh=True)), log)
         paso("ENAP informe semanal", enap.actualizar, log)
         # respaldo de Bloomberg: tasas del Tesoro de EE.UU. (forward del peso) y futuros de petróleo
         for sid, desde in cambiario.FUENTES_FRED:
