@@ -104,9 +104,10 @@ def enrich(spec, styles, styles_inf=None):
     n = len(spec["series"])
 
     def estilo(sts, j):
-        # con "ultima_destacada", la última serie toma el estilo de la última de la plantilla
-        # y las que sobran el de la penúltima (igual que pptx.js al clonar series)
-        if spec.get("ultima_destacada") and len(sts) >= 2 and n > len(sts):
+        # con "ultima_destacada", la última serie siempre toma el estilo de la última de la
+        # plantilla (rotulada); si sobran series, el de la penúltima; si faltan, las demás
+        # siguen el orden de la plantilla (igual que pptx.js al clonar o quitar series)
+        if spec.get("ultima_destacada") and len(sts) >= 2 and n != len(sts):
             return sts[-1] if j == n - 1 else sts[min(j, len(sts) - 2)]
         return sts[min(j, len(sts) - 1)]
 

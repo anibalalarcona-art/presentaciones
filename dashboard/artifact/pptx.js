@@ -168,7 +168,11 @@
       last.parentNode.insertBefore(copy, last.nextSibling);
       sers.push(copy);
     }
-    while (sers.length > spec.series.length) sers.pop().remove();
+    while (sers.length > spec.series.length) {
+      // con "ultima_destacada" se conserva la última de la plantilla (destacada, con rótulos)
+      if (spec.ultima_destacada && sers.length >= 2) sers.splice(sers.length - 2, 1)[0].remove();
+      else sers.pop().remove();
+    }
 
     const { depth, leaves } = flatCats(spec);
     const n = leaves.length;
