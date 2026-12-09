@@ -97,9 +97,20 @@ def _paridades():
     return _CACHE["par"]
 
 
+def _dia_de_mercado(obs):
+    """El BCCh fecha el dólar observado y las paridades por el día en que rigen, y
+    los calcula con el mercado del día hábil anterior (se publican la víspera: el
+    7-dic ya trae el dato "del 9-dic" si el 8 es feriado). Aquí se fechan por el día
+    de mercado, como Bloomberg: cada valor pasa a la fecha de la observación
+    anterior de la serie. Contra Bloomberg el error medio baja de 0,3–0,7% a
+    0,06–0,26%."""
+    ks = sorted(obs)
+    return {ks[i - 1]: obs[ks[i]] for i in range(1, len(ks))}
+
+
 def _paridades_bcch():
-    raw = {m: _daily(F072.format(m)) for m in MONEDAS_BCCH}
-    out = {"Chile": _daily(S_CLP)}
+    raw = {m: _dia_de_mercado(_daily(F072.format(m))) for m in MONEDAS_BCCH}
+    out = {"Chile": _dia_de_mercado(_daily(S_CLP))}
     for pais, (mon, inv) in PAISES.items():
         if mon in raw:
             out[pais] = {k: (1 / v if inv else v) for k, v in raw[mon].items() if v}
@@ -497,37 +508,60 @@ def tcr(promedio=5):
         # índice en el sentido "aumento = depreciación" para monedas que se cotizan X por USD
         ajust[pais] = {k: (v if inv else 10000 / v) for k, v in obs.items()}
     ultimo_bis = min(max(v) for v in ajust.values())
-    ultimo_tc = min(max(par[p]) for p in PAISES)
-    # meses a estimar: los que cerraron después del último dato del BIS
+    # Meses que el BIS aún no publica: variación del promedio mensual del tipo de cambio
+    # nominal efectivo diario del BIS (misma canasta; el TCR mensual también es un
+    # promedio). Sin esos datos, la del tipo de cambio bilateral de fin de mes.
+    neer = {p: {d(k): v for k, v in series.bis_neer_diario()[codes[p]].items()} for p in PAISES}
+    con_neer = all(neer.values())
+
+    def prom_mes(obs, fin):
+        xs = [v for k, v in obs.items() if k.year == fin.year and k.month == fin.month]
+        return sum(xs) / len(xs) if xs else None
+
+    hasta = min(max(v) for v in neer.values()) if con_neer else min(max(par[p]) for p in PAISES)
     estimados = []
     m = add_months(ultimo_bis.replace(day=1), 1)
     while True:
         fin = add_months(m, 1) - datetime.timedelta(days=1)
-        if fin > ultimo_tc:
+        if fin > hasta:
             break
         estimados.append(fin)
         m = add_months(m, 1)
-    for pais in PAISES:
-        prev = ultimo_bis
+    for pais, (mon, inv) in PAISES.items():
         for fin in estimados:
-            p1, p0 = _on_or_before(par[pais], fin), _on_or_before(par[pais], prev)
-            ajust[pais][fin] = ajust[pais][prev] * p1 / p0
-            prev = fin
+            if con_neer:
+                n0, n1 = prom_mes(neer[pais], ultimo_bis), prom_mes(neer[pais], fin)
+                # NEER sube = apreciación; el índice graficado sube = depreciación (salvo los directos)
+                ajust[pais][fin] = ajust[pais][ultimo_bis] * (n1 / n0 if inv else n0 / n1)
+            else:
+                prev = max(k for k in ajust[pais] if k < fin)
+                p1, p0 = _on_or_before(par[pais], fin), _on_or_before(par[pais], prev)
+                ajust[pais][fin] = ajust[pais][prev] * p1 / p0
     ultimo = estimados[-1] if estimados else ultimo_bis
     n = int(promedio) * 12
     prom = {p: sum(sorted(ajust[p].items())[-n:][i][1] for i in range(n)) / n for p in PAISES}
     orden = sorted(PAISES, key=lambda p: -prom[p])
     etiqueta = f"TCR {'estimado ' if estimados else ''}{mes_label(ultimo)}"
-    nota = (f"*TCR estimado a {mes_label(ultimo)} con la variación del tipo de cambio nominal de fin de mes ({fuente_fx()}). "
-            if estimados else "")
+    if not estimados:
+        nota, fuente = "", "BIS"
+    elif con_neer:
+        nota = (f"*TCR estimado a {mes_label(ultimo)} con la variación del tipo de cambio nominal efectivo "
+                f"diario del BIS (promedio del mes). ")
+        fuente = "BIS"
+    else:
+        nota = f"*TCR estimado a {mes_label(ultimo)} con la variación del tipo de cambio nominal de fin de mes ({fuente_fx()}). "
+        fuente = f"BIS, {fuente_fx()}"
+    directos = [p for p, (_, inv) in PAISES.items() if inv]
+
     return {
         "kind": "chart", "chart_type": "combo", "template": "tcr",
         "title": "Tipo de Cambio Real en economías seleccionadas",
-        "subtitle": "(índice, 2020=100, aumento indica depreciación)",
+        "subtitle": f"(índice, 2020=100; aumento indica depreciación, salvo {', '.join(directos[:-1])} y {directos[-1]})",
         "slide_title": f"TCR {'estimado ' if estimados else ''}y promedio {promedio} años",
-        "source": nota + f"Fuente: BIS, {fuente_fx()}.",
+        "source": nota + f"Fuente: {fuente}.",
         "categories": orden,
         "series": [{"name": f"Prom. {promedio}a", "values": [r(prom[p], 2) for p in orden], "type": "bar"},
                    {"name": etiqueta, "values": [r(ajust[p][ultimo], 2) for p in orden], "type": "line"}],
         "number_format": "0.0", "as_of": mes_label(ultimo), "params": {"promedio": int(promedio)},
+        "directos": directos, "estimacion": ("neer" if con_neer else "paridades") if estimados else None,
     }

@@ -115,7 +115,7 @@ CATALOG = [
     {"id": "tabla_tipos_cambio", "nombre": "Tabla de tipos de cambio (% var.)", "tema": "Tipo de cambio",
      "fuente": "BCCh (paridades diarias)", "build": cambiario.tabla_tipos_cambio, "params": []},
     {"id": "tcr", "nombre": "Tipo de cambio real vs. su promedio", "tema": "Tipo de cambio",
-     "fuente": "BIS (TCR efectivo) y BCCh", "build": cambiario.tcr,
+     "fuente": "BIS (TCR efectivo mensual y nominal efectivo diario)", "build": cambiario.tcr,
      "params": [{"name": "promedio", "label": "Promedio de", "options": [[5, "5 años"], [10, "10 años"]], "default": 5}]},
     # ---------------------------------------------------------------- energía
     {"id": "brent_futuros", "nombre": "Brent y curvas de futuros", "tema": "Internacionales",

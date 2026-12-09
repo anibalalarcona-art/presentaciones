@@ -391,6 +391,14 @@ Serie del BCCh:
   `F073.TCO.PRE.Z.D`.
 - Euro y libra se invierten a dólares por unidad (EURUSD, GBPUSD), como en
   Bloomberg.
+- **Fecha**: el BCCh fecha el dólar observado y las paridades por el día en
+  que rigen, calculados con el mercado del día hábil anterior y publicados
+  la víspera (el 7-dic ya trae el dato "del 9-dic" si el 8 es feriado). Se
+  refechan al día de mercado, como Bloomberg: cada valor pasa a la fecha de
+  la observación anterior de la serie. Contra Bloomberg, el error medio baja
+  de 0,3–0,7% (mismo día) a 0,06–0,26%. Así la tabla de tipos de cambio ya
+  no dice "al 9 de diciembre" el 8 de diciembre, y el empalme con Bloomberg
+  usa el mismo día de mercado.
 - El **DXY** se calcula con su fórmula oficial (ICE):
 
   `50,14348112 × EURUSD^−0,576 × USDJPY^0,136 × GBPUSD^−0,119 × USDCAD^0,091 × USDSEK^0,042 × USDCHF^0,036`
@@ -490,10 +498,27 @@ Gráficos:
   - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan
     como unidades por dólar, para que un aumento indique depreciación. Europa,
     Reino Unido y EE.UU. se dejan directos.
-  - **Meses que el BIS aún no publica**: se estiman con la variación del tipo
-    de cambio nominal de fin de mes (las paridades diarias de arriba:
-    Bloomberg encadenado con el BCCh), igual que la hoja
-    "TCR (ajustado)".
+  - **Meses que el BIS aún no publica**: TCR_mes = TCR del último mes del
+    BIS × (promedio del mes del tipo de cambio nominal efectivo diario del
+    BIS / promedio del último mes publicado), con la misma orientación
+    (invertido salvo Europa, Reino Unido y EE.UU.). Serie BIS `WS_EER`
+    diaria, nominal, canasta amplia (`D.N.B.<país>`; los "NaN" de fines de
+    semana y feriados se descartan); sólo meses completos. Antes se usaba la
+    variación del tipo de cambio bilateral contra el dólar de fin de mes (la
+    hoja "TCR (ajustado)"), que aplicada a un índice efectivo y promedio
+    exageraba el movimiento en Europa, Suecia, Dinamarca y Noruega. Con el
+    nuevo método, la brecha de nov-26 contra el promedio de 5 años: Chile
+    +6,6% (antes +10,3%), Suecia +3,1% (+8,2%), Noruega −6,2% (−0,3%),
+    Colombia −23,8% (−19,4%). Brasil salta de 84,5 (oct) a 92,9 (nov) porque
+    el real se depreció ~9% el 26-oct y siguió hasta 5,9 por dólar a
+    mediados de noviembre; el NEER diario lo refleja. Al 9-dic el BIS
+    mensual llega a oct-26 y el diario al 1-dic. Si el diario no está, se
+    vuelve al método bilateral.
+  - **Subtítulo**: "aumento indica depreciación, salvo Europa, Reino Unido
+    y EE.UU." (en la web, el PowerPoint y el informe; la tarjeta web no
+    muestra la nota de fuente). La nota de fuente dice cómo se estimó el
+    último mes. El párrafo propuesto ordena la mayor depreciación y
+    apreciación con el sentido de cada índice.
   - **Promedios**: de los últimos 5 o 10 años, incluido el mes estimado.
   - **Orden**: los países van de mayor a menor promedio.
 

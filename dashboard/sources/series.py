@@ -23,6 +23,8 @@ from sources import bcch as _bcch  # credenciales y cliente del BCCh
 ine_base = "https://sdmx.ine.gob.cl/rest/data/CL01,{dataflow},1.0/all?format=csv"
 fred_base = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={desde}"
 bis_base = "https://stats.bis.org/api/v1/data/WS_EER/M.R.B.{areas}/all?startPeriod={start}&format=csv"
+# tipo de cambio nominal efectivo diario (canasta amplia): estima los meses que el TCR mensual aún no trae
+bis_neer_d = "https://stats.bis.org/api/v1/data/WS_EER/D.N.B.{areas}/all?startPeriod={start}&format=csv"
 
 # Países/áreas del TCR (orden del gráfico original) y su código en el BIS
 BIS_AREAS = [
@@ -125,6 +127,35 @@ def bis_reer(refresh=False, desde="2000-01"):
         for code, obs in per_area.items():
             _save("bis", f"reer_{code}", obs)
     return {code: _cached("bis", f"reer_{code}") for _, code in BIS_AREAS}
+
+
+def bis_neer_diario(refresh=False, desde=None):
+    """{codigo_area: {fecha_iso: indice}} del tipo de cambio nominal efectivo diario
+    del BIS (canasta amplia; sin fines de semana ni feriados, que vienen como NaN)."""
+    if refresh:
+        desde = desde or (datetime.date.today() - datetime.timedelta(days=500)).isoformat()
+        url = bis_neer_d.format(areas="+".join(c for _, c in BIS_AREAS), start=desde)
+        raw = None
+        for intento in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=120) as resp:
+                    raw = resp.read().decode("utf-8")
+                break
+            except Exception as e:
+                if intento == 2:
+                    raise SourceError(f"BIS WS_EER diario: {e}") from e
+        per_area = {c: {} for _, c in BIS_AREAS}
+        for row in csv.DictReader(io.StringIO(raw)):
+            v = (row.get("OBS_VALUE") or "").strip()
+            if row["REF_AREA"] in per_area and v and v.lower() != "nan":
+                per_area[row["REF_AREA"]][row["TIME_PERIOD"]] = float(v)
+        if not any(per_area.values()):
+            raise SourceError("BIS WS_EER diario: respuesta sin datos.")
+        for code, obs in per_area.items():
+            prev = (_load("bis", f"neer_d_{code}") or {}).get("obs", {})
+            prev.update(obs)
+            _save("bis", f"neer_d_{code}", prev)
+    return {code: (_load("bis", f"neer_d_{code}") or {}).get("obs", {}) for _, code in BIS_AREAS}
 
 
 # ------------------------------------------------------------------ FRED

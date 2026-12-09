@@ -498,12 +498,18 @@ def texto_tcr(spec):
         lead = (f"El tipo de cambio real de Chile se ubica {nf(abs(v))}% {'por sobre' if v > 0 else 'por debajo de'} su "
                 f"promedio de los últimos {anos} años {{ref}}, lo que indica un peso real "
                 f"{'más depreciado' if v > 0 else 'más apreciado'} que en el pasado reciente.")
-    orden = sorted(desv.items(), key=lambda t: t[1])
+    # en los índices directos (Europa, Reino Unido, EE.UU.) un aumento es apreciación
+    directos = set(spec.get("directos") or ())
+    dep = {c: (-x if c in directos else x) for c, x in desv.items()}
+    orden = sorted(dep.items(), key=lambda t: t[1])
     hi, lo = orden[-1], orden[0]
     det = (f" Entre las economías seleccionadas, la mayor depreciación real respecto de su promedio se observa en "
            f"{hi[0]} ({nf(hi[1], 1, True)}%) y la mayor apreciación, en {lo[0]} ({nf(lo[1], 1, True)}%).")
     nombre = tcr["name"].replace("TCR estimado ", "")
-    det += f" El TCR de {etiqueta_mes(nombre) and mes_ano(etiqueta_mes(nombre)) or nombre} es una estimación con las paridades del mes."
+    if "estimado" in tcr["name"]:
+        base = ("la variación del tipo de cambio nominal efectivo diario del BIS" if spec.get("estimacion") == "neer"
+                else "las paridades del mes")
+        det += f" El TCR de {etiqueta_mes(nombre) and mes_ano(etiqueta_mes(nombre)) or nombre} es una estimación con {base}."
     resumen = f"**{lead.replace(' {ref}', '')}**"
     return _r(f"**{lead}**{det}", resumen)
 
