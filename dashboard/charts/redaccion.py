@@ -132,19 +132,24 @@ def texto_pib(spec):
     det = []
     if hoy.get("EEE", (None,))[0] is not None:
         v, cuando = hoy["EEE"]
-        ant, _ = ultimo(insts.index("EEE"), -1)
-        frase = f"La EEE de {mes_txt(etiqueta_mes(cuando))} anticipa un crecimiento de {nf(v)}%"
+        ant, cuando_ant = ultimo(insts.index("EEE"), -1)
+        m_ant = mes_txt(etiqueta_mes(cuando_ant)) if cuando_ant and etiqueta_mes(cuando_ant) else "la encuesta anterior"
+        nota = (spec.get("notas_ultimo") or {}).get("EEE", "")
+        mes_eee = nota.split(" de ")[-1] if nota and cuando == vint[-1]["name"] else mes_txt(etiqueta_mes(cuando))
+        frase = f"La EEE de {mes_eee} anticipa un crecimiento de {nf(v)}%"
         if ant is not None:
             c = cambio_pp(v, ant)
-            frase += (", sin cambios respecto de la encuesta anterior" if c == "se mantuvo"
-                      else f", {'por sobre' if v > ant else 'por debajo de'} lo que esperaba en la encuesta anterior ({nf(ant)}%)")
+            frase += (f", sin cambios respecto de {m_ant}" if c == "se mantuvo"
+                      else f", {'por sobre' if v > ant else 'por debajo de'} lo que esperaba en {m_ant} ({nf(ant)}%)")
         det.append(frase)
     otros = {k: hoy[k][0] for k in insts if k != "EEE" and hoy[k][0] is not None}
     if "Bloomberg" in otros:
         det.append(f"mientras que el consenso de Bloomberg se ubica en {nf(otros.pop('Bloomberg'))}%")
     texto = " " + ", ".join(det) + "." if det else ""
+    ipom = (spec.get("notas_ultimo") or {}).get("BCCh", "")
+    ipom = f"en su IPoM de {ipom.split(' de ')[-1]}" if ipom else "en su último IPoM"
     resto = [f"el FMI proyecta {nf(otros['FMI'])}%" if "FMI" in otros else None,
-             f"el Banco Central, en su último IPoM, {nf(otros['BCCh'])}%" if "BCCh" in otros else None]
+             f"el Banco Central, {ipom}, {nf(otros['BCCh'])}%" if "BCCh" in otros else None]
     resto = [x for x in resto if x]
     if resto:
         texto += " Por su parte, " + " y ".join(resto) + "."

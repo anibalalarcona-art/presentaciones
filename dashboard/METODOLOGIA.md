@@ -121,13 +121,33 @@ publicado):
 ## Actividad: proyecciones de PIB (`charts/actividad.py`)
 
 - **Instituciones y fuentes**:
-  - EEE: BCCh `F089.PIB.V12.<año>.M`, automático.
-  - Bloomberg (consenso), FMI (WEO de abril y octubre y Article IV de julio)
-    e IPoM BCCh (punto medio del rango): manuales, desde la hoja
-    "PIB <año>".
-- **Fechas que se muestran**: abril, julio y octubre (cuando publican el FMI y
-  el IPoM) más el último mes. Van en azules de claro a oscuro, y la última en
-  rojo.
+  - EEE: BCCh `F089.PIB.V12.<año>.M`, automático (`update.py`). La encuesta
+    del mes sale alrededor del día 10; mientras no esté, se usa la del mes
+    anterior con nota.
+  - Bloomberg (consenso, ECGDCL), FMI (WEO) e IPoM BCCh (punto medio del
+    rango): manuales, en `data/manual/pib_proyecciones.json` (importados de la
+    hoja "PIB <año>").
+  - FMI: WEO de abril y octubre, y las actualizaciones de enero y julio cuando
+    traen a Chile. Se comprueba con la API DataMapper del FMI
+    (`www.imf.org/external/datamapper/api/v1/NGDP_RPCH/CHL`): Chile 2027 =
+    2,6 en el WEO de oct-26, igual que la planilla.
+- **Fechas**: sólo cierres de trimestre (mar, jun, sep, dic), desde el primer
+  trimestre del año elegido en "Desde" (año anterior o el previo; por defecto
+  el año anterior) hasta el trimestre en curso. Van en azules de claro a
+  oscuro, y la última en rojo.
+- **Dato de cada fecha**:
+  - EEE, Bloomberg e IPoM: el del mes de cierre del trimestre. Si aún no está
+    (p. ej. la EEE de diciembre antes del día 10, o el IPoM de diciembre antes
+    de publicarse), el último del trimestre, con nota ("en dic-26, encuesta de
+    noviembre"; "en dic-26, IPoM de septiembre"). Al llegar el dato, la nota
+    desaparece sola.
+  - FMI: cada WEO va dos meses después de su publicación: enero en marzo,
+    abril en junio, julio en septiembre y octubre en diciembre. La nota de
+    fuente dice a qué WEO corresponde cada barra.
+- **Rótulos**: el primer y el último dato de cada institución (si la primera
+  fecha no tiene dato, como el FMI en marzo, se rotula su primer dato). El eje
+  parte en 0 y termina 0,25 puntos o más sobre el máximo, en pasos de 0,5, para
+  que el rótulo de la última barra no quede fuera.
 
 ## Inflación (`charts/inflacion.py`)
 

@@ -46,7 +46,9 @@ CATALOG = [
      "tema": "Actividad", "fuente": "EEE (BCCh), Bloomberg, FMI, IPoM",
      "build": actividad.proyecciones,
      "params": [{"name": "ano", "label": "Año proyectado", "options": _anos_pib,
-                 "default": lambda: str(datetime.date.today().year + 1)}]},
+                 "default": lambda: str(datetime.date.today().year + 1)},
+                {"name": "desde", "label": "Desde", "options": actividad.opciones_desde,
+                 "default": lambda: str(datetime.date.today().year - 1)}]},
     # ---------------------------------------------------------------- laboral
     {"id": "empleo", "nombre": "Creación de empleo formal e informal", "tema": "Empleo",
      "fuente": "INE (Encuesta Nacional de Empleo)", "build": laboral.empleo,

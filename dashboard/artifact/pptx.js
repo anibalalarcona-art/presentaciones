@@ -156,6 +156,14 @@
     if (!sers.length) throw new BuildError(`La plantilla ${spec.template} no tiene series.`);
     while (sers.length < spec.series.length) {
       const last = sers[sers.length - 1];
+      if (spec.ultima_destacada && sers.length >= 2) {
+        // la última serie de la plantilla (destacada, con rótulos) sigue al final: las que
+        // sobran copian el estilo de la penúltima y van antes de ella
+        const copy = sers[sers.length - 2].cloneNode(true);
+        last.parentNode.insertBefore(copy, last);
+        sers.splice(sers.length - 1, 0, copy);
+        continue;
+      }
       const copy = last.cloneNode(true);
       last.parentNode.insertBefore(copy, last.nextSibling);
       sers.push(copy);
@@ -179,6 +187,44 @@
       replaceOrInsert(ser, "val", val, ["smooth", "shape", "extLst"]);
       if (s.color) setSeriesColor(doc, ser, s.color);
     });
+    if (spec.ultima_destacada && sers.length >= 3) rotulosIntermedios(doc, spec, sers);
+  }
+
+  /**
+   * Con "ultima_destacada" van rotuladas la primera y la última serie. Las intermedias
+   * no llevan rótulos por punto (los que trae la plantilla corresponden a otros datos),
+   * salvo el primer dato de cada categoría cuando falta en la primera serie.
+   */
+  function rotulosIntermedios(doc, spec, sers) {
+    let modelo = null, modeloDl = null;
+    for (const ser of sers.slice(1, -1)) {
+      const dl = kid(ser, NS.c, "dLbls");
+      if (!dl) continue;
+      for (const p of kids(dl, NS.c, "dLbl")) { if (!modelo) { modelo = p.cloneNode(true); modeloDl = dl; } p.remove(); }
+    }
+    if (!modelo) return;
+    const vacio = modeloDl.cloneNode(true);
+    const s0 = spec.series[0].values;
+    const nul = (v) => v === null || v === undefined;
+    s0.forEach((v, i) => {
+      if (!nul(v)) return;
+      const j = spec.series.findIndex((s) => !nul(s.values[i]));
+      if (j <= 0 || j >= sers.length - 1) return;
+      let dl = kid(sers[j], NS.c, "dLbls");
+      if (!dl) {
+        // serie sin rótulos en la plantilla: los de la serie de donde salió el modelo (apagados)
+        dl = vacio.cloneNode(true);
+        replaceOrInsert(sers[j], "dLbls", dl, ["trendline", "errBars", "cat", "val", "smooth", "shape", "extLst"]);
+      }
+      const p = modelo.cloneNode(true);
+      kid(p, NS.c, "idx").setAttribute("val", i);
+      // i crece: cada rótulo va tras los anteriores (los dLbl preceden al resto de dLbls)
+      dl.insertBefore(p, firstNonDLbl(dl));
+    });
+  }
+  function firstNonDLbl(dl) {
+    for (let c = dl.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && c.localName !== "dLbl") return c;
+    return null;
   }
 
   /** Formato de fecha del eje de categorías de la plantilla (p.ej. "mmm-yy"). */
@@ -330,6 +376,13 @@
     }
     if (!rotulosApretados(nCategorias(spec), conRot.length, anchoPt, fontPt)) return;
     for (const ser of conRot) ser.replaceChild(frag(doc, '<c:dLbls><c:delete val="1"/></c:dLbls>'), kid(ser, NS.c, "dLbls"));
+    // tampoco los rótulos sueltos por punto de las demás series
+    for (const bc of Array.from(doc.getElementsByTagNameNS(NS.c, "barChart"))) {
+      for (const ser of kids(bc, NS.c, "ser")) {
+        const dl = kid(ser, NS.c, "dLbls");
+        if (dl) for (const p of kids(dl, NS.c, "dLbl")) p.remove();
+      }
+    }
   }
 
   function chartPartXml(spec, templates, anchoPt) {

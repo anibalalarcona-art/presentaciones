@@ -101,13 +101,22 @@ def template_style(tid, carpeta=TEMPLATES / "charts"):
 def enrich(spec, styles, styles_inf=None):
     if spec.get("kind") != "chart":
         return spec
+    n = len(spec["series"])
+
+    def estilo(sts, j):
+        # con "ultima_destacada", la última serie toma el estilo de la última de la plantilla
+        # y las que sobran el de la penúltima (igual que pptx.js al clonar series)
+        if spec.get("ultima_destacada") and len(sts) >= 2 and n > len(sts):
+            return sts[-1] if j == n - 1 else sts[min(j, len(sts) - 2)]
+        return sts[min(j, len(sts) - 1)]
+
     for j, s in enumerate(spec["series"]):
         # sólo para la vista previa: el PowerPoint usa el formato de la plantilla
         # (un "color" en la serie lo pisaría, p.ej. perdiendo el gris del abanico)
         if styles:
-            s["view"] = dict(styles[min(j, len(styles) - 1)])
+            s["view"] = dict(estilo(styles, j))
         if styles_inf:  # con la plantilla del Informe de Inflación
-            s["view_inf"] = dict(styles_inf[min(j, len(styles_inf) - 1)])
+            s["view_inf"] = dict(estilo(styles_inf, j))
     return spec
 
 

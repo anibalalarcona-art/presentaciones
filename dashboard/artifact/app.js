@@ -319,11 +319,19 @@
         stack: stackedBars ? "bars" : "b" + j,
       };
     });
+    // "ultima_destacada": también el primer dato de cada categoría que falta en la primera serie
+    if (spec.ultima_destacada && datasets.length >= 3) {
+      datasets[0].data.forEach((v, i) => {
+        if (v != null) return;
+        const j = datasets.findIndex((x) => x.data[i] != null);
+        if (j > 0 && j < datasets.length - 1) (datasets[j].extraIdx = datasets[j].extraIdx || []).push(i);
+      });
+    }
     const pocas = labels.length <= 16;
     // mismos rótulos que el PowerPoint: si no caben en el ancho, se quitan (ValtinPptx.rotulosApretados)
     if (opt.anchoPx) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
-      if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) rot.forEach((x) => { x.showLabels = false; });
+      if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) { rot.forEach((x) => { x.showLabels = false; }); datasets.forEach((x) => { delete x.extraIdx; }); }
     }
     // rótulos sobre las barras más altas: espacio bajo el título para que no lo toquen
     const arriba = anyBar && pocas && datasets.filter((x) => x.type === "bar").length > 1 && datasets.some((x) => x.type === "bar" && x.showLabels) ? (inf ? fs + 2 : slide ? 12 : 14) : 0;
@@ -361,7 +369,8 @@
             formatter: (v, ctx) => nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v),
           } : anyBar && pocas ? {
             display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
-              (ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels)
+              ((ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels) ||
+                (ctx.dataset.extraIdx && ctx.dataset.extraIdx.includes(ctx.dataIndex)))
               ? (slide ? true : "auto") : false),
             color: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? ink : "#fff"),
             anchor: "end", align: (ctx) => (datasets.filter((x) => x.type === "bar").length > 1 ? "end" : "start"),
