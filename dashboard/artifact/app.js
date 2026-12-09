@@ -1011,6 +1011,7 @@
     state.slideCharts = [];
     d.activa = Math.max(0, Math.min(d.activa || 0, d.slides.length - 1));
     $("deck-name").value = d.file_name || "";
+    $("deck-name").placeholder = nombrePorDefecto();
     $("per-slide").replaceChildren(...segmented(d.per_slide || 2, (n) => { d.per_slide = n; saveDeck(); renderDeck(); }, "Gráficos por lámina nueva").childNodes);
     const n = d.slides.reduce((a, s) => a + s.items.length, 0);
     $("deck-count").textContent = d.slides.length ? `${d.slides.length} lámina(s) · ${n} gráfico(s)` : "";
@@ -1293,7 +1294,7 @@
 
   function renderVistaPres() {
     const d = state.deck;
-    $("vp-title").textContent = d.file_name || "Presentación Valtin";
+    $("vp-title").textContent = (d.file_name || "").trim() || nombrePorDefecto();
     $("vp-sub").textContent = d.slides.length ? `${d.slides.length} lámina(s), tal como saldrán en PowerPoint` : "";
     const list = $("viewer-list");
     list.replaceChildren();
@@ -1860,7 +1861,9 @@
     return { status: "saved" };
   }
 
-  const nombrePres = () => (state.deck.file_name || "Presentación Valtin").replace(/\.pptx$/i, "").replace(/[\\/:*?"<>|]+/g, "-");
+  /** Nombre por defecto: "Presentación_ddmmaaaa" con la fecha de la descarga. */
+  const nombrePorDefecto = () => { const h = new Date(), dd = (n) => String(n).padStart(2, "0"); return `Presentación_${dd(h.getDate())}${dd(h.getMonth() + 1)}${h.getFullYear()}`; };
+  const nombrePres = () => ((state.deck.file_name || "").trim() || nombrePorDefecto()).replace(/\.pptx$/i, "").replace(/[\\/:*?"<>|]+/g, "-");
   function buildPptx(btn) {
     if (!state.deck.slides.length) return toast("La presentación no tiene gráficos.", true);
     return generar(btn, async () => [nombrePres() + ".pptx",

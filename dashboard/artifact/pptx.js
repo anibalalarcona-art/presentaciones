@@ -1213,6 +1213,7 @@
         celdas.set(`${r},${c}`, { r, c, v, s });
       },
       alto(r, pt) { altos.set(r, pt); },
+      altoDe(r) { return altos.get(r) || FILA_PT; },
       ancho(c, w) { anchos.set(c, Math.max(anchos.get(c) || 0, w)); },
       merge(r0, c0, r1, c1) { merges.push(`${colLetter(c0)}${r0 + 1}:${colLetter(c1)}${r1 + 1}`); },
       xml(drawingRid) {
@@ -1410,9 +1411,26 @@
       const alto = Math.max(...cajas.map((b) => b[1] + b[3])) - y0;
       const top = FILAS_TITULO.reduce((a, b) => a + b, 0) * EMU_PT;
       const pos = (b) => [Math.round(b[0] - x0 + MARGEN_X), Math.round(b[1] - y0 + top), Math.round(b[2]), Math.round(b[3])];
-      // datos: debajo del dibujo, un bloque por gráfico, uno al lado del otro
-      const rDatos = r0 + Math.ceil(alto / (FILA_PT * EMU_PT)) + 2;
-      let cDatos = 0, id = 2;
+      // tablas junto a gráficos: sus celdas, con el formato de la tabla, en el lugar que
+      // ocupan en la lámina (la fila y la columna más cercanas a su posición)
+      let finTablas = r0, cLibre = 0;
+      g.items.filter((it) => it.tipo === "tabla").forEach((it) => {
+        const off = path(parse(it.xml).documentElement, "p:xfrm/a:off");
+        const xt = +off.getAttribute("x") - x0 + MARGEN_X, yt = +off.getAttribute("y") - y0;
+        let c = 0;
+        for (let acc = 0; acc + hoja.anchoEmu(c) / 2 < xt; acc += hoja.anchoEmu(c), c++);
+        const rt = r0 + Math.max(0, Math.round(yt / (FILA_PT * EMU_PT)));
+        const nf = escribirTabla(hoja, est, it.xml, rt, c);
+        const nc = kids(kid(parse(it.xml).documentElement.getElementsByTagNameNS(NS.a, "tbl")[0], NS.a, "tblGrid"), NS.a, "gridCol").length;
+        finTablas = Math.max(finTablas, rt + nf);
+        cLibre = Math.max(cLibre, c + nc + 1);
+      });
+      // datos: debajo del dibujo (filas de alto real hasta cubrirlo), un bloque por gráfico,
+      // uno al lado del otro, en columnas que no usa ninguna tabla (no cambian su ancho)
+      let rDatos = r0;
+      for (let acc = 0; acc < alto; acc += hoja.altoDe(rDatos) * EMU_PT, rDatos++);
+      rDatos = Math.max(rDatos, finTablas) + 2;
+      let cDatos = cLibre, id = 2;
       g.items.forEach((it) => {
         if (it.tipo === "leyenda") {
           const [x, y, cx, cy] = pos(it.pic.box);
@@ -1422,11 +1440,7 @@
           id += 1 + 2 * it.ley.length;
           return;
         }
-        if (it.tipo === "tabla") {  // tabla junto a gráficos: sus celdas van con los datos
-          escribirTabla(hoja, est, it.xml, rDatos + 1, cDatos);
-          cDatos += kids(kid(parse(it.xml).documentElement.getElementsByTagNameNS(NS.a, "tbl")[0], NS.a, "tblGrid"), NS.a, "gridCol").length + 1;
-          return;
-        }
+        if (it.tipo === "tabla") return;  // ya escrita en el dibujo
         const ancho = escribirDatos(hoja, est, it.spec, it.catFormat, rDatos + 1, cDatos);
         const xml = graficoParaHoja(it.xml, hoja, rDatos + 1, cDatos, g.fondo);
         cDatos += ancho + 1;

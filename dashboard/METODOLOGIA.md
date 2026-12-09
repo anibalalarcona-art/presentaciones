@@ -736,7 +736,17 @@ BCCh al cierre de cada trimestre).
   detrás (página `E8EDF2`, tarjeta `6699FF`, de `style.INFORME`).
 - Tablas: Excel no admite tablas de PowerPoint como dibujo, así que se
   escriben en celdas con su formato. Los números se convierten a número con
-  su formato; el separador decimal se deduce de cada tabla.
+  su formato; el separador decimal se deduce de cada tabla. En una lámina con
+  tabla y gráficos, las celdas de la tabla van dentro del dibujo, en la fila y
+  columna más cercanas a su posición en la lámina; los datos de los gráficos
+  van debajo, en columnas que la tabla no usa (no cambian su ancho).
+- Nombre por defecto de la presentación: `Presentación_ddmmaaaa` con la fecha
+  de la descarga (el Excel: `Presentación_ddmmaaaa - gráficos.xlsx`); si se
+  escribe un nombre en "Nombre del archivo", se usa ése.
+- Verificación de la presentación base (9-dic-2026, 13 láminas, 30 gráficos y
+  2 tablas): el PowerPoint valida, se revisó cada lámina convertida a PDF, y
+  cada hoja del Excel muestra sus gráficos y tablas en su lugar, con números
+  como números (formatos `#,##0`, `0.0`, `0.00`, fechas `mmm-yy`).
 - Verificación: los 28 gráficos de una presentación y un informe de prueba
   son idénticos a los del PowerPoint (salvo los rangos), y las hojas,
   dibujos y gráficos validan contra el esquema OOXML.
