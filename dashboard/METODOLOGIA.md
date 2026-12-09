@@ -775,6 +775,15 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   gráfico. La selección queda en las láminas nuevas, para probar otra cantidad.
 - **Reorganizar** (con "Gráficos por lámina nueva"): reparte sólo las láminas
   sueltas; las secciones agrupadas quedan como están.
+- **"Gráficos" de cada lámina (1-6)**: en una lámina suelta, subir el número
+  trae los gráficos de las láminas sueltas de abajo, en orden, hasta llenarla
+  (se detiene en una lámina de sección o en una tabla; las láminas que quedan
+  vacías se borran). Bajarlo pasa lo que sobra a una lámina nueva justo debajo.
+  En una lámina de sección sólo cambia su capacidad.
+- **Panel ancho** (por defecto; botón "Panel angosto" para volver): cada lámina
+  muestra la vista previa a la izquierda y la edición (título, gráficos, fuente)
+  a la derecha. En pantallas angostas el panel ocupa todo el ancho y la edición
+  pasa abajo cuando no cabe al lado.
 
 ## Agregar un gráfico nuevo
 

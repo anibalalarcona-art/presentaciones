@@ -635,17 +635,29 @@
     toast(`Agregado a la lámina ${d.activa + 1}`);
   }
 
-  /** Cambia cuántos gráficos admite una lámina; lo que sobra pasa a láminas nuevas a continuación. */
+  /** Cambia cuántos gráficos admite una lámina. En una lámina suelta, si sube, trae los
+   *  gráficos de las láminas sueltas de abajo (en orden, hasta llenarla o hasta una
+   *  sección o tabla); si baja, lo que sobra pasa a una lámina nueva justo debajo. */
   function setCap(si, n) {
     const d = state.deck;
     const s = d.slides[si];
     s.cap = n;
     delete s.boxes;     // la disposición original de una lámina agrupada deja de aplicar
     delete s.pictures;
-    const sobran = s.items.splice(n);
-    const nuevas = [];
-    for (let i = 0; i < sobran.length; i += n) nuevas.push(newSlide(sobran.slice(i, i + n), n));
-    d.slides.splice(si + 1, 0, ...nuevas);
+    if (s.items.length > n) {
+      const sobran = s.items.splice(n);
+      const nuevas = [];
+      for (let i = 0; i < sobran.length; i += n) nuevas.push(newSlide(sobran.slice(i, i + n), n));
+      d.slides.splice(si + 1, 0, ...nuevas);
+    } else if (!s.grupo && !s.items.some((it) => isTable(it.chart_id))) {
+      while (s.items.length < n) {
+        const sig = d.slides[si + 1];
+        if (!sig || sig.grupo || !sig.items.length || isTable(sig.items[0].chart_id)) break;
+        s.items.push(sig.items.shift());
+        if (!sig.items.length) d.slides.splice(si + 1, 1);
+        else if (sig.cap && sig.items.length < sig.cap) { delete sig.boxes; delete sig.pictures; }
+      }
+    }
     saveDeck();
     renderDeck();
   }
@@ -1019,14 +1031,18 @@
           el("span", { class: "row" }, [el("span", { class: "seg-label", text: "Gráficos" }), segmented(capDe(s), (n) => setCap(si, n), `Gráficos en la lámina ${si + 1}`)]),
           tools,
         ]),
-        prev,
-        textInput(s, "title", specs[0] && specs[0].slide_title ? specs[0].slide_title : "Título de la lámina", "Título de la lámina", repintar),
-        ...items,
-        el("details", {}, [
-          el("summary", { text: "Subtítulo, mensaje clave y fuente" }),
-          textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo", repintar),
-          textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
-          textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
+        el("div", { class: "slide-body" }, [
+          el("div", { class: "slide-prev" }, prev),
+          el("div", { class: "slide-edit" }, [
+            textInput(s, "title", specs[0] && specs[0].slide_title ? specs[0].slide_title : "Título de la lámina", "Título de la lámina", repintar),
+            ...items,
+            el("details", {}, [
+              el("summary", { text: "Subtítulo, mensaje clave y fuente" }),
+              textInput(s, "subtitle", "(opcional) bajo el título", "Subtítulo", repintar),
+              textInput(s, "key_message", "(opcional) texto dentro del círculo azul", "Mensaje clave", repintar),
+              textInput(s, "source", fuenteAgrupada(s, specs) || ValtinPptx.mergeSources(specs.map((x) => x.source)) || "Fuente", "Fuente / nota al pie", repintar),
+            ]),
+          ]),
         ]),
       ]);
       node.addEventListener("click", (e) => {
@@ -1763,6 +1779,14 @@
     $("btn-xlsx-inf").addEventListener("click", (e) => excelInforme(e.currentTarget));
     $("btn-xlsx-inf-2").addEventListener("click", (e) => excelInforme(e.currentTarget));
     $("btn-ver").addEventListener("click", () => setVista("pres"));
+    const ancho = (on) => {
+      $("vista-graficos").classList.toggle("deck-ancho", on);
+      $("btn-ancho").setAttribute("aria-pressed", on ? "true" : "false");
+      $("btn-ancho").textContent = on ? "Panel angosto" : "Panel ancho";
+      savePref("valtin.deckAncho", on ? "1" : "0");
+    };
+    ancho(loadPref("valtin.deckAncho") !== "0");
+    $("btn-ancho").addEventListener("click", () => { ancho($("btn-ancho").getAttribute("aria-pressed") !== "true"); renderDeck(); });
     $("btn-ver-inf").addEventListener("click", () => setVista("inf"));
     document.querySelectorAll(".vista").forEach((b) => b.addEventListener("click", () => setVista(b.dataset.vista)));
     document.querySelectorAll(".doc-switch button").forEach((b) => b.addEventListener("click", () => setDoc(b.dataset.doc)));

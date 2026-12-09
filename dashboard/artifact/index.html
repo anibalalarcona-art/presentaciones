@@ -117,6 +117,16 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .slide{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px;cursor:default}
 .slide.activa{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
 .slide.sel{background:var(--soft)}
+/* panel ancho: vista previa a la izquierda, edición a la derecha */
+.layout.deck-ancho{grid-template-columns:170px minmax(340px,1fr) minmax(600px,1.5fr)}
+.slides{container-type:inline-size}
+.slide-body{display:flex;flex-direction:column;gap:8px}
+.slide-edit{display:flex;flex-direction:column;gap:8px;min-width:0}
+.slide-prev{min-width:0}
+@container (min-width:600px){
+  .slide-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:12px}
+  .slide-prev{position:sticky;top:0}
+}
 .slide-head .sel{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .slide-head .sel input{width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
 .slide-head .grupo-tag{color:var(--muted)}
@@ -258,7 +268,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--red);color:#fff}
 @media (max-width:1280px){.layout{grid-template-columns:170px minmax(0,1fr) 380px}}
-@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.tabs{position:static;flex-direction:row;flex-wrap:wrap}.tab{width:auto}.tabs-new{border-top:0;margin-top:0;padding-top:0}.deck{position:static;max-height:none}}
+@media (max-width:1280px){.layout.deck-ancho{grid-template-columns:150px minmax(300px,1fr) minmax(520px,1.4fr)}}
+@media (max-width:1100px){.layout,.layout.deck-ancho{grid-template-columns:minmax(0,1fr)}#btn-ancho{display:none}.tabs{position:static;flex-direction:row;flex-wrap:wrap}.tab{width:auto}.tabs-new{border-top:0;margin-top:0;padding-top:0}.deck{position:static;max-height:none}}
 @media (max-width:600px){.topbar{position:static}.layout,.topbar,.preview-page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}.chart-box,.card.wide .chart-box{height:280px}.vtable{font-size:12px}.card-head{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -311,6 +322,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div class="deck-head">
       <h2>Presentación</h2>
       <span id="deck-count" class="muted"></span>
+      <button id="btn-ancho" class="btn ghost small" type="button" aria-pressed="true" title="Ensancha el panel: cada lámina con su vista previa a la izquierda y la edición a la derecha">Panel angosto</button>
       <button id="btn-ver" class="btn ghost small" type="button">Vista previa</button>
     </div>
     <label class="field">
