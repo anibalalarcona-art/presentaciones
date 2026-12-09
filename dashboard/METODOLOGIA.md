@@ -290,7 +290,9 @@ Réplica de la 3ª página del informe original (layout "Texto + img"):
   **Sección**:
   - el gráfico va en el lugar de la foto (hasta 2, uno bajo el otro);
   - sus figuras se numeran después de las de inflación.
-- Si el texto no cabe en la columna, aparece un aviso.
+- Si el texto no cabe en la columna, la letra y el espacio entre párrafos se
+  achican lo justo (ver "Texto que no cabe en su recuadro"); sólo si ni al
+  80% cabe aparece un aviso.
 - Fondo de la vista previa: `fondo_6.png` (`render_fondos.py`).
 
 ### Párrafos propuestos
@@ -350,6 +352,18 @@ Cómo se arma cada texto:
   tarjeta (mismo radio) y el ícono se dibujan en la lámina. Si no cabe ningún
   párrafo más, la página queda como antes. Nov-2026: el párrafo de forwards
   queda en la página 2 (Fig 3 al 57% de su alto) y el informe en 3 páginas.
+- **Texto que no cabe en su recuadro** (resumen de la página 1 y columna de
+  Política Monetaria; `ajustarTexto` en `app.js`): primero el resumen se
+  alarga hacia abajo sobre el espacio libre, hasta 150.000 EMU antes de las
+  figuras; si aún no cabe (o en la columna de Política Monetaria, que no
+  tiene espacio libre), la letra y el espacio antes de cada párrafo se
+  achican en pasos de 2% hasta que quepa (mínimo 80%). La vista previa y el
+  PowerPoint usan la misma caja y escala (`caja_resumen`, `escala_resumen`,
+  `escala_texto`): en el .pptx van como tamaño de letra (`sz`) y `spcBef`
+  explícitos. Antes, el texto sobrante quedaba oculto y la vista previa
+  marcaba el recuadro con una línea roja. Nov-2026: el resumen (5 viñetas) se
+  alarga a 2.114.277 EMU con letra normal, y Política Monetaria queda al 86%
+  (8,2 pt).
 - **Vista previa en celular**: las páginas (720 px) y láminas (960 px) se
   agrandan con `zoom` (texto nítido en Safari) y se achican con
   `transform: scale`, así el texto se acomoda como en el diseño y no a ~6 px,

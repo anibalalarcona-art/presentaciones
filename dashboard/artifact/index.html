@@ -205,8 +205,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .pg-t{position:absolute;overflow:hidden}
 .pg-title{display:flex;align-items:center;color:#06269b;font-size:18.67px;line-height:1.1;padding:0 9.6px}
 .pg-title b{font-weight:700;white-space:pre}
-.inf-txt{font:400 12.667px/1.09 Inter,Arial,Helvetica,sans-serif;color:#17191c}
-.inf-txt p{margin:10px 0 0;text-align:justify;hyphens:none}
+.inf-txt{font:400 calc(12.667px * var(--k, 1))/1.09 Inter,Arial,Helvetica,sans-serif;color:#17191c}
+.inf-txt p{margin:calc(10px * var(--k, 1)) 0 0;text-align:justify;hyphens:none}
 .inf-txt p:first-child{margin-top:0}
 .inf-txt .vin{color:#0d2564;margin-right:2px;font-weight:700}
 .pg .inf-txt{position:absolute;padding:4.8px 9.6px;overflow:hidden}

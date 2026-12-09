@@ -992,8 +992,13 @@
         shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="quarter" idx="13"/>', I.A.titulo,
           [`<a:p><a:pPr marL="0" indent="0"><a:buNone/></a:pPr>${tituloRuns(I.titulo.sz_A)}</a:p>`], '<a:bodyPr wrap="none"/>'));
         if ((pg.resumen || []).length) {
-          const ppr = '<a:pPr algn="just"><a:buClr><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:buClr></a:pPr>';
-          shapes.push(cuadroTexto(id++, '<p:ph type="body" idx="19"/>', I.A.resumen, pg.resumen.map((m) => parrafoXml(m, ppr))));
+          // caja y escala calculadas en la paginación (app.js, ajustarTexto): el resumen se alarga
+          // sobre el espacio libre y, si aún no cabe, la letra y el espacio antes se achican
+          const k = pg.escala_resumen || 1;
+          const spc = k < 1 ? `<a:spcBef><a:spcPts val="${Math.round(I.texto.espacio_antes * k)}"/></a:spcBef>` : "";
+          const ppr = `<a:pPr algn="just">${spc}<a:buClr><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:buClr></a:pPr>`;
+          shapes.push(cuadroTexto(id++, '<p:ph type="body" idx="19"/>', pg.caja_resumen || I.A.resumen,
+            pg.resumen.map((m) => parrafoXml(m, ppr, k < 1 ? Math.round(sz * k) : null))));
         }
       } else if (pg.tipo === "PM") {
         // "Política Monetaria": como la 3ª página del informe original (título del layout
@@ -1008,8 +1013,10 @@
       }
       if ((pg.texto || []).length) {
         if (pg.tipo === "PM") {  // columna izquierda: 9,5 pt (del layout), justificado, como el original
+          const k = pg.escala_texto || 1;  // letra achicada si el texto no cabe en la columna (ajustarTexto)
+          const ppr = k < 1 ? `<a:pPr algn="just"><a:spcBef><a:spcPts val="${Math.round(I.texto.espacio_antes * k)}"/></a:spcBef></a:pPr>` : '<a:pPr algn="just"/>';
           shapes.push(cuadroTexto(id++, '<p:ph type="body" sz="half" idx="2"/>', pg.caja_texto,
-            pg.texto.map((m) => parrafoXml(m, '<a:pPr algn="just"/>'))));
+            pg.texto.map((m) => parrafoXml(m, ppr, k < 1 ? Math.round(sz * k) : null))));
         } else {
           const ph = { A: '<p:ph type="body" sz="quarter" idx="17"/>', B: '<p:ph type="body" idx="15"/>', C: '<p:ph type="body" idx="13"/>' }[pg.tipo];
           const ppr = '<a:pPr marL="0" indent="0" algn="just"><a:buNone/></a:pPr>';

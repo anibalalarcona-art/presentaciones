@@ -1381,14 +1381,33 @@
     return p;
   }
   const EMU_PX = 9525;
-  function altoTexto(parrafos, anchoEmu, vinetas) {
+  function altoTexto(parrafos, anchoEmu, vinetas, escala) {
     if (!state.med) { state.med = el("div", { class: "inf-txt inf-med", "aria-hidden": "true" }); document.body.append(state.med); }
     const m = state.med;
     m.style.width = `${(anchoEmu - 2 * 91440) / EMU_PX}px`;
+    m.style.setProperty("--k", String(escala || 1));
     m.replaceChildren(...parrafos.map((x) => parrafoHtml(x, vinetas)));
     return m.scrollHeight * EMU_PX;
   }
-  const cabeTexto = (parrafos, caja, vinetas) => altoTexto(parrafos, caja[2], vinetas) <= (caja[3] - 2 * 45720) * 0.97;
+  const cabeTexto = (parrafos, caja, vinetas, escala) => altoTexto(parrafos, caja[2], vinetas, escala) <= (caja[3] - 2 * 45720) * 0.97;
+
+  /** Texto que debe caber en un recuadro fijo (resumen de la página 1, columna de Política Monetaria):
+   *  primero se alarga el recuadro hasta `altoMax` (si hay espacio libre debajo) y, si aún no cabe,
+   *  se achica la letra y el espacio entre párrafos (hasta 80%). La vista previa y el PowerPoint
+   *  usan la misma caja y escala, así el texto nunca queda cortado. */
+  const ESCALA_MIN = 0.8;
+  function ajustarTexto(parrafos, caja, vinetas, altoMax) {
+    if (cabeTexto(parrafos, caja, vinetas)) return { caja, escala: 1, cabe: true };
+    const c = altoMax && altoMax > caja[3] ? [caja[0], caja[1], caja[2], altoMax] : caja;
+    if (c !== caja && cabeTexto(parrafos, c, vinetas)) {
+      const justo = Math.ceil(altoTexto(parrafos, caja[2], vinetas) / 0.97) + 2 * 45720 + 1;
+      return { caja: [caja[0], caja[1], caja[2], Math.min(altoMax, Math.max(caja[3], justo))], escala: 1, cabe: true };
+    }
+    for (let k = 98; k >= ESCALA_MIN * 100; k -= 2) {
+      if (cabeTexto(parrafos, c, vinetas, k / 100)) return { caja: c, escala: k / 100, cabe: true };
+    }
+    return { caja: c, escala: ESCALA_MIN, cabe: false };
+  }
 
   /** Página B cuyo texto no cabe en la columna izquierda: la columna se alarga hacia abajo (mismo ancho)
    *  con los párrafos siguientes que quepan, y la tarjeta azul, el ícono ▶ y la figura de abajo bajan
@@ -1430,6 +1449,14 @@
     const avisos = [];
     const obj = (it, caja, tarjeta) => ({ spec: it.spec, caja, tarjeta: !!tarjeta, rotulo: it.rotulo });
     const A = { tipo: "A", resumen: r.resumen, texto: [], objetos: [] };
+    if (r.resumen.length) {
+      // el resumen puede bajar hasta 150.000 EMU sobre las figuras (o el texto) de la página 1
+      const aj = ajustarTexto(r.resumen, I.A.resumen, true, I.A.objetos[0][1] - 150000 - I.A.resumen[1]);
+      A.caja_resumen = aj.caja;
+      A.escala_resumen = aj.escala;
+      A.resumen_cabe = aj.cabe;
+      if (!aj.cabe) avisos.push("El resumen no cabe en su recuadro de la página 1 ni con letra más chica: acorta o quita alguna viñeta.");
+    }
     if (objetos.length >= 2) A.objetos = [obj(objetos[0], I.A.objetos[0]), obj(objetos[1], I.A.objetos[1])];
     else if (objetos.length === 1) A.objetos = [obj(objetos[0], I.A.objeto_ancho)];
     A.caja_texto = objetos.length ? I.A.texto : I.A.texto_sin_objetos;
@@ -1467,9 +1494,13 @@
         imagen: n ? null : "politica_monetaria" };
       paginas.push(pm);
       if (objPM.length > 2) avisos.push("La página de Política Monetaria admite hasta 2 gráficos: los demás no se incluyen.");
-      if (pm.texto.length && !cabeTexto(pm.texto, pm.caja_texto)) avisos.push("El texto de Política Monetaria no cabe en su columna: acórtalo o quita algún párrafo.");
+      if (pm.texto.length) {
+        const aj = ajustarTexto(pm.texto, pm.caja_texto, false);
+        pm.escala_texto = aj.escala;
+        pm.texto_cabe = aj.cabe;
+        if (!aj.cabe) avisos.push("El texto de Política Monetaria no cabe en su columna ni con letra más chica: acórtalo o quita algún párrafo.");
+      }
     }
-    if (r.resumen.length && !cabeTexto(r.resumen, I.A.resumen, true)) avisos.push("El resumen no cabe en su recuadro de la página 1: acorta o quita alguna viñeta.");
     for (const pg of paginas) {
       if (pg.tipo !== "PM" && pg.texto.length === 1 && !cabeTexto(pg.texto, pg.caja_texto)) avisos.push("Hay un párrafo más largo que el espacio de su página: conviene dividirlo.");
     }
@@ -1538,12 +1569,16 @@
       pgEl.append(el("div", { class: "pg-img", style: `${posi(c)};position:absolute;overflow:hidden` }, img));
     }
     if (pg.tipo === "A" && pg.resumen.length) {
-      const caja = I.A.resumen;
-      const d = el("div", { class: "inf-txt", style: posi(caja) }, pg.resumen.map((x) => parrafoHtml(x, true)));
+      const caja = pg.caja_resumen || I.A.resumen;
+      const d = el("div", { class: "inf-txt", style: `${posi(caja)};--k:${pg.escala_resumen || 1}` }, pg.resumen.map((x) => parrafoHtml(x, true)));
       pgEl.append(d);
-      if (!cabeTexto(pg.resumen, caja, true)) d.append(el("div", { class: "pg-over", title: "El resumen no cabe" }));
+      if (pg.resumen_cabe === false) d.append(el("div", { class: "pg-over", title: "El resumen no cabe" }));
     }
-    if (pg.texto.length) pgEl.append(el("div", { class: "inf-txt", style: posi(pg.caja_texto) }, pg.texto.map((x) => parrafoHtml(x))));
+    if (pg.texto.length) {
+      const d = el("div", { class: "inf-txt", style: `${posi(pg.caja_texto)};--k:${pg.escala_texto || 1}` }, pg.texto.map((x) => parrafoHtml(x)));
+      pgEl.append(d);
+      if (pg.texto_cabe === false) d.append(el("div", { class: "pg-over", title: "El texto no cabe" }));
+    }
     for (const o of pg.objetos) {
       if (o.spec.kind === "table") {
         const box = el("div", { class: "pg-table", style: posi(o.caja) });
