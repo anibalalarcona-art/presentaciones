@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-09T12:14:55",
+ "actualizado": "2026-12-09T12:21:42",
  "datos": {
   "CHL": [
    {
@@ -27,6 +27,19 @@
     "tabla": "Table 1. Chile: Selected Social and Economic Indicators",
     "tipo": "LCF",
     "url": "https://www.imf.org/-/media/files/publications/cr/2025/english/1chlea2025003-source-pdf.pdf"
+   },
+   {
+    "doc": "Actualización del WEO de enero 2026",
+    "etiqueta": "WEO ene-26, igual a oct-25",
+    "fecha": "2026-01-19",
+    "informe": "La actualización de enero no publica cifras de Chile (sólo Brasil y México en la región); según EFE (14-abr-26) el FMI mantuvo en enero su proyección de octubre 2025, por lo que rigen las cifras del WEO oct-25.",
+    "pib": {
+     "2026": 2.0,
+     "2027": 2.278
+    },
+    "tabla": "WEO oct-25 (API del FMI, WEO_2025_OCT_VINTAGE)",
+    "tipo": "WEO",
+    "url": "https://www.infobae.com/america/agencias/2026/04/14/el-fmi-eleva-del-2-al-24-su-prevision-de-crecimiento-del-pib-de-chile-en-2026/"
    },
    {
     "doc": "Artículo IV 2026",

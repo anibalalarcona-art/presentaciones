@@ -145,13 +145,18 @@ publicado):
     | WEO abr-25 | abr-25 | 2,258 | 2,258 |
     | Revisión LCF (informe del staff jul-25) | ago-25 | 2,3 | — |
     | WEO oct-25 | oct-25 | 2,278 | 2,278 |
+    | Actualización WEO ene-26 | ene-26 | 2,278 (sin cambios) | — |
     | WEO abr-26 | abr-26 | 2,572 | 2,572 |
     | Artículo IV 2026 (CR 26/169) | jul-26 | 2,6 | 2,6 |
     | Nueva LCF (informe del staff jul-26) | ago-26 | 2,8 | — |
     | WEO oct-26 | oct-26 | 2,611 | 2,6 |
 
-    Entre ene-26 y mar-26 el FMI no publicó proyecciones para Chile: mar-26
-    queda sin barra. El resumen en Markdown que el sitio del FMI ofrece para el
+    La actualización de enero 2026 no publica cifras de Chile (en la región
+    sólo Brasil y México), y entre oct-25 y abr-26 el FMI no publicó otro
+    informe sobre Chile. Según EFE (Infobae, 14-abr-26), el FMI "mantuvo esa
+    cifra en su última estimación del pasado enero": en mar-26 va el WEO de
+    oct-25 (2,278) con la nota "WEO ene-26, igual a oct-25"
+    (`fmi_documentos`, campo `etiqueta`). El resumen en Markdown que el sitio del FMI ofrece para el
     informe de la LCF de ago-25 dice 2,2 para 2027, pero ese número es el
     supuesto del Ministerio de Hacienda (IFP de julio) citado en el suplemento;
     la tabla 1 del staff dice 2,3. Por eso se leen siempre los PDF.

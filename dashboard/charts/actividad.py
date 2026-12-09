@@ -73,7 +73,7 @@ def _fmi(ano, man):
         v = doc["pib"].get(str(ano))
         if v is not None:
             f = d(doc["fecha"])
-            cand.append({"valor": v, "fecha": f, "tipo": doc["tipo"], "doc": f"{doc['tipo']} {mes_label(f)}"})
+            cand.append({"valor": v, "fecha": f, "tipo": doc["tipo"], "doc": doc.get("etiqueta") or f"{doc['tipo']} {mes_label(f)}"})
     oficiales = {_fin_trim(c["fecha"]) for c in cand}
     for m, v in man.items():  # planilla: sólo trimestres sin informe oficial
         if v.get("FMI") is not None and _fin_trim(m) not in oficiales:
