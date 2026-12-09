@@ -20,6 +20,8 @@
     vista: "graficos",                       // graficos | pres | inf
     doc: loadPref("valtin.doc") || "pres",   // documento en el panel derecho: pres | inf
     infCharts: [],                           // Chart.js de la vista previa del informe
+    sel: new Set(),                          // láminas marcadas para agrupar (no se guarda)
+    ultimaSel: null,                         // índice de la última casilla tocada (Mayús + clic)
   };
 
   const nf = (dec) => new Intl.NumberFormat("es-CL", { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -648,23 +650,87 @@
     renderDeck();
   }
 
-  function repack() {
-    const d = state.deck;
-    const old = d.slides;
+  /** Reparte los gráficos de `old` (en orden) en láminas de `n`; las tablas van solas.
+   *  Cada lámina nueva conserva título, subtítulo, mensaje y fuente de la lámina de donde
+   *  viene su primer gráfico. */
+  function empacar(old, n) {
     const slides = [];
     for (const it of old.flatMap((s) => s.items)) {
       const last = slides[slides.length - 1];
-      if (last && cabe(last, it.chart_id)) last.items.push(it);
-      else slides.push(newSlide([it], isTable(it.chart_id) ? 1 : d.per_slide));
+      if (last && last.items.length < n && cabe(last, it.chart_id)) last.items.push(it);
+      else slides.push(newSlide([it], isTable(it.chart_id) ? 1 : n));
     }
     slides.forEach((s) => {
       const prev = old.find((o) => o.items[0] === s.items[0]);
-      if (prev) Object.assign(s, { title: prev.title, subtitle: prev.subtitle, key_message: prev.key_message, source: prev.source });
+      if (prev) Object.assign(s, { title: prev.title, subtitle: prev.subtitle, key_message: prev.key_message, source: prev.source, nota: prev.nota || "" });
     });
-    d.slides = slides;
-    d.activa = Math.max(0, slides.length - 1);
+    return slides;
+  }
+
+  /** Agrupa de a n sólo las láminas seleccionadas: sus gráficos, en orden, quedan donde
+   *  estaba la primera seleccionada; el resto de la presentación no cambia. */
+  function agruparSeleccion(n) {
+    const d = state.deck;
+    const idx = d.slides.map((s, i) => (state.sel.has(s) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) return;
+    const elegidas = idx.map((i) => d.slides[i]);
+    const nuevas = empacar(elegidas, n);
+    const pos = idx[0];
+    d.slides = d.slides.filter((s) => !state.sel.has(s));
+    d.slides.splice(pos, 0, ...nuevas);
+    state.sel = new Set(nuevas);
+    d.activa = pos;
     saveDeck();
     renderDeck();
+    toast(`${nuevas.length} lámina(s) de ${n} gráfico${n > 1 ? "s" : ""}`);
+  }
+
+  /** Reorganiza toda la presentación con "Gráficos por lámina nueva", sin tocar las
+   *  láminas que vienen de una sección agrupada (botón "Agregar sección completa"). */
+  function repack() {
+    const d = state.deck;
+    const n = d.per_slide || 2;
+    const out = [];
+    let tramo = [];
+    const cerrar = () => { if (tramo.length) out.push(...empacar(tramo, n)); tramo = []; };
+    for (const s of d.slides) {
+      if (s.grupo) { cerrar(); out.push(s); } else tramo.push(s);
+    }
+    cerrar();
+    d.slides = out;
+    state.sel = new Set();
+    d.activa = Math.max(0, Math.min(d.activa, out.length - 1));
+    saveDeck();
+    renderDeck();
+  }
+
+  /** Barra de selección: agrupar de a 1-4 las láminas marcadas. */
+  function renderSelBar() {
+    const d = state.deck;
+    state.sel = new Set(d.slides.filter((s) => state.sel.has(s)));
+    const k = state.sel.size;
+    const sueltas = d.slides.filter((s) => !s.grupo);
+    const bar = $("sel-bar");
+    bar.hidden = d.slides.length < 2;
+    if (bar.hidden) return;
+    const nGraf = d.slides.filter((s) => state.sel.has(s)).reduce((a, s) => a + s.items.length, 0);
+    bar.replaceChildren(
+      el("div", { class: "row" }, [
+        el("b", { text: k ? `${k} lámina(s) seleccionada(s) · ${nGraf} gráfico(s)` : "Marca las láminas que quieres agrupar" }),
+        el("span", { class: "muted", text: k ? "" : "(Mayús + clic marca un rango)" }),
+      ]),
+      el("div", { class: "row" }, k ? [
+        el("span", { class: "seg-label", text: "Agrupar de a" }),
+        segmented(0, (n) => agruparSeleccion(n), "Gráficos por lámina para las seleccionadas"),
+        el("button", { class: "btn ghost small", type: "button", text: "Quitar selección", onclick: () => { state.sel = new Set(); renderDeck(); } }),
+      ] : [
+        sueltas.length && sueltas.length < d.slides.length ? el("button", {
+          class: "btn ghost small", type: "button", text: `Marcar las sueltas (${sueltas.length})`,
+          title: "Las láminas que no vienen de una sección agrupada", onclick: () => { state.sel = new Set(sueltas); renderDeck(); },
+        }) : null,
+        el("button", { class: "btn ghost small", type: "button", text: "Marcar todas", onclick: () => { state.sel = new Set(d.slides); renderDeck(); } }),
+      ].filter(Boolean)),
+    );
   }
 
   function move(arr, i, delta) {
@@ -898,6 +964,7 @@
     $("deck-empty").hidden = d.slides.length > 0;
     $("btn-ver").disabled = !d.slides.length;
     $("n-pres").textContent = d.slides.length ? `(${d.slides.length})` : "";
+    renderSelBar();
     const name = (id) => (def(id) || { nombre: id }).nombre;
 
     $("slides").replaceChildren(...d.slides.map((s, si) => {
@@ -933,9 +1000,22 @@
           ...fields,
         ]);
       });
-      const node = el("div", { class: "slide" + (activa ? " activa" : "") }, [
+      const node = el("div", { class: "slide" + (activa ? " activa" : "") + (state.sel.has(s) ? " sel" : "") }, [
         el("div", { class: "slide-head" }, [
-          el("span", {}, [el("b", { text: `Lámina ${si + 1}` }), activa ? el("span", { class: "activa-tag", text: " · activa" }) : null]),
+          el("label", { class: "sel" }, [
+            el("input", { type: "checkbox", checked: state.sel.has(s), "aria-label": `Seleccionar lámina ${si + 1}`, onclick: (e) => {
+              e.stopPropagation();
+              const marcar = e.target.checked;
+              if (e.shiftKey && state.ultimaSel != null && state.ultimaSel < d.slides.length) {
+                const [a, b] = [Math.min(state.ultimaSel, si), Math.max(state.ultimaSel, si)];
+                for (let i = a; i <= b; i++) marcar ? state.sel.add(d.slides[i]) : state.sel.delete(d.slides[i]);
+              } else if (marcar) state.sel.add(s); else state.sel.delete(s);
+              state.ultimaSel = si;
+              renderDeck();
+            } }),
+            el("b", { text: `Lámina ${si + 1}` }), activa ? el("span", { class: "activa-tag", text: " · activa" }) : null,
+            s.grupo ? el("span", { class: "grupo-tag", text: " · sección", title: "Viene de una sección agrupada" }) : null,
+          ]),
           el("span", { class: "row" }, [el("span", { class: "seg-label", text: "Gráficos" }), segmented(capDe(s), (n) => setCap(si, n), `Gráficos en la lámina ${si + 1}`)]),
           tools,
         ]),
@@ -950,7 +1030,7 @@
         ]),
       ]);
       node.addEventListener("click", (e) => {
-        if (d.activa === si || e.target.closest("input,button,select,summary")) return;
+        if (d.activa === si || e.target.closest("input,button,select,summary,label")) return;
         d.activa = si;
         saveDeck();
         document.querySelectorAll(".slide").forEach((x, i) => {

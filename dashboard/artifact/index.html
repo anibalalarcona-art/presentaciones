@@ -116,6 +116,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .slides{display:flex;flex-direction:column;gap:12px}
 .slide{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--slide);display:flex;flex-direction:column;gap:8px;cursor:default}
 .slide.activa{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.slide.sel{background:var(--soft)}
+.slide-head .sel{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.slide-head .sel input{width:18px;height:18px;margin:0;accent-color:var(--blue);cursor:pointer}
+.slide-head .grupo-tag{color:var(--muted)}
+.sel-bar{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:12.5px}
+.sel-bar b{color:var(--ink)}
 .slide-head{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .slide-head b{color:var(--ink)}
 .slide-head .activa-tag{color:var(--blue);font-weight:600}
@@ -314,8 +320,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div class="row">
       <span class="seg-label">Gráficos por lámina nueva</span>
       <div id="per-slide" class="seg" role="group" aria-label="Gráficos por lámina nueva"></div>
-      <button id="btn-repack" class="btn ghost small" type="button" title="Reparte todos los gráficos con esa cantidad por lámina">Reorganizar</button>
+      <button id="btn-repack" class="btn ghost small" type="button" title="Reparte con esa cantidad por lámina los gráficos de las láminas sueltas; las secciones agrupadas no cambian">Reorganizar</button>
     </div>
+    <div id="sel-bar" class="sel-bar" role="region" aria-label="Agrupar láminas seleccionadas" hidden></div>
 
     <div id="slides" class="slides"></div>
     <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>Agregar</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>

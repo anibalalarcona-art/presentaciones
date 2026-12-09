@@ -762,6 +762,20 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
 - **Agregar otra sección**: una entrada en `SECCIONES` con sus cajas (EMU) y
   correr el export.
 
+### Agrupar láminas en el panel de la presentación (`app.js`)
+
+- Cada lámina tiene una casilla; Mayús + clic marca un rango. Las láminas que
+  vienen de una sección agrupada llevan la etiqueta "sección".
+- **Marcar las sueltas**: marca de una vez las láminas que no vienen de una
+  sección (las agregadas con "Agregar" o "+ Nueva lámina").
+- **Agrupar de a 1-6**: reparte, en orden, los gráficos de las láminas
+  marcadas en láminas de esa cantidad, en el lugar de la primera marcada; el
+  resto de la presentación no cambia. Las tablas van solas. Cada lámina nueva
+  conserva título, subtítulo, mensaje y fuente de la lámina de su primer
+  gráfico. La selección queda en las láminas nuevas, para probar otra cantidad.
+- **Reorganizar** (con "Gráficos por lámina nueva"): reparte sólo las láminas
+  sueltas; las secciones agrupadas quedan como están.
+
 ## Agregar un gráfico nuevo
 
 1. Agregar el gráfico de referencia a `referencias/` (el .pptx con su formato)
