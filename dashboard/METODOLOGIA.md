@@ -514,6 +514,29 @@ Gráficos:
     mediados de noviembre; el NEER diario lo refleja. Al 9-dic el BIS
     mensual llega a oct-26 y el diario al 1-dic. Si el diario no está, se
     vuelve al método bilateral.
+  - **Backtest** (9-dic-2026, contra el TCR que el BIS publicó después):
+    - Octubre 2026: la estimación del Excel de las láminas del 13-nov
+      (TCR de septiembre × tipo de cambio contra el dólar de fin de mes,
+      hoja "TCN") erró 1,1% en promedio; con el NEER diario, 0,3%. Los
+      mayores errores del Excel: Reino Unido −1,9%, Dinamarca +1,9%,
+      Noruega +1,5%, Suecia +1,4%, Japón +1,3%, Europa −1,3%; con el NEER
+      ninguno pasa de 0,5% salvo Argentina (+1,7%).
+    - Nov-25 a oct-26 (12 meses, cada mes estimado desde el anterior
+      publicado): error absoluto medio de 1,49% con el tipo de cambio
+      bilateral de fin de mes y 0,45% con el NEER diario. Por país, el NEER
+      queda entre 0,16% (Reino Unido) y 0,52% (Suecia); la excepción es
+      Argentina (2,0% bilateral, 2,1% NEER), donde la inflación separa lo
+      nominal de lo real.
+  - **Excel anterior** (hojas "TCR", "TCR (ajustado)" y "TCN"): misma
+    inversión, mismos promedios (incluyen el mes estimado) y mismo orden.
+    Notas: la nota de las láminas decía "variación del Tipo de Cambio
+    nominal efectivo" pero la fórmula usaba el bilateral contra el dólar; la
+    fila de noviembre daba 0 al no tener la hoja "TCN" ese mes. Contra las
+    láminas del 13-nov (oct-26 estimado), el dashboard al 9-dic (nov-26
+    estimado) tiene promedios a ±0,6 puntos y el mismo orden (en 10 años,
+    Brasil y México se intercambian: estaban en 87,3 ambos). La brecha de
+    Chile contra el promedio de 5 años pasa de +6,8% a +6,6%; Brasil, de
+    −4,9% a +4,0% por la depreciación del real.
   - **Subtítulo**: "aumento indica depreciación, salvo Europa, Reino Unido
     y EE.UU." (en la web, el PowerPoint y el informe; la tarjeta web no
     muestra la nota de fuente). La nota de fuente dice cómo se estimó el
