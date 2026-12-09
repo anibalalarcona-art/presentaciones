@@ -451,7 +451,45 @@
         if (k && !seen.has(k)) { seen.add(k); out.push(sent.trim()); }
       }
     }
-    return out.filter((s) => !/^fuente/i.test(s)).concat(out.filter((s) => /^fuente/i.test(s))).join(" ");
+    const notas = out.filter((s) => !/^fuente/i.test(s));
+    return notas.concat(unirFuentes(out.filter((s) => /^fuente/i.test(s)))).join(" ");
+  }
+
+  /** "Fuente: INE, Bloomberg, al 7 de…" + "Fuente: Bloomberg, al 7 de…" -> "Fuente: INE y Bloomberg, al 7 de…".
+   *  Sólo junta las que tienen la misma fecha (o ninguna); los nombres se cortan
+   *  en comas, " y " o " e " fuera de paréntesis. */
+  function unirFuentes(frases) {
+    if (frases.length < 2) return frases;
+    const partir = (t) => {
+      const res = [];
+      let prof = 0, ini = 0;
+      for (let i = 0; i < t.length; i++) {
+        const c = t[i];
+        if (c === "(") prof++;
+        else if (c === ")") prof = Math.max(0, prof - 1);
+        else if (!prof) {
+          const m = /^(,\s*| y | e )/.exec(t.slice(i));
+          if (m) { res.push(t.slice(ini, i)); ini = i + m[0].length; i = ini - 1; }
+        }
+      }
+      res.push(t.slice(ini));
+      return res.map((x) => x.trim()).filter(Boolean);
+    };
+    const grupos = new Map();
+    for (const f of frases) {
+      const m = /^fuente(?:s)?:\s*(.+?)(?:,\s*(al \d.*?))?\.?$/i.exec(f);
+      if (!m) { grupos.set(f, null); continue; }
+      const fecha = m[2] || "";
+      if (!grupos.has("\u0000" + fecha)) grupos.set("\u0000" + fecha, { fecha, nombres: [] });
+      const g = grupos.get("\u0000" + fecha);
+      for (const n of partir(m[1])) if (!g.nombres.some((x) => x.toLowerCase() === n.toLowerCase())) g.nombres.push(n);
+    }
+    return Array.from(grupos, ([k, g]) => {
+      if (!g) return k;
+      const ns = g.nombres, ult = ns[ns.length - 1];
+      const lista = ns.length < 2 ? ns.join("") : `${ns.slice(0, -1).join(", ")} ${/^h?[ií](?![aeiouáéó])/i.test(ult) ? "e" : "y"} ${ult}`;
+      return `Fuente: ${lista}${g.fecha ? ", " + g.fecha : ""}.`;
+    });
   }
 
   function placeholder(id, ph, text, role) {
@@ -621,7 +659,8 @@
 
     // ancho: se ajusta al área de contenido y se centra
     let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
-    if (width > frameW || caja) {  // en una caja fija la tabla toma justo su ancho
+    const libre = !!(opts && opts.centrar);  // junto a gráficos: tamaño natural, sólo se achica si no cabe
+    if (width > frameW || (caja && !libre)) {  // en una caja fija la tabla toma justo su ancho
       const k = frameW / width;
       gridCols.forEach((g) => g.setAttribute("w", Math.floor(+g.getAttribute("w") * k)));
       width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
@@ -699,7 +738,6 @@
       const items = sdef.items || [];
       if (!items.length) throw new BuildError(`La lámina ${si + 1} no tiene gráficos.`);
       const tables = items.filter((s) => s.kind === "table");
-      if (tables.length && items.length > 1) throw new BuildError(`Lámina ${si + 1}: una tabla va sola en su lámina.`);
       if (items.length > 6) throw new BuildError(`La lámina ${si + 1} tiene más de 6 gráficos.`);
 
       const slideNo = si + 1;
@@ -717,13 +755,20 @@
       if (SINK) SINK.push(grupo);
       const top = STYLE.layout.frame.top + (subtitle ? STYLE.layout.subtitle_shift : 0);
       const fijas = Array.isArray(sdef.boxes) && sdef.boxes.length === items.length ? sdef.boxes : null;
-      if (tables.length) {
+      if (tables.length && items.length === 1) {
         const tf = tableFrame(tables[0], templates, shapeId++, top, fijas ? fijas[0] : null);
         shapes.push(tf);
         grupo.items.push({ tipo: "tabla", xml: tf, spec: tables[0] });
       } else {
+        // tablas junto a gráficos: cada una en su caja, a su tamaño natural y centrada a lo ancho
         (fijas || boxes(items.length, top)).forEach((box, k) => {
           const spec = items[k];
+          if (spec.kind === "table") {
+            const tf = tableFrame(spec, templates, shapeId++, top, box, { centrar: !fijas });
+            shapes.push(tf);
+            grupo.items.push({ tipo: "tabla", xml: tf, spec, box });
+            return;
+          }
           chartNo += 1;
           const rid = `rId${k + 2}`;
           rels.push([rid, REL.chart, `../charts/chart${chartNo}.xml`]);
@@ -1352,7 +1397,7 @@
       hoja.set(0, 0, g.titulo, sTitulo); hoja.alto(0, FILAS_TITULO[0]);
       if (g.fuente) hoja.set(1, 0, g.fuente, sFuente);
       const r0 = FILAS_TITULO.length;
-      const tabla = g.items.find((it) => it.tipo === "tabla");
+      const tabla = g.items.length === 1 && g.items[0].tipo === "tabla" ? g.items[0] : null;
       if (tabla) {
         const nf = escribirTabla(hoja, est, tabla.xml, r0, 0);
         const nc = kids(kid(parse(tabla.xml).documentElement.getElementsByTagNameNS(NS.a, "tbl")[0], NS.a, "tblGrid"), NS.a, "gridCol").length;
@@ -1375,6 +1420,11 @@
           hoja.anclas.push(`<xdr:absoluteAnchor><xdr:pos x="${x}" y="${y}"/><xdr:ext cx="${cx}" cy="${cy}"/>` +
             leyendaXml(pic, it.ley, id, (STYLE && STYLE.font) || "Arial", "xdr") + "<xdr:clientData/></xdr:absoluteAnchor>");
           id += 1 + 2 * it.ley.length;
+          return;
+        }
+        if (it.tipo === "tabla") {  // tabla junto a gráficos: sus celdas van con los datos
+          escribirTabla(hoja, est, it.xml, rDatos + 1, cDatos);
+          cDatos += kids(kid(parse(it.xml).documentElement.getElementsByTagNameNS(NS.a, "tbl")[0], NS.a, "tblGrid"), NS.a, "gridCol").length + 1;
           return;
         }
         const ancho = escribirDatos(hoja, est, it.spec, it.catFormat, rDatos + 1, cDatos);
@@ -1468,5 +1518,5 @@
 
   global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style) => { STYLE = style; return boxes(n, top); },
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
-    tablaXml: (spec, templates, top, caja) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja); } };
+    tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);

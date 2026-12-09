@@ -775,9 +775,17 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   Cerca del borde del panel, la lista se desplaza sola.
 - **Teclado**: con una ficha enfocada, las flechas la mueven (al pasar el
   primer o último lugar cambia de lámina) y Supr la quita.
-- **Reglas**: las tablas van solas en su lámina; una lámina admite hasta 6
-  gráficos. Si una lámina de sección cambia de gráficos, pierde la disposición
-  original y usa la automática.
+- **Reglas**: una lámina admite hasta 6 elementos (gráficos o tablas). Una
+  tabla se puede arrastrar junto a gráficos (p.ej. la tabla de forwards de
+  inflación mensual al lado del gráfico de forwards): ocupa su caja de la
+  disposición automática a su tamaño natural (sólo se achica si no cabe),
+  centrada a lo ancho y alineada arriba, igual en la vista previa y en el
+  PowerPoint; en el Excel sus celdas van junto a los datos de los gráficos.
+  Las fuentes de la lámina se combinan ("Fuente: INE, Bloomberg, al …" +
+  "Fuente: Bloomberg, al …" → "Fuente: INE y Bloomberg, al …"; sólo si tienen
+  la misma fecha). **Agregar** sigue poniendo una tabla sola en lámina nueva.
+  Si una lámina de sección cambia de gráficos, pierde la disposición original
+  y usa la automática.
 - **Textos**: el botón de cada lámina abre título, títulos y subtítulos de los
   gráficos, subtítulo de la lámina, mensaje clave y fuente.
 - **Agregar** sigue llenando la lámina activa (marcada en azul) hasta

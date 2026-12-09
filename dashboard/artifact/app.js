@@ -839,7 +839,7 @@
 
     const f = st.layout.frame;
     const top = f.top + (subtitle ? st.layout.subtitle_shift : 0);
-    const tabla = rs.items.find((x) => x.kind === "table");
+    const tabla = rs.items.length === 1 && rs.items[0].kind === "table" ? rs.items[0] : null;
     const defs = [];
     let tablaLista = false;
     if (tabla && tabla.template && state.bundle.templates.tables[tabla.template]) {
@@ -863,6 +863,13 @@
     } else if (rs.items.length) {
       (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st)).forEach((b, i) => {
         const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
+        if (rs.items[i].kind === "table") {  // tabla junto a gráficos: en su caja, como en el PowerPoint
+          try {
+            const t = tablaPlantilla(ValtinPptx.tablaXml(rs.items[i], state.bundle.templates, top, b, { centrar: !rs.boxes }), k);
+            sl.append(el("div", { class: "sl-tpl", style: `left:${px(t.x)};top:${px(t.y)};width:${px(t.cx)}` }, t.table));
+          } catch (e) { console.warn("tabla de plantilla", e); }
+          return;
+        }
         defs.push({ caja, clase: "sl-box", config: (dpr) => chartConfig(rs.items[i], { slide: true, dpr, anchoPx: caja[2] }) });
       });
     }
@@ -1123,7 +1130,6 @@
     }
     const hacia = d.slides[dst.si];
     if (hacia !== desde) {
-      if (tabla || hacia.items.some((x) => isTable(x.chart_id))) { toast("Las tablas van solas en su lámina: suéltala entre dos láminas.", true); return renderDeck(); }
       if (hacia.items.length >= MAX_POR_LAMINA) { toast(`Una lámina admite hasta ${MAX_POR_LAMINA} gráficos.`, true); return renderDeck(); }
     }
     let ii = Math.min(dst.ii, hacia.items.length);
@@ -1149,9 +1155,9 @@
       const ti = si + (delta < 0 ? -1 : 1);
       if (ti < 0 || ti >= slides.length) return;
       const [it] = s.items.splice(ii, 1);
-      if (isTable(it.chart_id) || slides[ti].items.some((x) => isTable(x.chart_id)) || slides[ti].items.length >= MAX_POR_LAMINA) {
+      if (slides[ti].items.length >= MAX_POR_LAMINA) {
         s.items.splice(ii, 0, it);
-        toast(isTable(it.chart_id) || slides[ti].items.some((x) => isTable(x.chart_id)) ? "Las tablas van solas en su lámina." : `Una lámina admite hasta ${MAX_POR_LAMINA} gráficos.`, true);
+        toast(`Una lámina admite hasta ${MAX_POR_LAMINA} gráficos.`, true);
         return;
       }
       if (delta < 0) slides[ti].items.push(it); else slides[ti].items.unshift(it);
