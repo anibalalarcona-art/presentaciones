@@ -449,20 +449,70 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", hor
         del_mes = muestra == "mes" and bool(b1.get("firmas"))
         if del_mes:
             b1, b0 = _mediana_mes(b1, ult), _mediana_mes(b0, previa) if b0 else b0
-        b1, fuera = _filtrar_analistas(b1, minimo)
-        b0, _ = _filtrar_analistas(b0, minimo)
         hz = _horizontes_disponibles(b1)
         if horizontes == "trimestrales":
             hz = [h for h in hz if str(h).upper().startswith("Q")]
+        elif horizontes == "proximo_ano":  # como el gráfico anterior: hasta fin del año siguiente
+            hz = [h for h in hz if _fin_trimestre(h).year <= d(ult).year + 1]
+        fines = {_fin_trimestre(h) for h in hz}
+        mostrados = lambda b: [i for i, h in enumerate(b["horizontes"]) if _fin_trimestre(h) in fines]
+        etiq = {_fin_trimestre(h): _horizonte(h) for h in hz}
+
+        def filtrar(b):
+            """Mediana con `minimo` analistas; si así la curva queda sin ningún punto en los
+            horizontes del gráfico, excepcionalmente con el mayor mínimo (hasta 2) que deje alguno.
+            Devuelve (bloque, mínimo usado, horizontes omitidos)."""
+            if not b:
+                return b, minimo, []
+            n, med = b.get("n") or [], b.get("mediana") or []
+            con_dato = [i for i in mostrados(b) if i < len(med) and med[i] is not None]
+            usar = minimo
+            for m in range(minimo, 1, -1):
+                usar = m
+                if any(i < len(n) and n[i] >= m for i in con_dato):
+                    break
+            b2, fuera = _filtrar_analistas(b, usar)
+            return b2, usar, [etiq[_fin_trimestre(h)] for h in fuera if _fin_trimestre(h) in fines]
+
+        b1, min1, fuera1 = filtrar(b1)
+        b0, min0, fuera0 = filtrar(b0)
+
+        def hay_dato(h):
+            f = _fin_trimestre(h)
+            for b in (b0, b1):
+                if not b:
+                    continue
+                for i, hb in enumerate(b["horizontes"]):
+                    if _fin_trimestre(hb) == f and any(i < len(b.get(c) or []) and b[c][i] is not None
+                                                       for c in ("forward", "mediana")):
+                        return True
+            return False
+        while hz and not hay_dato(hz[-1]):  # horizontes finales sin ningún dato tras el filtro
+            hz = hz[:-1]
+        quedan = {_horizonte(h) for h in hz}
+        fuera1 = [h for h in fuera1 if h in quedan]
+        fuera0 = [h for h in fuera0 if h in quedan]
         et = "Bloomberg"
-        fuera = [_horizonte(h) for h in fuera if h in hz]
+        cual = "del mes" if del_mes else "con pronóstico vigente"
         notas = []
         if del_mes:
             notas.append("Mediana de los pronósticos hechos en el mes de cada fecha ("
                          + (f"{mes_label(d(previa))} y " if previa else "") + f"{mes_label(d(ult))}).")
-        if fuera:
-            notas.append(f"Sin mediana donde hay menos de {minimo} analistas "
-                         f"{'del mes' if del_mes else 'con pronóstico vigente'} ({', '.join(fuera)}).")
+        if min1 < minimo and min0 < minimo and min1 == min0:
+            notas.append(f"Excepcionalmente, ambas medianas con {min1} analistas {cual} (hay menos de {minimo}).")
+        else:
+            for txt, usado in (("actual", min1), ("de hace 1 mes", min0)):
+                if usado < minimo:
+                    notas.append(f"Excepcionalmente, la mediana {txt} con {usado} analistas {cual} (hay menos de {minimo}).")
+        sin = fuera1 + [h for h in fuera0 if h not in fuera1]
+        if sin:
+            solo0 = [h for h in fuera0 if h not in fuera1]
+            cuantos = f"menos de {min1} analistas" if min1 == min0 else "pocos analistas"
+            if not fuera1:
+                lista = f"en la de hace 1 mes: {', '.join(solo0)}"
+            else:
+                lista = ", ".join(fuera1) + (f"; y en la de hace 1 mes, {', '.join(solo0)}" if solo0 else "")
+            notas.append(f"Sin mediana donde hay {cuantos} {cual} ({lista}).")
         fuente_txt = " ".join(notas + ["Fuente: Bloomberg"])
 
     def fila(b, campo):
@@ -480,6 +530,9 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", hor
 
     nombres = ["Forward 1 mes", "Forward actual", f"{et} 1 mes", f"{et} actual"]
     vals = dict(zip(nombres, [fila(b0, "forward"), fila(b1, "forward"), fila(b0, "mediana"), fila(b1, "mediana")]))
+    while hz and all(v[len(hz)] is None for v in vals.values()):  # horizontes finales sin ningún dato
+        hz = hz[:-1]
+        vals = {k: v[:-1] for k, v in vals.items()}
     star = "*" if moneda in APRECIA else ""
     nota_1m = f" (1 mes: dato al {fecha_txt(previa)})" if previa else ""
     return {

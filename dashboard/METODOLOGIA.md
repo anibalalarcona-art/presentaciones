@@ -509,7 +509,15 @@ Gráficos:
     tabla "Firm" calza en los 240 horizontes de las exportaciones del 13-nov y
     4-dic. Parámetro "Mediana": por defecto "Como Bloomberg (3 o más)"; "Con
     5 analistas o más" la omite donde hay menos de 5 (lo dice la nota de
-    fuente). Ejemplo: la mediana 2029 de la corona noruega (8,71)
+    fuente, tanto para la curva actual como para la de hace 1 mes: "Sin
+    mediana donde hay menos de 3 analistas del mes (2029; y en la de hace 1
+    mes, 2030)"). **Excepción**: si con ese mínimo una de las dos curvas de
+    mediana queda sin ningún punto en el gráfico, se usa para esa curva el
+    mayor mínimo que deje alguno (hasta 2 analistas) y la nota lo dice
+    ("Excepcionalmente, la mediana de hace 1 mes con 2 analistas del mes").
+    Es el caso del peso argentino al 13-nov (2 corredoras con pronóstico de
+    noviembre). Los horizontes finales sin ningún dato después del filtro se
+    quitan del eje. Ejemplo: la mediana 2029 de la corona noruega (8,71)
     descansa en 3 corredoras, frente a 9 en 2028 y 18–21 en los trimestres;
   - parámetro "Pronósticos": "Sólo los del mes" (por defecto, para mantener
     la continuidad con las presentaciones anteriores) o "Todos los vigentes"
@@ -521,9 +529,10 @@ Gráficos:
     en 0,6% en promedio (máx. 4,3%); en 16 de 120 casos quedan menos de 5
     corredoras, que el mínimo de analistas omite. Verificada contra el
     recálculo de la hoja "Resumen": calza en los 240 horizontes;
-  - parámetro "Horizontes": "Trimestrales y anuales" (por defecto) o "Sólo
+  - parámetro "Horizontes": "Trimestrales y anuales" (por defecto), "Sólo
     trimestrales" (spot y los trimestres de la exportación; quita 2028,
-    2029…). Con la fuente pública del peso los horizontes ya son trimestrales.
+    2029…) o "Hasta fin del próximo año" (como el gráfico anterior: al 4-dic,
+    de mar-27 a dic-27). Con la fuente pública del peso los horizontes ya son trimestrales.
     El botón "Agregar sección completa" de Tipo de cambio (y las láminas de
     proyecciones de esa sección) envía sólo los trimestres; el gráfico suelto
     usa lo elegido en su selector;
@@ -535,8 +544,9 @@ Gráficos:
     "1 mes" (13-nov) reproducen las "actual" de la hoja "Resumen" del
     13-nov en 146 de 150 puntos (spot, mar-27, jun-27, sep-27 y dic-27; el
     dic-26 ya no es un horizonte futuro). Las 4 diferencias son el peso
-    argentino, cuya mediana del mes en el Excel salía de 1 o 2 analistas y
-    aquí queda en blanco; el forward 2027 del DXY, que el Excel mostraba
+    argentino, cuya mediana del mes en el Excel salía de 1 o 2 analistas
+    (ahora se muestra excepcionalmente con 2 en mar-27, jun-27 y sep-27; el
+    dic-27, de un solo analista, queda en blanco); el forward 2027 del DXY, que el Excel mostraba
     en 0, aquí no aparece porque Bloomberg no lo publica;
   - **auditoría de la hoja "Resumen"** del Excel anterior: (1) "actual" =
     último bloque pegado y "1 mes" = bloque anterior, sin mirar fechas;
