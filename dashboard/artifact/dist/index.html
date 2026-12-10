@@ -917,6 +917,30 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       }
     }
     if (spec.cat_type !== "date") return;
+    if (esDiario(spec) && doc.getElementsByTagNameNS(NS.c, "barChart").length && ax.localName === "catAx") {
+      // barras con datos diarios de días hábiles (Ormuz): en un eje de fechas cada barra ocuparía
+      // un día corrido y se adelgazarían por los fines de semana; queda el eje de categorías, en
+      // "mmm-aa", con un rótulo cada tantos datos como días hábiles tiene `paso` meses
+      const c = spec.categories, n = c.length;
+      const dias = (Date.parse(c[n - 1]) - Date.parse(c[0])) / 864e5 + 1;
+      const porMes = n / Math.max(1, dias / 30.44);
+      const salto = Math.max(1, Math.round(porMes * pasoMeses(spec, anchoPt)));
+      const nf = frag(doc, `<c:numFmt formatCode="${esc(FMT_MES)}" sourceLinked="0"/>`);
+      const old = kid(ax, NS.c, "numFmt");
+      if (old) ax.replaceChild(nf, old);
+      else ax.insertBefore(nf, ["majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx"].map((t) => kid(ax, NS.c, t)).find(Boolean));
+      for (const t of ["tickLblSkip", "tickMarkSkip"]) { const o = kid(ax, NS.c, t); if (o) o.remove(); }
+      // auto="0": eje de texto aunque las categorías sean fechas (con "1", PowerPoint lo vuelve de fechas)
+      const au = kid(ax, NS.c, "auto");
+      if (au) au.setAttribute("val", "0");
+      const antes = kid(ax, NS.c, "noMultiLvlLbl") || kid(ax, NS.c, "extLst");
+      ax.insertBefore(frag(doc, `<c:tickLblSkip val="${salto}"/>`), antes);
+      ax.insertBefore(frag(doc, `<c:tickMarkSkip val="${salto}"/>`), antes);
+      // un solo nivel de rótulos (sin esto LibreOffice los encima todos)
+      const ml = kid(ax, NS.c, "noMultiLvlLbl");
+      if (ml) ml.setAttribute("val", "1");
+      return;
+    }
     // fechas: eje de fechas en "mmm-aa" con un rótulo cada `paso` meses
     if (ax.localName === "catAx") {
       const da = el(doc, "c", "c:dateAx");
@@ -963,6 +987,44 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     const hueco = (anchoPt * 0.85) / Math.max(1, nCats * nRot);
     if (!nRot || hueco >= 2 * fontPt) return { sz: fontPt, vertical: false };
     return { sz: Math.max(7, Math.min(fontPt, Math.round(hueco * 0.75))), vertical: false };
+  }
+  /**
+   * Números de barras agrupadas (no apiladas) que van siempre: si dos vecinos de una misma
+   * categoría se tocan (barras angostas y valores parecidos), el de la barra más larga se
+   * aleja del eje lo justo para quedar a una línea del otro; el tamaño de letra no cambia.
+   * `sep`: distancia entre centros de barras vecinas como fracción del ancho de la categoría
+   * (PowerPoint: (1 − overlap) / (n + (n − 1)·(−overlap) + gapWidth)). Devuelve los empujes en
+   * las mismas unidades que anchoPt, por "nombre de serie|categoría".
+   */
+  function empujesBarras(spec, anchoPt, altoPt, fontPt, sep) {
+    const ser = spec.series.filter((x) => esBarra(x) && !vistaSerie(x).stacked);
+    const n = nCategorias(spec), out = {};
+    if (ser.length < 2 || !n) return out;
+    const dx = ((anchoPt * 0.85) / n) * sep;
+    const [lo, hi] = rangoEje(spec);
+    const k = ((altoPt || anchoPt * 0.6) * 0.6) / Math.max(1e-9, (hi - lo) * 1.15);
+    const dec = decsFmt(spec.number_format || "0.0"), hL = fontPt * 1.2;
+    const ancho = (v) => {
+      let em = 0;
+      for (const ch of (menosCero(v, dec) ? 0 : v).toFixed(dec)) em += ch === "." || ch === "," ? 0.278 : ch === "-" ? 0.333 : 0.556;
+      return em * fontPt;
+    };
+    for (let i = 0; i < n; i++) {
+      let prev = null;
+      for (const s of ser) {
+        const v = s.values[i];
+        if (v === null || v === undefined) { prev = null; continue; }
+        const cur = { v, p: Math.abs(v) * k, neg: v < 0, key: `${s.name}|${i}` };
+        if (prev && prev.neg === cur.neg && (ancho(prev.v) + ancho(v)) / 2 > dx - 1 && Math.abs(cur.p - prev.p) < hL) {
+          const [bajo, alto] = cur.p >= prev.p ? [prev, cur] : [cur, prev];
+          const d = bajo.p + hL - alto.p;
+          alto.p += d;
+          out[alto.key] = (out[alto.key] || 0) + d;
+        }
+        prev = cur;
+      }
+    }
+    return out;
   }
   /* Texto blanco o negro según el color de fondo (luminancia relativa). */
   function textoSobre(hexColor) {
@@ -1020,10 +1082,117 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
    *    que tenga detrás (o el color normal si cae sobre el fondo);
    *  - nunca "-0.0": esos puntos usan el formato "0.0;0.0" (sin signo).
    */
+  /** Pila de barras de la categoría i: [{lo, hi, color}] desde abajo, y sus extremos. */
+  function pilaBarras(spec, i) {
+    const segs = [];
+    let pos = 0, neg = 0;
+    for (const s of spec.series) {
+      if (!esBarra(s)) continue;
+      const v = s.values[i];
+      if (v === null || v === undefined || v === 0) continue;
+      if (v > 0) { segs.push({ lo: pos, hi: pos + v, color: vistaSerie(s).color }); pos += v; } else { segs.push({ lo: neg + v, hi: neg, color: vistaSerie(s).color }); neg += v; }
+    }
+    return { segs, arriba: pos, abajo: neg };
+  }
+  /**
+   * Rótulo del punto v de una línea sobre barras apiladas (categoría i).
+   * yPx(valor) da la posición vertical (crece hacia abajo); hL es el alto del rótulo, g la
+   * separación con el punto, dxCat el ancho de una categoría, wL el ancho del número y bwFrac
+   * el ancho de la barra como fracción de la categoría; todo en las mismas unidades.
+   * Prueba, en orden: encima, arriba a la derecha, arriba a la izquierda, debajo y abajo a cada
+   * lado, alejándose del punto de a un cuarto de línea (hasta una línea), y se queda con el
+   * primer lugar donde no lo cruza la línea y todo lo que tiene detrás es de un solo color
+   * (una barra o el fondo; el texto va blanco o negro según ese color). Si no hay ninguno, va
+   * encima, y si queda a caballo entre colores, sobre la pila. Devuelve {dy (desde la posición
+   * "encima"; negativo = sube), dx, color (hex o null = el del fondo)}.
+   */
+  function rotuloLinea(spec, i, v, yPx, hL, g, dxCat, wL, bwFrac, ocupados) {
+    const n = nCategorias(spec);
+    const y0 = yPx(v), hw = (wL || hL * 1.6) / 2, dc = dxCat || hw * 4, bw = dc * (bwFrac || 0.6);
+    const ln = spec.series.find((s) => !esBarra(s) && s.values[i] === v);
+    const tramos = [];
+    for (const k of [-1, 1]) {
+      const u = ln && i + k >= 0 && i + k < n ? ln.values[i + k] : null;
+      if (u !== null && u !== undefined) tramos.push([k * dc, yPx(u)]);
+    }
+    const cruza = (x1, x2, yt, yb) => tramos.some(([xe, ye]) => {
+      for (let t = 0; t <= 1.0001; t += 0.025) {
+        const x = xe * t, y = y0 + (ye - y0) * t;
+        if (x >= x1 - 1 && x <= x2 + 1 && y >= yt - 1 && y <= yb + 1) return true;
+      }
+      return false;
+    });
+    const colores = (x1, x2, top, bot) => {
+      const cs = new Set();
+      let cubre = 0;
+      for (const k of [-1, 0, 1]) {
+        if (i + k < 0 || i + k >= n) continue;
+        const ov = Math.min(x2, k * dc + bw / 2) - Math.max(x1, k * dc - bw / 2);
+        if (ov <= 0.5) continue;
+        cubre += ov;
+        const { segs, arriba, abajo } = pilaBarras(spec, i + k);
+        for (const sg of segs) {
+          const a = yPx(sg.hi), b = yPx(sg.lo);
+          if (Math.min(b, bot) - Math.max(a, top) > 0.5) cs.add(textoSobre(sg.color));
+        }
+        if (!segs.length || top < yPx(arriba) - 0.5 || bot > yPx(abajo) + 0.5) cs.add("fondo");
+      }
+      if (cubre < x2 - x1 - 0.5) cs.add("fondo");
+      return cs;
+    };
+    const color = (cs) => { const c = cs.size === 1 ? Array.from(cs)[0] : "fondo"; return c === "fondo" ? null : c; };
+    const lado = hw + g;
+    const cands = [[0, -1], [lado, -1], [-lado, -1], [0, 1], [lado, 1], [-lado, 1]];
+    // números ya puestos (de puntos anteriores), en coordenadas con x desde la categoría 0
+    const ocupa = (x1, x2, yt, yb) => (ocupados || []).some((o) => Math.min(x2 + i * dc, o.x2) - Math.max(x1 + i * dc, o.x1) > -1 && Math.min(yb, o.yb) - Math.max(yt, o.yt) > -1);
+    const caja = (dx, yt, yb) => ({ x1: i * dc + dx - hw, x2: i * dc + dx + hw, yt, yb });
+    for (const extra of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const [dx, sentido] of cands) {
+        const yt = sentido < 0 ? y0 - g - hL - extra * hL : y0 + g + extra * hL, yb = yt + hL;
+        if (cruza(dx - hw, dx + hw, yt, yb) || ocupa(dx - hw, dx + hw, yt, yb)) continue;
+        const cs = colores(dx - hw, dx + hw, yt, yb);
+        if (cs.size === 1) return { dy: yb - (y0 - g), dx, color: color(cs), caja: caja(dx, yt, yb) };
+      }
+    }
+    // sin lugar limpio: encima, y sobre la pila si quedaría a caballo entre colores
+    const { arriba } = pilaBarras(spec, i);
+    let bot = y0 - g, dy = 0;
+    let cs = colores(-hw, hw, bot - hL, bot);
+    if (cs.size > 1) {
+      const nuevo = Math.min(bot, yPx(Math.max(arriba, 0)) - 2);
+      dy = nuevo - bot;
+      bot = nuevo;
+      cs = colores(-hw, hw, bot - hL, bot);
+    }
+    return { dy, dx: 0, color: color(cs), caja: caja(0, bot - hL, bot) };
+  }
+  /** Paso "redondo" de eje (1, 2 o 5 por potencia de 10) para ~n divisiones. */
+  function pasoRedondo(rango, n) {
+    const bruto = rango / n, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+    return [1, 2, 5, 10].map((k) => k * mag).find((x) => x >= bruto - 1e-12);
+  }
+
+  /**
+   * spec.rotulos_siempre: los números no se quitan aunque no quepan, en negrita.
+   *  - barras: horizontales, fuera del extremo de la barra (encima o debajo), en
+   *    gris oscuro sobre el fondo; si no caben, algo más chicos (mínimo 7 pt);
+   *  - línea rotulada sobre barras: sin recuadro; para ubicar los números con certeza
+   *    se fijan el área de trazado y el eje; cada número va en blanco o negro según la
+   *    barra que tenga detrás, y si quedaría a caballo entre la barra y el fondo, sube
+   *    hasta quedar sobre el fondo;
+   *  - nunca "-0.0": esos puntos usan el formato "0.0;0.0" (sin signo).
+   */
   function rotulosSiempre(doc, spec, conRot, anchoPt, fontPt, altoPt) {
+    // separación entre barras vecinas según el gapWidth/overlap del gráfico
+    const bc = doc.getElementsByTagNameNS(NS.c, "barChart")[0];
+    const nb = spec.series.filter((x) => esBarra(x) && !vistaSerie(x).stacked).length || 1;
+    const gw = bc && path(bc, "c:gapWidth") ? +path(bc, "c:gapWidth").getAttribute("val") / 100 : 1.5;
+    const ov = bc && path(bc, "c:overlap") ? +path(bc, "c:overlap").getAttribute("val") / 100 : 0;
+    // números corridos a mano: sin línea guía hacia la barra o el punto
+    for (const l of Array.from(doc.getElementsByTagNameNS("http://schemas.microsoft.com/office/drawing/2012/chart", "showLeaderLines"))) l.setAttribute("val", "0");
     const { sz } = rotuloBarras(nCategorias(spec), conRot.length, anchoPt, fontPt);
-    const dec = decsFmt(spec.number_format || "0.0");
-    const fmtCero = "0" + (dec ? "." + "0".repeat(dec) : "");
+    const empujes = empujesBarras(spec, anchoPt, altoPt, sz, (1 - ov) / (nb + (nb - 1) * -ov + gw));
+    const W = anchoPt, H = altoPt || anchoPt * 0.6;
     const txPr = (tam, color) => frag(doc, `<c:txPr><a:bodyPr rot="0" spcFirstLastPara="1" vertOverflow="overflow" horzOverflow="overflow" vert="horz" wrap="none" anchor="ctr" anchorCtr="1"/><a:lstStyle/>` +
       `<a:p><a:pPr><a:defRPr sz="${Math.round(tam * 100)}" b="1">${color ? `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>` : ""}</a:defRPr></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>`);
     const poner = (dl, nodo, antesDe) => {
@@ -1033,9 +1202,18 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     };
     const ORDEN_TX = ["dLblPos", "showLegendKey", "showVal"];
     const SIN_FONDO = '<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>';
-    // rótulo de un punto: mismo formato que la serie, con color propio y/o sin signo
-    const porPunto = (dl, i, tam, color, cero, pos) => {
-      const p = frag(doc, `<c:dLbl><c:idx val="${i}"/>${cero ? `<c:numFmt formatCode="${fmtCero};${fmtCero}" sourceLinked="0"/>` : ""}${SIN_FONDO}</c:dLbl>`);
+    // decimales con que se muestran los rótulos de una serie
+    const decSerie = (ser, s) => {
+      const nf = path(ser, "c:dLbls/c:numFmt");
+      if (nf && !/^(1|true)$/.test(nf.getAttribute("sourceLinked") || "")) return decsFmt(nf.getAttribute("formatCode"));
+      return decsFmt((s && s.number_format) || spec.number_format || "0.0");
+    };
+    const cero = (d) => "0" + (d ? "." + "0".repeat(d) : "");
+    // rótulo de un punto: mismo formato que la serie, con color propio, sin signo y/o corrido
+    const porPunto = (i, tam, color, dec, sinSigno, pos, dyFrac, dxFrac) => {
+      const p = frag(doc, `<c:dLbl><c:idx val="${i}"/>` +
+        (dyFrac || dxFrac ? `<c:layout><c:manualLayout><c:x val="${(dxFrac || 0).toFixed(5)}"/><c:y val="${(dyFrac || 0).toFixed(5)}"/></c:manualLayout></c:layout>` : "") +
+        (sinSigno ? `<c:numFmt formatCode="${cero(dec)};${cero(dec)}" sourceLinked="0"/>` : "") + `${SIN_FONDO}</c:dLbl>`);
       const t = txPr(tam, color);
       p.appendChild(t);
       if (color) COLOR_FIJO.add(path(t, "a:p/a:pPr/a:defRPr"));
@@ -1057,33 +1235,97 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       poner(dl, txPr(sz, "262626"), ORDEN_TX);
       if (pos) poner(dl, frag(doc, `<c:dLblPos val="${pos}"/>`), ["showLegendKey", "showVal"]);
       const s = spec.series[serIdx(ser)];
-      if (s) ponerPuntos(dl, s.values.map((v, i) => (v !== null && v !== undefined && menosCero(v, dec) ? porPunto(dl, i, sz, "262626", true, pos) : null)).filter(Boolean));
+      const dec = decSerie(ser, s);
+      // por punto: "0.0" sin signo, y los números corridos para no tocar al vecino
+      if (s) ponerPuntos(dl, s.values.map((v, i) => {
+        if (v === null || v === undefined) return null;
+        const e = empujes[`${s.name}|${i}`] || 0, sin = menosCero(v, dec);
+        return sin || e ? porPunto(i, sz, "262626", dec, sin, pos, (v < 0 ? e : -e) / H) : null;
+      }).filter(Boolean));
     }
-    const [y0, y1] = rangoEje(spec);
-    const altoArea = Math.max(60, (altoPt || anchoPt * 0.6) * 0.62);  // alto aproximado del área de trazado
+
+    // líneas rotuladas
+    const lineas = [];
     for (const lc of Array.from(doc.getElementsByTagNameNS(NS.c, "lineChart"))) {
       for (const ser of kids(lc, NS.c, "ser")) {
         const dl = kid(ser, NS.c, "dLbls");
         const sv = dl && kid(dl, NS.c, "showVal");
-        if (!sv || !/^(1|true)$/.test(sv.getAttribute("val"))) continue;
-        for (const p of kids(dl, NS.c, "dLbl")) p.remove();  // todos iguales: sin ajustes de la plantilla
-        poner(dl, frag(doc, SIN_FONDO), ["txPr", ...ORDEN_TX]);
-        const t0 = kid(dl, NS.c, "txPr");
-        const d0 = t0 && path(t0, "a:p/a:pPr/a:defRPr");
-        const tam = d0 && +d0.getAttribute("sz") ? +d0.getAttribute("sz") / 100 : fontPt;
-        if (d0) d0.setAttribute("b", "1");
-        const s = spec.series[serIdx(ser)];
-        if (!s) continue;
-        const posLinea = (kid(dl, NS.c, "dLblPos") || { getAttribute: () => "t" }).getAttribute("val");
-        // centro del rótulo: sobre el punto, a ~medio alto de letra más un margen
-        const subir = ((tam * 0.6 + 3) / altoArea) * (y1 - y0 || 1) * (posLinea === "b" ? -1 : 1);
-        ponerPuntos(dl, s.values.map((v, i) => {
-          if (v === null || v === undefined) return null;
-          const detras = barraDetras(spec, i, v + subir);
-          const cero = menosCero(v, dec);
-          return detras || cero ? porPunto(dl, i, tam, detras ? textoSobre(detras) : null, cero, posLinea) : null;
-        }).filter(Boolean));
+        if (sv && /^(1|true)$/.test(sv.getAttribute("val")) && spec.series[serIdx(ser)]) lineas.push(ser);
       }
+    }
+    if (!lineas.length) return;
+    // eje de valores fijo (redondo, con espacio arriba para los números) y área de trazado fija
+    let [lo, hi] = rangoEje(spec);
+    let ax = spec.axis && spec.axis.min !== undefined && spec.axis.max !== undefined ? spec.axis : null;
+    const tamRot = (() => {
+      const d0 = path(lineas[0], "c:dLbls/c:txPr/a:p/a:pPr/a:defRPr");
+      return d0 && +d0.getAttribute("sz") ? +d0.getAttribute("sz") / 100 : fontPt;
+    })();
+    const hL = tamRot * 1.25 + 3, g = 3;
+    // márgenes del área de trazado (pt): título, rótulos del eje de fechas a 45° y leyenda, eje de valores
+    const tit = kid(path(doc.documentElement, "c:chart") || doc.documentElement, NS.c, "title");
+    let arribaPt = 8;
+    if (tit) {
+      const ps = Array.from(tit.getElementsByTagNameNS(NS.a, "p"));
+      const r0 = tit.getElementsByTagNameNS(NS.a, "rPr")[0] || tit.getElementsByTagNameNS(NS.a, "defRPr")[0];
+      const tsz = r0 && +r0.getAttribute("sz") ? +r0.getAttribute("sz") / 100 : 12;
+      arribaPt = Math.max(1, ps.length) * tsz * 1.2 + 12;
+    }
+    const largoCat = Math.max(...(spec.categories || []).map((c) => (spec.cat_type === "date" ? 6 : String(c).length)));
+    const ejeX = (largoCat * 0.55 * fontPt + fontPt) * 0.71 + 8;
+    const nombres = spec.series.filter((x) => vistaSerie(x).leyenda !== false).map((x) => x.name);
+    const anchoLey = nombres.reduce((a, n) => a + n.length * 0.55 * fontPt + 2.5 * fontPt + 6, 0);
+    const leyPt = Math.ceil(anchoLey / (W * 0.95)) * fontPt * 1.3 + 8;
+    const abajoPt = ejeX + leyPt;
+    const altoPlot = Math.max(40, H - arribaPt - abajoPt);
+    if (!ax) {
+      const paso = pasoRedondo(hi - lo || 1, 7);
+      let min = Math.floor(lo / paso + 1e-9) * paso, max = Math.ceil(hi / paso - 1e-9) * paso;
+      // espacio para el número sobre el punto más alto
+      const masAlto = Math.max(...lineas.map((ser) => Math.max(...spec.series[serIdx(ser)].values.filter((v) => v !== null && v !== undefined))));
+      const conRotulo = masAlto + ((hL + g + 2) / altoPlot) * (max - min);
+      while (conRotulo > max) max += paso;
+      // y bajo el más bajo, por si es un valle (el número va debajo)
+      const masBajo = Math.min(...lineas.map((ser) => Math.min(...spec.series[serIdx(ser)].values.filter((v) => v !== null && v !== undefined))));
+      while (masBajo - ((hL + g + 2) / altoPlot) * (max - min) < min) min -= paso;
+      const r = (x) => +x.toFixed(10);
+      ax = { min: r(min), max: r(max), major: paso };
+      setValueAxis(doc, ax);
+    }
+    const decEje = Math.max(0, ...[ax.min, ax.max, ax.major].map((x) => (String(x).split(".")[1] || "").length));
+    const nfEje = path(doc.getElementsByTagNameNS(NS.c, "valAx")[0] || doc.documentElement, "c:numFmt");
+    const decVal = nfEje && !/^(1|true)$/.test(nfEje.getAttribute("sourceLinked") || "") ? decsFmt(nfEje.getAttribute("formatCode")) : decsFmt(spec.number_format || "0.0");
+    const largoVal = Math.max(...[ax.min, ax.max].map((x) => x.toFixed(Math.max(decEje, decVal)).length));
+    const izqPt = largoVal * 0.55 * fontPt + 12, derPt = 10;
+    const pa = path(doc.documentElement, "c:chart/c:plotArea");
+    if (pa) {
+      const lay = frag(doc, `<c:layout><c:manualLayout><c:layoutTarget val="inner"/><c:xMode val="edge"/><c:yMode val="edge"/>` +
+        `<c:x val="${(izqPt / W).toFixed(4)}"/><c:y val="${(arribaPt / H).toFixed(4)}"/><c:w val="${((W - izqPt - derPt) / W).toFixed(4)}"/><c:h val="${(altoPlot / H).toFixed(4)}"/></c:manualLayout></c:layout>`);
+      const old = kid(pa, NS.c, "layout");
+      if (old) pa.replaceChild(lay, old); else pa.insertBefore(lay, pa.firstChild);
+    }
+    const yPt = (v) => arribaPt + ((ax.max - v) / (ax.max - ax.min)) * altoPlot;
+    // ancho de las barras como fracción de la categoría: 1 / (1 + gapWidth)
+    const bcA = doc.getElementsByTagNameNS(NS.c, "barChart")[0];
+    const anchoBarra = 1 / (1 + (bcA && path(bcA, "c:gapWidth") ? +path(bcA, "c:gapWidth").getAttribute("val") / 100 : 1.5));
+    for (const ser of lineas) {
+      const dl = kid(ser, NS.c, "dLbls");
+      for (const p of kids(dl, NS.c, "dLbl")) p.remove();  // todos iguales: sin ajustes de la plantilla
+      poner(dl, frag(doc, SIN_FONDO), ["txPr", ...ORDEN_TX]);
+      const d0 = path(dl, "c:txPr/a:p/a:pPr/a:defRPr");
+      if (d0) d0.setAttribute("b", "1");
+      poner(dl, frag(doc, '<c:dLblPos val="t"/>'), ["showLegendKey", "showVal"]);
+      const s = spec.series[serIdx(ser)];
+      const dec = decSerie(ser, s);
+      const ocupados = [];
+      ponerPuntos(dl, s.values.map((v, i) => {
+        if (v === null || v === undefined) return null;
+        const sinSigno = menosCero(v, dec);
+        const largo = (sinSigno ? 0 : v).toFixed(dec).length;
+        const { dy, dx, color, caja } = rotuloLinea(spec, i, v, yPt, hL, g, (W - izqPt - derPt) / nCategorias(spec), largo * 0.6 * tamRot, anchoBarra, ocupados);
+        ocupados.push(caja);
+        return color || sinSigno || dy || dx ? porPunto(i, tamRot, color, dec, sinSigno, "t", dy / H, dx / W) : null;
+      }).filter(Boolean));
     }
   }
 
@@ -1460,6 +1702,20 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     return new XMLSerializer().serializeToString(gf);
   }
 
+  /**
+   * La flecha azul del layout (imagen en x 116813-378840, y 1536456-1906448 EMU): un
+   * gráfico de fondo blanco que la tapa casi entera deja asomar un filo (una línea
+   * vertical). Esa caja parte entonces justo en el borde izquierdo de la flecha.
+   */
+  const MARCA = [116813, 1536456, 262027, 369992];
+  function sinAsomarMarca(b) {
+    if (!Array.isArray(b)) return b;
+    const [x, y, w, h] = b;
+    const cruzaY = y < MARCA[1] + MARCA[3] && y + h > MARCA[1];
+    if (cruzaY && x > MARCA[0] && x < MARCA[0] + MARCA[2]) return [MARCA[0], y, w + (x - MARCA[0]), h];
+    return b;
+  }
+
   /* ------------------------------------------------------------ paquete */
   function relsDoc(rels) {
     return XML_DECL + `<Relationships xmlns="${NS.pr}">` +
@@ -1538,7 +1794,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       const grupo = { titulo: sdef.title || items[0].slide_title || "", fuente: source, items: [] };
       if (SINK) SINK.push(grupo);
       const top = STYLE.layout.frame.top + (subtitle ? STYLE.layout.subtitle_shift : 0);
-      const fijas = Array.isArray(sdef.boxes) && sdef.boxes.length === items.length ? sdef.boxes : null;
+      const fijas = Array.isArray(sdef.boxes) && sdef.boxes.length === items.length ? sdef.boxes.map(sinAsomarMarca) : null;
       if (tables.length && items.length === 1) {
         const tf = tableFrame(tables[0], templates, shapeId++, top, fijas ? fijas[0] : null);
         shapes.push(tf);
@@ -2322,7 +2578,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, rotuloBarras, barraDetras, rangoEje, textoSobre, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, sinAsomarMarca, rotulosApretados, rotuloBarras, empujesBarras, barraDetras, rangoEje, textoSobre, rotuloLinea, pasoRedondo, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
     tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);
@@ -2620,6 +2876,26 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
         },
       };
     }
+    // todos los números de la línea de una vez y en orden (cada uno evita a los anteriores),
+    // recalculados si cambia la escala
+    const rotLinea = (ctx) => {
+      const v = ctx.dataset.data[ctx.dataIndex], y = ctx.chart.scales.y;
+      if (v == null || !y) return null;
+      const x = ctx.chart.scales.x, dxCat = x ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0)) : 0;
+      const clave = `${ctx.datasetIndex}|${y.top}|${y.bottom}|${y.min}|${y.max}|${dxCat}`;
+      const memo = (ctx.chart.$rotLinea = ctx.chart.$rotLinea || {});
+      if (!memo[clave]) {
+        const ocupados = [];
+        // Chart.js: barras de 0,8 × 0,9 de la categoría
+        memo[clave] = ctx.dataset.data.map((u, i) => {
+          if (u == null) return null;
+          const r = ValtinPptx.rotuloLinea(spec, i, u, (w) => y.getPixelForValue(w), fs * 1.2, 2, dxCat, sinMenosCero(nf(1).format(u)).length * 0.6 * fs, 0.72, ocupados);
+          ocupados.push(r.caja);
+          return r;
+        });
+      }
+      return memo[clave][ctx.dataIndex];
+    };
     const isDate = spec.cat_type === "date";
     // eje con formato "yyyy" en la plantilla del informe: sólo el año, en cada enero
     const anual = !!(inf && inf.anual && isDate);
@@ -2683,7 +2959,10 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     if (spec.rotulos_siempre) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
       const ancho = opt.anchoPx || 600;
-      rotSiempre = ValtinPptx.rotuloBarras(ValtinPptx.nCategorias(spec), rot.length, inf ? ancho * 0.75 : ancho, inf ? inf.sz : 10);
+      // Chart.js: categoryPercentage 0,8 y barPercentage 0,9 → centros a 0,8/n de la categoría
+      const base = inf ? inf.sz : 10;
+      rotSiempre = ValtinPptx.rotuloBarras(ValtinPptx.nCategorias(spec), rot.length, inf ? ancho * 0.75 : ancho, base);
+      rotSiempre.empujes = ValtinPptx.empujesBarras(spec, inf ? ancho * 0.75 : ancho, null, rotSiempre.sz, 0.8 / Math.max(1, rot.length));
     } else if (opt.anchoPx) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
       if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) { rot.forEach((x) => { x.showLabels = false; }); datasets.forEach((x) => { delete x.extraIdx; }); }
@@ -2723,15 +3002,21 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
           datalabels: (inf || spec.rotulos_siempre) && datasets.some((x) => x.type === "line" && x.showLabels) ? {
             display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
-            // rotulos_siempre: blanco o negro según la barra que quede detrás (como el PowerPoint)
+            // rotulos_siempre: blanco o negro según la barra que quede detrás, y si quedaría a
+            // caballo entre la barra y el fondo, más arriba (la misma regla del PowerPoint)
             color: !spec.rotulos_siempre ? ink : (ctx) => {
-              const v = ctx.dataset.data[ctx.dataIndex], y = ctx.chart.scales.y;
-              if (v == null || !y) return ink;
-              const centro = y.getValueForPixel(y.getPixelForValue(v) - 1 - fs * 0.6);
-              const detras = ValtinPptx.barraDetras(spec, ctx.dataIndex, centro);
-              return detras ? "#" + ValtinPptx.textoSobre(detras) : ink;
+              const r = rotLinea(ctx);
+              return r && r.color ? "#" + r.color : ink;
             },
-            anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            anchor: "end", clamp: true, font: font(fs, true),
+            // en diagonal (arriba a la izquierda o a la derecha) cuando la línea cruzaría el número
+            align: "top",
+            offset: !spec.rotulos_siempre ? 1 : (ctx) => { const r = rotLinea(ctx); return 2 - (r ? r.dy : 0); },
+            // corrimiento a un lado: relleno solo de un lado (el texto queda corrido dx dentro de su caja)
+            padding: !spec.rotulos_siempre ? undefined : (ctx) => {
+              const r = rotLinea(ctx), d = r ? r.dx : 0;
+              return { top: 0, bottom: 0, left: d > 0 ? 2 * d : 0, right: d < 0 ? -2 * d : 0 };
+            },
             formatter: (v, ctx) => sinMenosCero(nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v)),
           } : anyBar && rotSiempre ? (() => {
             const px = Math.max(6, Math.round((inf ? fs : slide ? 8 : 10) * rotSiempre.sz / (inf ? inf.sz : 10)));
@@ -2743,7 +3028,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
               anchor: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "start" : "end"),
               align: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "bottom" : "top"),
               // en vertical, el largo del texto queda en el sentido de la barra: se aleja lo necesario
-              offset: 2, font: font(px, true), formatter: txt,
+              // números vecinos que se tocarían: el de la barra más larga se aleja (ValtinPptx.empujesBarras)
+              offset: (ctx) => 2 + ((rotSiempre.empujes[`${ctx.dataset.label}|${ctx.dataIndex}`] || 0) * px) / rotSiempre.sz,
+              font: font(px, true), formatter: txt,
             };
           })() : anyBar && pocas ? {
             display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
@@ -3439,7 +3726,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       box.append(el("table", {}, [el("thead", {}, el("tr", {}, tabla.columns.map((c) => el("th", { text: c })))), el("tbody", {}, filas)]));
       sl.append(box);
     } else if (rs.items.length) {
-      (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st, fl && fl.bottom)).forEach((b, i) => {
+      ((rs.boxes && rs.boxes.map(ValtinPptx.sinAsomarMarca)) || ValtinPptx.boxes(rs.items.length, top, st, fl && fl.bottom)).forEach((b, i) => {
         const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
         if (rs.items[i].kind === "table") {  // tabla junto a gráficos: en su caja, como en el PowerPoint
           try {

@@ -760,6 +760,11 @@ BCCh al cierre de cada trimestre).
     cada 2 meses; empleo, cada 3; WTI desde 2018, cada 24);
   - si la leyenda de la plantilla iba superpuesta al pie, pasa abajo fuera
     del área del gráfico para no tapar los rótulos;
+  - barras con datos diarios de días hábiles (Ormuz): el eje queda de
+    categorías (`auto=0`), no de fechas, porque en un eje de fechas cada barra
+    ocupa un día corrido y los fines de semana las adelgazan; se rotula en
+    `mmm-aa` un dato de cada tantos como días hábiles tiene el paso
+    (`tickLblSkip`), con un solo nivel de rótulos (`noMultiLvlLbl=1`);
   - el crecimiento del gasto rotula sus meses en minúscula (mar-26), como
     el resto.
 - **Generador** (`artifact/pptx.js`, en el navegador):
@@ -782,14 +787,30 @@ BCCh al cierre de cada trimestre).
   incidencias del IPC): no se quitan aunque no quepan, y van en negrita.
   - Barras: horizontales, encima de las positivas y debajo de las negativas
     (sobre el fondo, no sobre el color), en gris oscuro; si no caben, algo más
-    chicos (mínimo 7 pt).
-  - Línea del IPC total: sin recuadro; cada número en blanco o negro según la
-    barra que tenga detrás (luminancia del color: blanco sobre azul y gris,
-    negro sobre amarillo), y con el color normal si cae sobre el fondo. La
-    posición se estima con el rango del eje y el alto del gráfico.
+    chicos (mínimo 7 pt). Si dos números vecinos de una misma categoría se
+    tocarían (barras angostas y valores parecidos, p. ej. 2.3 y 2.8 en
+    sep-26), el de la barra más larga se aleja del eje lo justo
+    (`empujesBarras`, con el gapWidth/overlap del gráfico), sin línea guía.
+  - Línea del IPC total: sin recuadro; para ubicar los números con certeza
+    se fijan el eje (paso 1/2/5, con espacio arriba y abajo para los números)
+    y el área de trazado. Cada número busca, en orden, encima, arriba a la
+    derecha, arriba a la izquierda, debajo y abajo a cada lado (alejándose de
+    a un cuarto de línea), y queda en el primer lugar donde no lo cruza la
+    línea, no toca otro número y tiene detrás un solo color (`rotuloLinea`):
+    en los valles va debajo y en las pendientes fuertes en diagonal. El texto
+    va en blanco o negro según la barra que tenga detrás (luminancia: blanco
+    sobre azul y gris, negro sobre amarillo) y con el color normal sobre el
+    fondo.
   - Nunca "-0.0": un negativo que redondea a cero usa el formato "0.0;0.0"
     en ese punto (sin cambiar el dato); en la tabla de incidencias, "0.00".
   - La vista previa y el dashboard hacen lo mismo.
+- **Flecha azul de la lámina**: el diseño trae una flecha a la izquierda
+  (x 116 813 a 378 840 EMU, a la altura del contenido). Un gráfico o tabla
+  que empieza sobre ella, con fondo blanco, la tapaba dejando asomar una
+  franja azul delgada (la "línea vertical" del primer gráfico de paridades);
+  ahora ese elemento parte en el borde izquierdo de la flecha y se ensancha
+  lo mismo, de modo que la cubre entera (`sinAsomarMarca`, también en la
+  vista previa).
 - **Tablas junto a gráficos**: las columnas se ensanchan lo necesario para
   que ningún texto pase a una segunda línea (estimado con Arial), hasta el 90%
   de su espacio en la lámina; si con el ancho de la plantilla no cabe, cada

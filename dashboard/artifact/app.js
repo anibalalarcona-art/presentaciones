@@ -289,6 +289,26 @@
         },
       };
     }
+    // todos los números de la línea de una vez y en orden (cada uno evita a los anteriores),
+    // recalculados si cambia la escala
+    const rotLinea = (ctx) => {
+      const v = ctx.dataset.data[ctx.dataIndex], y = ctx.chart.scales.y;
+      if (v == null || !y) return null;
+      const x = ctx.chart.scales.x, dxCat = x ? Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0)) : 0;
+      const clave = `${ctx.datasetIndex}|${y.top}|${y.bottom}|${y.min}|${y.max}|${dxCat}`;
+      const memo = (ctx.chart.$rotLinea = ctx.chart.$rotLinea || {});
+      if (!memo[clave]) {
+        const ocupados = [];
+        // Chart.js: barras de 0,8 × 0,9 de la categoría
+        memo[clave] = ctx.dataset.data.map((u, i) => {
+          if (u == null) return null;
+          const r = ValtinPptx.rotuloLinea(spec, i, u, (w) => y.getPixelForValue(w), fs * 1.2, 2, dxCat, sinMenosCero(nf(1).format(u)).length * 0.6 * fs, 0.72, ocupados);
+          ocupados.push(r.caja);
+          return r;
+        });
+      }
+      return memo[clave][ctx.dataIndex];
+    };
     const isDate = spec.cat_type === "date";
     // eje con formato "yyyy" en la plantilla del informe: sólo el año, en cada enero
     const anual = !!(inf && inf.anual && isDate);
@@ -352,7 +372,10 @@
     if (spec.rotulos_siempre) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
       const ancho = opt.anchoPx || 600;
-      rotSiempre = ValtinPptx.rotuloBarras(ValtinPptx.nCategorias(spec), rot.length, inf ? ancho * 0.75 : ancho, inf ? inf.sz : 10);
+      // Chart.js: categoryPercentage 0,8 y barPercentage 0,9 → centros a 0,8/n de la categoría
+      const base = inf ? inf.sz : 10;
+      rotSiempre = ValtinPptx.rotuloBarras(ValtinPptx.nCategorias(spec), rot.length, inf ? ancho * 0.75 : ancho, base);
+      rotSiempre.empujes = ValtinPptx.empujesBarras(spec, inf ? ancho * 0.75 : ancho, null, rotSiempre.sz, 0.8 / Math.max(1, rot.length));
     } else if (opt.anchoPx) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
       if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) { rot.forEach((x) => { x.showLabels = false; }); datasets.forEach((x) => { delete x.extraIdx; }); }
@@ -392,15 +415,21 @@
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
           datalabels: (inf || spec.rotulos_siempre) && datasets.some((x) => x.type === "line" && x.showLabels) ? {
             display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
-            // rotulos_siempre: blanco o negro según la barra que quede detrás (como el PowerPoint)
+            // rotulos_siempre: blanco o negro según la barra que quede detrás, y si quedaría a
+            // caballo entre la barra y el fondo, más arriba (la misma regla del PowerPoint)
             color: !spec.rotulos_siempre ? ink : (ctx) => {
-              const v = ctx.dataset.data[ctx.dataIndex], y = ctx.chart.scales.y;
-              if (v == null || !y) return ink;
-              const centro = y.getValueForPixel(y.getPixelForValue(v) - 1 - fs * 0.6);
-              const detras = ValtinPptx.barraDetras(spec, ctx.dataIndex, centro);
-              return detras ? "#" + ValtinPptx.textoSobre(detras) : ink;
+              const r = rotLinea(ctx);
+              return r && r.color ? "#" + r.color : ink;
             },
-            anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            anchor: "end", clamp: true, font: font(fs, true),
+            // en diagonal (arriba a la izquierda o a la derecha) cuando la línea cruzaría el número
+            align: "top",
+            offset: !spec.rotulos_siempre ? 1 : (ctx) => { const r = rotLinea(ctx); return 2 - (r ? r.dy : 0); },
+            // corrimiento a un lado: relleno solo de un lado (el texto queda corrido dx dentro de su caja)
+            padding: !spec.rotulos_siempre ? undefined : (ctx) => {
+              const r = rotLinea(ctx), d = r ? r.dx : 0;
+              return { top: 0, bottom: 0, left: d > 0 ? 2 * d : 0, right: d < 0 ? -2 * d : 0 };
+            },
             formatter: (v, ctx) => sinMenosCero(nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v)),
           } : anyBar && rotSiempre ? (() => {
             const px = Math.max(6, Math.round((inf ? fs : slide ? 8 : 10) * rotSiempre.sz / (inf ? inf.sz : 10)));
@@ -412,7 +441,9 @@
               anchor: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "start" : "end"),
               align: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "bottom" : "top"),
               // en vertical, el largo del texto queda en el sentido de la barra: se aleja lo necesario
-              offset: 2, font: font(px, true), formatter: txt,
+              // números vecinos que se tocarían: el de la barra más larga se aleja (ValtinPptx.empujesBarras)
+              offset: (ctx) => 2 + ((rotSiempre.empujes[`${ctx.dataset.label}|${ctx.dataIndex}`] || 0) * px) / rotSiempre.sz,
+              font: font(px, true), formatter: txt,
             };
           })() : anyBar && pocas ? {
             display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
@@ -1108,7 +1139,7 @@
       box.append(el("table", {}, [el("thead", {}, el("tr", {}, tabla.columns.map((c) => el("th", { text: c })))), el("tbody", {}, filas)]));
       sl.append(box);
     } else if (rs.items.length) {
-      (rs.boxes || ValtinPptx.boxes(rs.items.length, top, st, fl && fl.bottom)).forEach((b, i) => {
+      ((rs.boxes && rs.boxes.map(ValtinPptx.sinAsomarMarca)) || ValtinPptx.boxes(rs.items.length, top, st, fl && fl.bottom)).forEach((b, i) => {
         const caja = [Math.round(b[0] * k * 10) / 10, Math.round(b[1] * k * 10) / 10, Math.round(b[2] * k), Math.round(b[3] * k)];
         if (rs.items[i].kind === "table") {  // tabla junto a gráficos: en su caja, como en el PowerPoint
           try {
