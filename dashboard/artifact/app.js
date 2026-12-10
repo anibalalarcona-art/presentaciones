@@ -322,7 +322,7 @@
           type: "line", label: s.name, data: s.values, borderColor: c, backgroundColor: s.marker ? hex(s.marker) : c,
           borderDash: s.dash ? [6, 4] : [], borderWidth: inf ? 2 : slide ? 1.5 : 2, pointRadius: s.marker ? (slide ? 3 : 4) : 0, showLine: !soloMarcas,
           spanGaps: true, tension: 0, stack: "l" + j, order: 0,
-          showLabels: inf && view && view.labels ? true : null, labelsDec: s.number_format ? decimals(s.number_format) : view && view.labels_dec,
+          showLabels: (inf || spec.rotulos_siempre) && view && view.labels ? true : null, labelsDec: s.number_format ? decimals(s.number_format) : view && view.labels_dec,
         };
       }
       anyBar = true;
@@ -345,7 +345,13 @@
     }
     const pocas = labels.length <= 16;
     // mismos rótulos que el PowerPoint: si no caben en el ancho, se quitan (ValtinPptx.rotulosApretados)
-    if (opt.anchoPx) {
+    // números que van siempre (spec.rotulos_siempre): en vertical y más chicos si no caben, como en el PowerPoint
+    let rotSiempre = null;
+    if (spec.rotulos_siempre) {
+      const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
+      const ancho = opt.anchoPx || 600;
+      rotSiempre = ValtinPptx.rotuloBarras(ValtinPptx.nCategorias(spec), rot.length, inf ? ancho * 0.75 : ancho, inf ? inf.sz : 10);
+    } else if (opt.anchoPx) {
       const rot = datasets.filter((x) => x.type === "bar" && x.showLabels === true);
       if (ValtinPptx.rotulosApretados(ValtinPptx.nCategorias(spec), rot.length, inf ? opt.anchoPx * 0.75 : opt.anchoPx, inf ? inf.sz : 10)) { rot.forEach((x) => { x.showLabels = false; }); datasets.forEach((x) => { delete x.extraIdx; }); }
     }
@@ -382,11 +388,23 @@
             labels: { color: ink, usePointStyle: true, boxHeight: slide ? 8 : 10, padding: slide ? 8 : 10, font: font(fs), generateLabels: simbolosLeyenda,
               filter: (it, data) => !data.datasets[it.datasetIndex].legendHidden } },
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
-          datalabels: inf && datasets.some((x) => x.type === "line" && x.showLabels) ? {
+          datalabels: (inf || spec.rotulos_siempre) && datasets.some((x) => x.type === "line" && x.showLabels) ? {
             display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
-            color: ink, anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            color: spec.rotulos_siempre ? "#000" : ink, anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            // sobre un recuadro blanco: se lee aunque caiga encima de las barras
+            backgroundColor: spec.rotulos_siempre ? "rgba(255,255,255,0.85)" : null, borderRadius: 2, padding: spec.rotulos_siempre ? { top: 1, bottom: 0, left: 2, right: 2 } : 0,
             formatter: (v, ctx) => nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v),
-          } : anyBar && pocas ? {
+          } : anyBar && rotSiempre ? (() => {
+            const px = Math.max(6, Math.round((inf ? fs : slide ? 8 : 10) * rotSiempre.sz / (inf ? inf.sz : 10)));
+            const txt = (v) => nf(dec).format(v);
+            return {
+              display: (ctx) => ctx.dataset.type === "bar" && ctx.dataset.showLabels !== false && ctx.dataset.data[ctx.dataIndex] != null,
+              color: "#262626", anchor: "end", align: "end", clamp: true, rotation: rotSiempre.vertical ? -90 : 0,
+              // en vertical, el largo del texto queda en el sentido de la barra: se aleja lo necesario
+              offset: (ctx) => (rotSiempre.vertical ? 2 + Math.max(0, txt(ctx.dataset.data[ctx.dataIndex]).length * px * 0.56 - px * 1.2) / 2 : 2),
+              font: font(px, false), formatter: txt,
+            };
+          })() : anyBar && pocas ? {
             display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&
               ((ctx.dataset.showLabels === null ? !stackedBars && datasets.filter((x) => x.type === "bar").length <= 2 : ctx.dataset.showLabels) ||
                 (ctx.dataset.extraIdx && ctx.dataset.extraIdx.includes(ctx.dataIndex)))

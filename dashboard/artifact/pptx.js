@@ -466,6 +466,7 @@
         if (sv && (sv.getAttribute("val") === "1" || sv.getAttribute("val") === "true")) conRot.push(ser);
       }
     }
+    if (spec.rotulos_siempre) return rotulosSiempre(doc, spec, conRot, anchoPt, fontPt);
     if (!rotulosApretados(nCategorias(spec), conRot.length, anchoPt, fontPt)) return;
     for (const ser of conRot) ser.replaceChild(frag(doc, '<c:dLbls><c:delete val="1"/></c:dLbls>'), kid(ser, NS.c, "dLbls"));
     // tampoco los rótulos sueltos por punto de las demás series
@@ -473,6 +474,53 @@
       for (const ser of kids(bc, NS.c, "ser")) {
         const dl = kid(ser, NS.c, "dLbls");
         if (dl) for (const p of kids(dl, NS.c, "dLbl")) p.remove();
+      }
+    }
+  }
+
+  /** Tamaño y giro de los rótulos de barras que van siempre: {sz, vertical}. */
+  function rotuloBarras(nCats, nRot, anchoPt, fontPt) {
+    const hueco = (anchoPt * 0.85) / Math.max(1, nCats * nRot);
+    if (!nRot || hueco >= 2 * fontPt) return { sz: fontPt, vertical: false };
+    return { sz: Math.max(6, Math.min(fontPt, Math.floor(hueco / 1.2))), vertical: true };
+  }
+  /**
+   * spec.rotulos_siempre: los números no se quitan aunque no quepan.
+   *  - barras: fuera del extremo de la barra (sobre fondo blanco), en gris oscuro;
+   *    si no caben en horizontal, en vertical y más chicos;
+   *  - líneas rotuladas: sobre un recuadro blanco, para leerse encima de las barras.
+   */
+  function rotulosSiempre(doc, spec, conRot, anchoPt, fontPt) {
+    const { sz, vertical } = rotuloBarras(nCategorias(spec), conRot.length, anchoPt, fontPt);
+    const txPr = (rot, b) => frag(doc, `<c:txPr><a:bodyPr rot="${rot}" spcFirstLastPara="1" vertOverflow="overflow" horzOverflow="overflow" vert="horz" wrap="none" anchor="ctr" anchorCtr="1"/><a:lstStyle/>` +
+      `<a:p><a:pPr><a:defRPr sz="${Math.round(sz * 100)}" b="${b ? 1 : 0}"><a:solidFill><a:srgbClr val="262626"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>`);
+    const poner = (dl, nodo, antesDe) => {
+      const viejo = kid(dl, NS.c, nodo.localName);
+      if (viejo) dl.replaceChild(nodo, viejo);
+      else dl.insertBefore(nodo, antesDe.map((t) => kid(dl, NS.c, t)).find(Boolean) || null);
+    };
+    const ORDEN_TX = ["dLblPos", "showLegendKey", "showVal"];
+    for (const ser of conRot) {
+      const dl = kid(ser, NS.c, "dLbls");
+      for (const p of kids(dl, NS.c, "dLbl")) p.remove();
+      const apiladas = path(ser.parentNode, "c:grouping");
+      poner(dl, frag(doc, '<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>'), ["txPr", ...ORDEN_TX]);
+      poner(dl, txPr(vertical ? -5400000 : 0, false), ORDEN_TX);
+      if (!(apiladas && /stacked/i.test(apiladas.getAttribute("val")))) poner(dl, frag(doc, '<c:dLblPos val="outEnd"/>'), ["showLegendKey", "showVal"]);
+    }
+    for (const lc of Array.from(doc.getElementsByTagNameNS(NS.c, "lineChart"))) {
+      for (const ser of kids(lc, NS.c, "ser")) {
+        const dl = kid(ser, NS.c, "dLbls");
+        const sv = dl && kid(dl, NS.c, "showVal");
+        if (!sv || !/^(1|true)$/.test(sv.getAttribute("val"))) continue;
+        for (const p of kids(dl, NS.c, "dLbl")) p.remove();  // todos iguales: sin bordes ni ajustes de la plantilla
+        poner(dl, frag(doc, '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="85000"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>'), ["txPr", ...ORDEN_TX]);
+        const t = kid(dl, NS.c, "txPr");
+        const d = t && path(t, "a:p/a:pPr/a:defRPr");
+        if (d) {
+          for (const f of ["solidFill", "noFill", "schemeClr"]) { const o = kid(d, NS.a, f); if (o) o.remove(); }
+          d.insertBefore(frag(doc, '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'), d.firstElementChild);
+        }
       }
     }
   }
@@ -676,6 +724,41 @@
    * como las de la tabla del informe original (min_fila) y sin márgenes
    * verticales de celda, como esa tabla.
    */
+  /**
+   * Junto a gráficos: ensancha las columnas cuyo texto no cabe en una línea (estimado con
+   * Arial, ~0,52 del tamaño por carácter; 0,58 en negrita), hasta el ancho de la caja.
+   */
+  function anchoSinCortes(tbl, gridCols, maxW) {
+    const nec = gridCols.map((g) => +g.getAttribute("w"));
+    const pt = 12700;
+    for (const tr of kids(tbl, NS.a, "tr")) {
+      let c = 0;
+      for (const tc of kids(tr, NS.a, "tc")) {
+        const span = +(tc.getAttribute("gridSpan") || 1);
+        if (span === 1 && !tc.getAttribute("hMerge") && c < nec.length) {
+          const pr = kid(tc, NS.a, "tcPr");
+          const mar = (pr ? +(pr.getAttribute("marL") || 91440) + +(pr.getAttribute("marR") || 91440) : 182880);
+          let w = 0;
+          for (const p of kids(kid(tc, NS.a, "txBody"), NS.a, "p")) {
+            let lw = 0;
+            for (const r of kids(p, NS.a, "r")) {
+              const rpr = kid(r, NS.a, "rPr");
+              const sz = (rpr && +rpr.getAttribute("sz")) || 1000;
+              const b = rpr && /^(1|true)$/.test(rpr.getAttribute("b") || "");
+              lw += (kid(r, NS.a, "t").textContent || "").length * (sz / 100) * (b ? 0.58 : 0.52) * pt;
+            }
+            w = Math.max(w, lw);
+          }
+          nec[c] = Math.max(nec[c], Math.ceil(w + mar + 4 * pt));
+        }
+        c += span;
+      }
+    }
+    const total = nec.reduce((a, b) => a + b, 0);
+    const k = total > maxW ? maxW / total : 1;  // si ni así cabe, ocupa todo el ancho disponible
+    gridCols.forEach((g, i) => g.setAttribute("w", Math.floor(nec[i] * k)));
+  }
+
   function tableFrame(spec, templates, id, top, caja, opts) {
     const tpl = templates.tables[spec.template];
     if (!tpl) throw new BuildError(`No hay plantilla de tabla "${spec.template}".`);
@@ -784,8 +867,9 @@
     }
 
     // ancho: se ajusta al área de contenido y se centra
-    let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
     const libre = !!(opts && opts.centrar);  // junto a gráficos: tamaño natural, sólo se achica si no cabe
+    if (libre) anchoSinCortes(tbl, gridCols, frameW);
+    let width = gridCols.reduce((a, g) => a + +g.getAttribute("w"), 0);
     if (width > frameW || (caja && !libre)) {  // en una caja fija la tabla toma justo su ancho
       const k = frameW / width;
       gridCols.forEach((g) => g.setAttribute("w", Math.floor(+g.getAttribute("w") * k)));
@@ -999,10 +1083,18 @@
     sp.insertBefore(nf, geo ? geo.nextSibling : sp.firstChild);
   }
 
+  /** ¿Texto de rótulos de datos con recuadro relleno propio (rotulos_siempre)? */
+  function sobreRecuadro(rpr) {
+    for (let n = rpr.parentNode; n && n.nodeType === 1; n = n.parentNode) {
+      if (n.localName === "dLbls" || n.localName === "dLbl") return !!path(n, "c:spPr/a:solidFill");
+    }
+    return false;
+  }
   function recolorText(doc, color, grid) {
     const fills = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
     for (const tag of ["defRPr", "rPr", "endParaRPr"]) {
       for (const rpr of Array.from(doc.getElementsByTagNameNS(NS.a, tag))) {
+        if (sobreRecuadro(rpr)) continue;  // rótulos sobre su recuadro blanco: siguen oscuros
         fills.map((t) => kid(rpr, NS.a, t)).filter(Boolean).forEach((x) => x.remove());
         const sf = frag(doc, `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`);
         const ln = kid(rpr, NS.a, "ln");
@@ -1664,7 +1756,7 @@
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, rotuloBarras, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
     tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);

@@ -778,6 +778,19 @@ BCCh al cierre de cada trimestre).
   del gasto (8 meses × 3 series) en una lámina de 2 o más gráficos o en el
   informe; solo en la lámina, los conserva. La vista previa aplica la misma
   regla.
+- **Números que van siempre** (`rotulos_siempre`: crecimiento del gasto e
+  incidencias del IPC): no se quitan aunque no quepan.
+  - Barras: fuera del extremo de la barra (sobre el fondo, no encima del
+    color), en gris oscuro; si en horizontal no caben (menos de 2 veces el
+    tamaño de letra por rótulo), van en vertical y, si hace falta, más chicos
+    (mínimo 6 pt). En una lámina de 2 gráficos, el gasto queda en vertical.
+  - Línea del IPC total: cada número sobre un recuadro blanco (85% opaco) con
+    texto negro, para leerse aunque caiga sobre las barras; sin los ajustes
+    por punto de la plantilla. En el informe, también sobre la tarjeta azul.
+  - La vista previa y el dashboard hacen lo mismo.
+- **Tablas junto a gráficos** (p. ej. incidencias del IPC por división): las
+  columnas se ensanchan lo necesario para que ningún texto pase a una segunda
+  línea (estimado con Arial), hasta el ancho de su espacio en la lámina.
 - **Vista previa**: la leyenda dibuja las líneas como trazo (punteado si la
   serie lo es) y las barras como cuadrado, como PowerPoint. En las tarjetas
   del dashboard se ocultan los rótulos que se encimarían, y la torta deja

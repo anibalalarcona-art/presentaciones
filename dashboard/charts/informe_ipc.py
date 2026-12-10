@@ -288,6 +288,7 @@ def incidencias_mm(meses=13):
     m = sel[-1]
     spec = {
         "kind": "chart", "chart_type": "combo", "template": "inf_incidencias", "template_informe": "inf_incidencias",
+        "rotulos_siempre": True,  # rótulos del IPC total sobre fondo blanco: se leen sobre las barras
         "title": "IPC total", "subtitle": "(var. %, m/m)", "titulo_informe": "IPC total (var. %, m/m)",
         "slide_title": "Incidencias en el IPC", "source": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
         "cat_type": "date", "categories": [x.isoformat() for x in sel],
@@ -338,6 +339,7 @@ def incidencias_sv(meses=13):
     m = sel[-1]
     spec = {
         "kind": "chart", "chart_type": "combo", "template": "inf_incidencias", "template_informe": "inf_incidencias",
+        "rotulos_siempre": True,  # rótulos del IPC total sobre fondo blanco: se leen sobre las barras
         "title": "IPC total", "subtitle": "(var. %, m/m)", "titulo_informe": "IPC total (var. %, m/m)",
         "slide_title": "Incidencias en el IPC: volátiles y sin volátiles",
         "source": "Fuente: INE (vía BCCh) y Valtin (incidencias).",

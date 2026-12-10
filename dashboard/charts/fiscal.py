@@ -182,4 +182,5 @@ def gasto(meses=8):
                    {"name": "Gasto corriente", "values": [r(g("cor", m)) for m in ms]},
                    {"name": "Gasto de capital", "values": [r(g("cap", m)) for m in ms]}],
         "number_format": "0.0", "as_of": mes_label(ms[-1]),
+        "rotulos_siempre": True,  # los números van siempre (en vertical y más chicos si no caben)
     }
