@@ -875,6 +875,22 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   el mismo orden. La primera vez que se abre esta versión, si no hay base, la
   presentación en curso pasa a serlo; además, en la lámina de forwards de
   inflación, la tabla queda a la izquierda del gráfico.
+- **Contenido de la base (10-dic-2026, 15 láminas)**: tras "Forwards de
+  inflación" se agregaron dos láminas tomadas del Informe de Inflación:
+  "IPC de noviembre y proyección de diciembre" (tabla de incidencias por
+  división `inf_tabla_ipc` + incidencias m/m de volátiles, SV bienes y SV
+  servicios `inf_incidencias_sv`, fuente "INE (vía BCCh); proyección de
+  diciembre e incidencias: Valtin") y "Precios de combustibles"
+  (`combustibles`, gasolina 93, 97 y diésel desde inicio de año). Con
+  **Crear presentación base** salen solas, con los datos del día.
+- **Combustibles**: el nivel de cada jueves es el del jueves anterior más la
+  variación del informe semanal de ENAP del miércoles (`sources/enap.py`).
+  El informe del 9-dic-2026 trae $0,0 en las tres, así que el 10-dic repite
+  el nivel del 3-dic. La nota dice hasta qué jueves llegan los precios.
+- **Rótulos por punto de las plantillas**: en una serie rotulada entera, los
+  rótulos sueltos por punto que traía la plantilla (corridos a mano o en otro
+  color, ajustados a los datos originales) se quitan; antes, en las
+  incidencias del IPC, uno salía casi blanco y otros desplazados.
 - **Presentación e informe con el mismo peso**: salen del mismo dashboard, así
   que cada tarjeta tiene **+ Presentación** y **+ Informe** con el mismo
   estilo (más **+ Nueva lámina**), y cada documento tiene su base, sus botones

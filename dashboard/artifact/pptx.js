@@ -192,6 +192,21 @@
       if (s.color) setSeriesColor(doc, ser, s.color);
     });
     if (spec.ultima_destacada && sers.length >= 3) rotulosIntermedios(doc, spec, sers);
+    else sers.forEach(sinAjustesPorPunto);
+  }
+  /**
+   * Serie rotulada entera (showVal en la serie): los rótulos sueltos por punto de la
+   * plantilla (corridos a mano, o en otro color) se ajustaron a otros datos; se quitan
+   * y todos quedan como el de la serie.
+   */
+  function sinAjustesPorPunto(ser) {
+    const dl = kid(ser, NS.c, "dLbls");
+    const sv = dl && kid(dl, NS.c, "showVal");
+    if (!sv || !/^(1|true)$/.test(sv.getAttribute("val"))) return;
+    for (const p of kids(dl, NS.c, "dLbl")) {
+      if (kid(p, NS.c, "delete")) continue;
+      if (path(p, "c:layout/c:manualLayout") || kid(p, NS.c, "txPr")) p.remove();
+    }
   }
 
   /**
@@ -409,14 +424,14 @@
     const bp = kid(tx, NS.a, "bodyPr");
     bp.setAttribute("rot", String(ROT_EJE));
     bp.setAttribute("vert", "horz");
-    // la leyenda superpuesta al pie taparía los rótulos en diagonal: va abajo, fuera del área del gráfico
+    // la leyenda al pie en posición fija (o superpuesta) taparía los rótulos en diagonal: va abajo, fuera del área del gráfico
     const ley = doc.getElementsByTagNameNS(NS.c, "legend")[0];
     if (ley) {
       const pos = kid(ley, NS.c, "legendPos"), ov = kid(ley, NS.c, "overlay"), y = path(ley, "c:layout/c:manualLayout/c:y");
       const alPie = (pos && pos.getAttribute("val") === "b") || (y && +y.getAttribute("val") > 0.75);
-      if (alPie && ov && /^(1|true)$/.test(ov.getAttribute("val"))) {
+      const lay = kid(ley, NS.c, "layout");
+      if (alPie && ov && (lay || /^(1|true)$/.test(ov.getAttribute("val")))) {
         pos.setAttribute("val", "b");
-        const lay = kid(ley, NS.c, "layout");
         if (lay) lay.remove();
         ov.setAttribute("val", "0");
       }

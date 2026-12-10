@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-08T13:43:18",
+ "actualizado": "2026-12-10T21:12:07",
  "datos": {
   "2026-11-18": {
    "diesel": -141.9,
@@ -19,6 +19,12 @@
    "g93": -33.5,
    "g97": -33.5,
    "imagen": "https://www.enap.cl/userfiles/Precios_2Diciembre26_1796241529.jpg"
+  },
+  "2026-12-09": {
+   "diesel": 0.0,
+   "g93": 0.0,
+   "g97": 0.0,
+   "imagen": "https://www.enap.cl/userfiles/Precios09Dic_1796847356.jpg"
   }
  },
  "origen": "ENAP, informe semanal de precios (OCR)"

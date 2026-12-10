@@ -42,7 +42,8 @@ def combustibles(desde="inicio_ano"):
     return {
         "kind": "chart", "chart_type": "line", "template": "combustibles",
         "title": "Precio mayorista de combustibles ($/lt)", "subtitle": "",
-        "slide_title": "Gasolinas", "source": "Fuente: ENAP.",
+        "slide_title": "Gasolinas",
+        "source": f"Precios vigentes desde cada jueves (informe semanal de ENAP), al {fecha_txt(ultimo)}. Fuente: ENAP.",
         "cat_type": "date", "categories": [f.isoformat() for f in sel],
         "series": [{"name": n, "values": [r(datos[f.isoformat()][i], 1) for f in sel]}
                    for i, n in enumerate(["Gasolina 93 ($/lt)", "Gasolina 97 ($/lt)", "Diésel ($/lt)"])],
