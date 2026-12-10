@@ -5,8 +5,8 @@ contrato, como respaldo de Bloomberg cuando no se carga su planilla.
   WTI    CL<mes><aa>.NYM  (NYMEX Light Sweet Crude, el mismo contrato que CL Comdty)
   Brent  BZ<mes><aa>.NYM  (NYMEX Brent Last Day Financial: se liquida contra el
                            Brent de ICE, CO Comdty, por lo que sigue su precio)
-  BZ=F   Brent primer contrato (cierre de mes, y cierres diarios para el promedio
-         del mes en curso)
+  BZ=F   Brent primer contrato (histórico mensual: cierre de mes)
+  CL=F   WTI primer contrato (histórico mensual: cierre de mes)
 
 Las curvas se guardan en data/series/yahoo/<nombre>.json con la misma forma
 que la historia de Bloomberg: {"YYYY-MM-DD": {"YYYY-MM-01 (mes de entrega)": precio}}.
@@ -111,32 +111,37 @@ def actualizar_curvas(nombre, meses=40, rango="1mo"):
     return f"{max(obs)} ({len(obs[max(obs)])} contratos)"
 
 
-def brent_mensual():
-    c = store.load(_key("brent_mensual"), None)
+# primer contrato de cada crudo, para el histórico mensual (cierre de mes)
+PRIMER_CONTRATO = {"brent": "BZ=F", "wti": "CL=F"}
+
+
+def mensual(crudo):
+    """Cierre de cada mes del primer contrato, {YYYY-MM-01: precio}."""
+    c = store.load(_key(f"{crudo}_mensual"), None)
     return (c or {}).get("obs", {})
 
 
-def actualizar_brent_mensual(rango="10y"):
-    """Cierre de cada mes del primer contrato (BZ=F), {YYYY-MM-01: precio}: el último
-    cierre diario de cada mes (las velas mensuales de Yahoo a veces faltan)."""
-    diarios = _cierres(_get("BZ=F", range=rango, interval="1d"))
+def brent_mensual():
+    return mensual("brent")
+
+
+def actualizar_mensual(crudo, rango="10y"):
+    """Cierre de cada mes del primer contrato (BZ=F, CL=F): el último cierre diario de cada
+    mes (las velas mensuales de Yahoo a veces faltan). El mes en curso queda con el último
+    cierre disponible; el gráfico usa solo meses terminados."""
+    sym = PRIMER_CONTRATO[crudo]
+    diarios = _cierres(_get(sym, range=rango, interval="1d"))
     if not diarios:
-        raise SourceError("Yahoo BZ=F: sin datos.")
+        raise SourceError(f"Yahoo {sym}: sin datos.")
     obs = {}
     for f in sorted(diarios):
         obs[f[:8] + "01"] = diarios[f]
-    prev = brent_mensual()
+    prev = mensual(crudo)
     prev.update(obs)
-    ahora = datetime.datetime.now().isoformat(timespec="seconds")
-    store.save(_key("brent_mensual"), {"actualizado": ahora, "obs": dict(sorted(prev.items()))})
-    # los cierres diarios, para el promedio del mes en curso (el BCCh publica el del mes cerrado)
-    dia = brent_diario()
-    dia.update(diarios)
-    store.save(_key("brent_diario"), {"actualizado": ahora, "obs": dict(sorted(dia.items()))})
+    store.save(_key(f"{crudo}_mensual"), {"actualizado": datetime.datetime.now().isoformat(timespec="seconds"),
+                                          "obs": dict(sorted(prev.items()))})
     return f"{max(diarios)}"
 
 
-def brent_diario():
-    """Cierres diarios del primer contrato (BZ=F), {YYYY-MM-DD: precio}."""
-    c = store.load(_key("brent_diario"), None)
-    return (c or {}).get("obs", {})
+def actualizar_brent_mensual(rango="10y"):
+    return actualizar_mensual("brent", rango)

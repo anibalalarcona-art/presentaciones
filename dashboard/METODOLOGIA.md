@@ -665,18 +665,19 @@ Gráficos:
 
 **Brent y futuros**:
 
-- Histórico (Brent y WTI, desde el 10-dic-2026): **promedio mensual del
-  BCCh** (`F019.PPB.PRE.41AB.M` y `F019.PPB.PRE.41B.M`; el de noviembre se
-  publicó a comienzos de diciembre: Brent 95,66 y WTI 89,38 US$/bbl). El mes
-  en curso, que aún no tiene promedio oficial, va como promedio parcial de
-  los precios diarios: WTI del BCCh (`F019.PPB.PRE.41B.D`, publica con unos
-  días de rezago) y Brent de los cierres de `BZ=F` (Yahoo Finance, sin la
-  rueda del día, que no ha cerrado); el BCCh no tiene Brent diario. La nota
-  lo dice ("dic-26: promedio del precio diario (BCCh) al 7-dic") y el
-  párrafo propuesto dice "en lo que va de diciembre". La curva del mes en
-  curso parte de ese promedio parcial. Antes, el Brent usaba el cierre de
-  mes de Bloomberg (`CO1 Comdty`, como la hoja "Oil"); queda solo si no hay
-  datos del BCCh.
+- Histórico (Brent y WTI), con el criterio de la hoja "Oil" de los Excel de
+  trabajo (`Graficos 13112026.xlsx`): **cierre de mes del primer contrato**
+  (BDH de `CO1 Comdty` con `Per=M`, `Quote=C`), **solo meses terminados**:
+  la serie llega al mes anterior al mes en curso (en el Excel del 13-nov,
+  hasta octubre; hoy, 10-dic, hasta noviembre). La curva de futuros de cada
+  fecha parte del cierre del mes anterior al de la curva (en el Excel,
+  `=B112`: la del 13-nov parte del cierre de octubre; la del 13-oct, del de
+  septiembre) y sigue con los contratos.
+  - Brent: `CO1` de Bloomberg (hoja "Brent"); después de su último mes, el
+    cierre de mes de `BZ=F` (Yahoo Finance).
+  - WTI: cierre de mes de `CL=F` (Yahoo Finance; el Excel solo tenía Brent).
+  - Sin ninguno, el promedio mensual del BCCh (`F019.PPB.PRE.41AB.M`,
+    `F019.PPB.PRE.41B.M`), también solo meses terminados.
 - Curva de futuros en la planilla de Bloomberg: contratos genéricos
   `CO1`…`CO40 Comdty` (PX_LAST y FUT_MONTH_YR, el mes de cada contrato).
 - Historia diaria de la curva (hoja CO: `CO1`…`CO36 Comdty`). El mes de cada

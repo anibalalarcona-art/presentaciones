@@ -4,16 +4,14 @@ Energía y commodities.
   Combustibles  precios mayoristas semanales (gasolina 93, 97, diésel; $/lt).
                 Nivel tomado de los Excel de trabajo y extendido cada semana con
                 la variación que publica ENAP los miércoles (sources/enap.py).
-  Brent         histórico: promedio mensual del BCCh (F019.PPB.PRE.41AB.M); el mes
-                en curso, promedio de los cierres diarios de BZ=F (Yahoo Finance)
-                hasta el último día disponible. Sin BCCh: cierre de mes de CO1
-                (Bloomberg) o de BZ=F. Futuros: curva del día (hoja "Brent"),
-                historia diaria (hoja CO) y, sin Bloomberg, contratos BZ de NYMEX
-                (Yahoo Finance).
-  WTI           histórico: promedio mensual del BCCh (F019.PPB.PRE.41B.M); el mes
-                en curso, promedio del precio diario del BCCh (F019.PPB.PRE.41B.D).
-                Futuros: historia diaria (hoja CL) y, sin Bloomberg, contratos CL
-                de NYMEX (Yahoo Finance).
+  Brent y WTI   histórico: cierre de mes del primer contrato, como la hoja "Oil" de
+                los Excel de trabajo (BDH de CO1 Comdty, Per=M, Quote=C), solo
+                meses terminados (hasta el mes anterior al en curso). Brent: CO1
+                de Bloomberg (hoja "Brent") y, después de su último mes, BZ=F de
+                Yahoo Finance; WTI: CL=F de Yahoo Finance. Sin ninguno, el
+                promedio mensual del BCCh (F019.PPB.PRE.41AB.M / 41B.M).
+                Futuros: curva del día (hoja "Brent"), historia diaria (hojas CO y
+                CL) y, sin Bloomberg, contratos BZ / CL de NYMEX (Yahoo Finance).
   Ormuz         buques que cruzan el Estrecho de Ormuz (Bloomberg, manual,
                 hoja "Hormuz": TRHECCCD / TRHWCCCD Index).
 """
@@ -26,8 +24,7 @@ from sources import series, yahoo
 
 S_BRENT = "F019.PPB.PRE.41AB.M"
 S_WTI = "F019.PPB.PRE.41B.M"
-S_WTI_D = "F019.PPB.PRE.41B.D"
-FUENTES_BCCH = [(S_BRENT, "2015-01-01"), (S_WTI, "2015-01-01"), (S_WTI_D, "2024-01-01")]
+FUENTES_BCCH = [(S_BRENT, "2015-01-01"), (S_WTI, "2015-01-01")]
 
 
 def combustibles(desde="inicio_ano"):
@@ -57,37 +54,27 @@ def combustibles(desde="inicio_ano"):
 
 def _petroleo(crudo, desde, comparar):
     """Histórico mensual y curvas de futuros (la última y dos de comparación)."""
-    # promedio mensual del BCCh; el mes en curso (aún sin promedio oficial), promedio parcial
-    # de los precios diarios: WTI del BCCh, Brent de Yahoo (BZ=F)
+    # como la hoja "Oil": cierre de mes del primer contrato, solo meses terminados
+    en_curso = datetime.date.today().replace(day=1)
     if crudo == "brent":
-        # sin la rueda de hoy, que aún no cierra
-        hoy = datetime.date.today().isoformat()
-        prom, diario, de_diario = series.bcch(S_BRENT), {k: v for k, v in yahoo.brent_diario().items() if k < hoy}, "de los cierres diarios de BZ=F (Yahoo Finance)"
         nombre, titulo, lamina = "Brent", "Precio petróleo Brent y futuros (US$/bbl)", "Futuros petróleo"
-    else:
-        prom, diario, de_diario = series.bcch(S_WTI), series.bcch(S_WTI_D), "del precio diario (BCCh)"
-        nombre, titulo, lamina = "WTI", "Precio petróleo WTI y futuros (US$/bbl)", "Futuros petróleo WTI"
-    hist = {d(k).replace(day=1): v for k, v in prom.items()}
-    tipo, parcial = "promedio", None
-    if hist:
-        fuente_hist = f"{nombre}: promedio mensual (BCCh)"
-        por_mes = {}
-        for k, v in diario.items():
-            if v is not None and d(k).replace(day=1) > max(hist):
-                por_mes.setdefault(d(k).replace(day=1), []).append((k, v))
-        for m in sorted(por_mes):
-            hist[m] = sum(v for _, v in por_mes[m]) / len(por_mes[m])
-        if por_mes:
-            m = parcial = max(por_mes)
-            fuente_hist += f"; {mes_label(m)}: promedio {de_diario} al {dia_mes(max(k for k, _ in por_mes[m]))}"
-    elif crudo == "brent":
-        # sin BCCh: cierre de mes de Bloomberg (CO1 Comdty), seguido del de Yahoo (BZ=F)
         bbg = manual.load("brent_historico", {}) or {}
-        yh = yahoo.brent_mensual()
-        hist, tipo = {d(k): v for k, v in {**yh, **bbg}.items()}, "cierre"
-        fuente_hist = "Brent: cierre de mes (Bloomberg, CO1; Yahoo Finance BZ=F)"
+        yh = yahoo.mensual("brent")
+        hist = {d(k): v for k, v in bbg.items()}
+        extra = {d(k): v for k, v in yh.items() if (not bbg or k > max(bbg)) and d(k) < en_curso}
+        hist.update(extra)
+        origen = ("Bloomberg, CO1" + (f"; desde {mes_label(min(extra))}, Yahoo Finance BZ=F" if extra else "")) if bbg else "Yahoo Finance, BZ=F"
     else:
-        raise ValueError("WTI: sin datos del BCCh.")
+        nombre, titulo, lamina = "WTI", "Precio petróleo WTI y futuros (US$/bbl)", "Futuros petróleo WTI"
+        hist, origen = {d(k): v for k, v in yahoo.mensual("wti").items()}, "Yahoo Finance, CL=F"
+    hist = {m: v for m, v in hist.items() if m < en_curso and v is not None}
+    tipo = "cierre"
+    fuente_hist = f"{nombre}: cierre de mes ({origen})"
+    if not hist:
+        # sin cierres: promedio mensual del BCCh
+        prom = series.bcch(S_BRENT if crudo == "brent" else S_WTI)
+        hist = {d(k).replace(day=1): v for k, v in prom.items() if d(k).replace(day=1) < en_curso}
+        tipo, fuente_hist = "promedio", f"{nombre}: promedio mensual (BCCh)"
     curvas = cv.todas(f"{crudo}_futuros", prefiere_suelta=False)
     # la referencia del Brent (27-feb) sirve también para el WTI
     fechas = cv.elegir(curvas, comparar, cv.referencia("brent_futuros"))
@@ -102,8 +89,7 @@ def _petroleo(crudo, desde, comparar):
         # enlace: la curva parte del último dato mensual anterior al mes de la curva
         # (como en la hoja "Oil"); los contratos quedan en su mes de entrega y, entre
         # el enlace y el primer contrato, la línea es continua (dispBlanksAs "span")
-        # (el promedio parcial del mes de la curva también sirve: es de días anteriores a ella)
-        previos = [m for m in hist if (m < d(f).replace(day=1) or m == parcial) and hist[m] is not None]
+        previos = [m for m in hist if m < d(f).replace(day=1) and hist[m] is not None]
         if previos and c and max(previos) < min(c):
             c[max(previos)] = hist[max(previos)]
         sers.append({"name": cv.etiqueta(f, fechas[0]), "values": [r(c.get(m), 2) for m in meses]})
@@ -113,7 +99,6 @@ def _petroleo(crudo, desde, comparar):
         "source": f"{fuente_hist}. {_fuente_futuros(f'{crudo}_futuros', fechas)}" if fechas else f"{fuente_hist}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses], "series": sers,
         "number_format": "0.0", "crudo": nombre, "historico": tipo, "unir_vacios": True,
-        "mes_parcial": parcial.isoformat() if parcial else None,
         "as_of": f"{nombre} {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
         "params": {"desde": desde, "comparar": comparar},
     }

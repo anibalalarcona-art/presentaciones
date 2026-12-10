@@ -530,8 +530,7 @@ def texto_brent(spec):
     i, v = _ultimo(brent["values"])
     m = cats[i]
     verbo = "cerró" if spec.get("historico") == "cierre" else "promedió"
-    en_mes = f"en lo que va de {mes_txt(m)}" if spec.get("mes_parcial") == m.isoformat() else f"en {mes_txt(m)}"
-    lead = f"El precio del {crudo} {verbo} {'en ' if verbo == 'cerró' else ''}USD {nf(v)} por barril {en_mes} {{ref}}"
+    lead = f"El precio del {crudo} {verbo} {'en ' if verbo == 'cerró' else ''}USD {nf(v)} por barril en {mes_txt(m)} {{ref}}"
     j = next((k for k, c in enumerate(cats) if c == m.replace(year=m.year - 1)), None)
     if j is not None and brent["values"][j] is not None:
         a = brent["values"][j]
