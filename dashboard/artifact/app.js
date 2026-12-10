@@ -93,7 +93,9 @@
   function fullParams(id, params) {
     const out = {};
     for (const p of def(id).params) {
-      const v = params && params[p.name] !== undefined ? params[p.name] : p.default;
+      let v = params && params[p.name] !== undefined ? params[p.name] : p.default;
+      // un valor que ya no se ofrece (opción retirada) vuelve al de por defecto
+      if (Array.isArray(p.options) && p.options.length && !p.options.some((o) => String(o[0]) === String(v))) v = p.default;
       out[p.name] = v === null || v === undefined ? "" : String(v);
     }
     return out;

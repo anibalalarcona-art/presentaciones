@@ -423,7 +423,7 @@ def _filtrar_analistas(b, minimo):
     return {**b, "mediana": med}, fuera
 
 
-def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", horizontes="todos"):
+def proyeccion(moneda="USDCLP", fuente="bloomberg", analistas="1", muestra="mes", horizontes="trimestrales"):
     """Forward y mediana de analistas (pantalla FXFC de Bloomberg) desde el spot
     hasta el último horizonte con datos, hoy y hace un mes (emparejados por fecha).
     `analistas`: mínimo de pronósticos vigentes para mostrar la mediana de un horizonte.
@@ -450,10 +450,8 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", hor
         if del_mes:
             b1, b0 = _mediana_mes(b1, ult), _mediana_mes(b0, previa) if b0 else b0
         hz = _horizontes_disponibles(b1)
-        if horizontes == "trimestrales":
-            hz = [h for h in hz if str(h).upper().startswith("Q")]
-        elif horizontes == "proximo_ano":  # como el gráfico anterior: hasta fin del año siguiente
-            hz = [h for h in hz if _fin_trimestre(h).year <= d(ult).year + 1]
+        if horizontes == "trimestrales":  # como la presentación del 13-nov: spot y 4 trimestres
+            hz = [h for h in hz if str(h).upper().startswith("Q")][:4]
         fines = {_fin_trimestre(h) for h in hz}
         mostrados = lambda b: [i for i, h in enumerate(b["horizontes"]) if _fin_trimestre(h) in fines]
         etiq = {_fin_trimestre(h): _horizonte(h) for h in hz}
@@ -504,6 +502,18 @@ def proyeccion(moneda="USDCLP", fuente="auto", analistas="3", muestra="mes", hor
             for txt, usado in (("actual", min1), ("de hace 1 mes", min0)):
                 if usado < minimo:
                     notas.append(f"Excepcionalmente, la mediana {txt} con {usado} analistas {cual} (hay menos de {minimo}).")
+        if minimo < 3:  # sin mínimo (metodología 13-nov): se avisa dónde la mediana descansa en 1 o 2
+            partes = []
+            for b, txt in ((b1, ""), (b0, "en la de hace 1 mes, ")):
+                if not b or not b.get("n"):
+                    continue
+                med = b.get("mediana") or []
+                hs = [etiq[_fin_trimestre(b["horizontes"][i])] for i in mostrados(b)
+                      if i < len(b["n"]) and 0 < b["n"][i] < 3 and i < len(med) and med[i] is not None]
+                if hs:
+                    partes.append(txt + ("todos los horizontes" if len(hs) == len(hz) else ", ".join(hs)))
+            if partes:
+                notas.append(f"Mediana con 1 o 2 analistas {cual}: {'; '.join(partes)}.")
         sin = fuera1 + [h for h in fuera0 if h not in fuera1]
         if sin:
             solo0 = [h for h in fuera0 if h not in fuera1]

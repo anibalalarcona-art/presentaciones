@@ -507,11 +507,14 @@ Gráficos:
   - mediana de Bloomberg (opción "Todos los vigentes"): pronósticos de los
     últimos 36 días, publicada con 3 o más. Verificada: recalculada desde la
     tabla "Firm" calza en los 240 horizontes de las exportaciones del 13-nov y
-    4-dic. Parámetro "Mediana": por defecto "Como Bloomberg (3 o más)"; "Con
-    5 analistas o más" la omite donde hay menos de 5 (lo dice la nota de
-    fuente, tanto para la curva actual como para la de hace 1 mes: "Sin
-    mediana donde hay menos de 3 analistas del mes (2029; y en la de hace 1
-    mes, 2030)"). **Excepción**: si con ese mínimo una de las dos curvas de
+    4-dic. Parámetro "Mediana": por defecto "Sin mínimo de analistas"
+    (metodología 13-nov; la nota avisa dónde descansa en 1 o 2: "Mediana
+    con 1 o 2 analistas del mes: en la de hace 1 mes, todos los
+    horizontes"); "Como Bloomberg (3 o más)" y "Con 5 analistas o más" la
+    omiten donde hay menos (lo dice la nota de fuente, tanto para la curva
+    actual como para la de hace 1 mes: "Sin mediana donde hay menos de 3
+    analistas del mes (2029; y en la de hace 1 mes, 2030)").
+    **Excepción** (con mínimo 3 o 5): si con ese mínimo una de las dos curvas de
     mediana queda sin ningún punto en el gráfico, se usa para esa curva el
     mayor mínimo que deje alguno (hasta 2 analistas) y la nota lo dice
     ("Excepcionalmente, la mediana de hace 1 mes con 2 analistas del mes").
@@ -529,18 +532,26 @@ Gráficos:
     en 0,6% en promedio (máx. 4,3%); en 16 de 120 casos quedan menos de 5
     corredoras, que el mínimo de analistas omite. Verificada contra el
     recálculo de la hoja "Resumen": calza en los 240 horizontes;
-  - parámetro "Horizontes": "Trimestrales y anuales" (por defecto), "Sólo
-    trimestrales" (spot y los trimestres de la exportación; quita 2028,
-    2029…) o "Hasta fin del próximo año" (como el gráfico anterior: al 4-dic,
-    de mar-27 a dic-27). Con la fuente pública del peso los horizontes ya son trimestrales.
+  - parámetro "Horizontes": "Próximos 4 trimestres" (por defecto,
+    metodología 13-nov: spot y los 4 trimestres de la exportación; al 4-dic,
+    mar-27 a dic-27) o "Trimestrales y anuales" (agrega 2028, 2029…). Con la
+    fuente pública del peso los horizontes ya son trimestrales.
     El botón "Agregar sección completa" de Tipo de cambio (y las láminas de
     proyecciones de esa sección) envía sólo los trimestres; el gráfico suelto
     usa lo elegido en su selector;
-  - **comparable con la presentación anterior** (la combinación por
-    defecto): "Sólo los del mes" + "Como Bloomberg (3 o más)". Comparado
-    también con las láminas del 13-nov: forward y mediana calzan en 14 de
-    15 monedas (spot, mar-27, jun-27 y sep-27); el peso argentino difiere
-    por la mediana de 2 analistas. Con la exportación del 4-dic, las curvas
+  - **metodología de la presentación del 13-nov = la combinación por
+    defecto** (10-dic-2026): fuente Bloomberg, "Sólo los del mes", "Sin
+    mínimo de analistas" y "Próximos 4 trimestres". Verificación
+    independiente (script aparte, que lee las hojas FXFC sin el importador
+    del dashboard y recalcula spot, forward y mediana de las corredoras del
+    mes): (a) con los bloques del 13-oct y 13-nov pegados en el Excel de esa
+    fecha reproduce las 15 láminas del 13-nov, 300 de 300 puntos (spot +
+    dic-26, mar-27, jun-27 y sep-27; forward y mediana, actual y 1 mes);
+    (b) con la planilla de Bloomberg del 4-dic reproduce lo que hoy entrega
+    el dashboard por defecto, 300 de 300 puntos (spot + mar-27 a dic-27;
+    actual = 4-dic, 1 mes = 13-nov emparejado por fecha de término). Con
+    "Como Bloomberg (3 o más)" el peso argentino no calzaba (su mediana de
+    noviembre descansa en 1 o 2 corredoras). Con la exportación del 4-dic, las curvas
     "1 mes" (13-nov) reproducen las "actual" de la hoja "Resumen" del
     13-nov en 146 de 150 puntos (spot, mar-27, jun-27, sep-27 y dic-27; el
     dic-26 ya no es un horizonte futuro). Las 4 diferencias son el peso
@@ -578,9 +589,9 @@ Gráficos:
     se llama "EEE actual"/"EEE 1 mes" y la leyenda compartida de la lámina lo
     dice (con otras monedas de Bloomberg en la misma lámina dice "Analistas").
   - **Spot**: dólar observado. "1 mes": el mismo cálculo 30 días antes.
-  - Parámetro "Fuente (peso chileno)": automática (Bloomberg mientras su
-    último dato tenga a lo más 7 días menos que el público), Bloomberg o
-    BCCh y FRED. Las demás monedas no tienen fuente pública de consenso: se
+  - Parámetro "Fuente (peso chileno)": Bloomberg (por defecto, metodología
+    13-nov), "La más reciente" (Bloomberg mientras su último dato tenga a lo
+    más 7 días menos que el público) o BCCh y FRED. Las demás monedas no tienen fuente pública de consenso: se
     quedan con Bloomberg.
 - **TCR** (BIS `WS_EER`, real, canasta amplia, mensual):
   - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan

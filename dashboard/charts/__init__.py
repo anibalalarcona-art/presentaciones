@@ -100,15 +100,16 @@ CATALOG = [
      "build": cambiario.proyeccion,
      "params": [{"name": "moneda", "label": "Moneda", "options": cambiario.monedas_proyeccion, "default": "USDCLP"},
                 {"name": "fuente", "label": "Fuente (peso chileno)", "options": [
-                    ["auto", "La más reciente"], ["bloomberg", "Bloomberg"], ["publica", "BCCh y FRED"]],
-                 "default": "auto"},
+                    ["bloomberg", "Bloomberg (metodología 13-nov)"], ["auto", "La más reciente"], ["publica", "BCCh y FRED"]],
+                 "default": "bloomberg"},
                 {"name": "analistas", "label": "Mediana", "options": [
-                    ["3", "Como Bloomberg (3 o más)"], ["5", "Con 5 analistas o más"]], "default": "3"},
+                    ["1", "Sin mínimo de analistas (metodología 13-nov)"], ["3", "Como Bloomberg (3 o más)"],
+                    ["5", "Con 5 analistas o más"]], "default": "1"},
                 {"name": "muestra", "label": "Pronósticos", "options": [
-                    ["mes", "Sólo los del mes"], ["todas", "Todos los vigentes (Bloomberg)"]], "default": "mes"},
+                    ["mes", "Sólo los del mes (metodología 13-nov)"], ["todas", "Todos los vigentes (Bloomberg)"]], "default": "mes"},
                 {"name": "horizontes", "label": "Horizontes", "options": [
-                    ["todos", "Trimestrales y anuales"], ["trimestrales", "Sólo trimestrales"],
-                    ["proximo_ano", "Hasta fin del próximo año"]], "default": "todos"}]},
+                    ["trimestrales", "Próximos 4 trimestres (metodología 13-nov)"],
+                    ["todos", "Trimestrales y anuales"]], "default": "trimestrales"}]},
     {"id": "paridades", "nombre": "Paridades por región (índice)", "tema": "Tipo de cambio",
      "fuente": "BCCh (paridades diarias)", "build": cambiario.paridades_region,
      "params": [{"name": "region", "label": "Región", "options": [["latam", "Latam"], ["desarrollados", "Desarrollados"],
