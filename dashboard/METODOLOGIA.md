@@ -665,9 +665,18 @@ Gráficos:
 
 **Brent y futuros**:
 
-- Histórico: cierre de mes de Bloomberg (`CO1 Comdty`, BDH mensual, como en
-  la hoja "Oil"). Si no está cargado, se usa el promedio mensual del BCCh
-  (`F019.PPB.PRE.41AB.M`).
+- Histórico (Brent y WTI, desde el 10-dic-2026): **promedio mensual del
+  BCCh** (`F019.PPB.PRE.41AB.M` y `F019.PPB.PRE.41B.M`; el de noviembre se
+  publicó a comienzos de diciembre: Brent 95,66 y WTI 89,38 US$/bbl). El mes
+  en curso, que aún no tiene promedio oficial, va como promedio parcial de
+  los precios diarios: WTI del BCCh (`F019.PPB.PRE.41B.D`, publica con unos
+  días de rezago) y Brent de los cierres de `BZ=F` (Yahoo Finance, sin la
+  rueda del día, que no ha cerrado); el BCCh no tiene Brent diario. La nota
+  lo dice ("dic-26: promedio del precio diario (BCCh) al 7-dic") y el
+  párrafo propuesto dice "en lo que va de diciembre". La curva del mes en
+  curso parte de ese promedio parcial. Antes, el Brent usaba el cierre de
+  mes de Bloomberg (`CO1 Comdty`, como la hoja "Oil"); queda solo si no hay
+  datos del BCCh.
 - Curva de futuros en la planilla de Bloomberg: contratos genéricos
   `CO1`…`CO40 Comdty` (PX_LAST y FUT_MONTH_YR, el mes de cada contrato).
 - Historia diaria de la curva (hoja CO: `CO1`…`CO36 Comdty`). El mes de cada
@@ -804,6 +813,12 @@ BCCh al cierre de cada trimestre).
   - Nunca "-0.0": un negativo que redondea a cero usa el formato "0.0;0.0"
     en ese punto (sin cambiar el dato); en la tabla de incidencias, "0.00".
   - La vista previa y el dashboard hacen lo mismo.
+- **Títulos de las proyecciones de tipo de cambio**: los 15 en una línea y
+  del mismo tamaño, el que deja caber al más largo ("Peso colombiano
+  (USDCOP)", "Dólar canadiense (USDCAD)") en el 75% del ancho del gráfico
+  (PowerPoint parte el título pasado ~80%): 10 pt con 5 gráficos por lámina
+  (`titulos_familia`, `tamTituloUnaLinea`, medido con las métricas de Arial
+  negrita). Con menos gráficos por lámina vuelven a 12 pt.
 - **Todo en Arial**: al armar la presentación, las fuentes del tema (Aptos)
   pasan a Arial y cualquier fuente explícita de láminas, gráficos, patrón y
   diseños también (las tablas de forwards e incidencias venían en "Scotia" y

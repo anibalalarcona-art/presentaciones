@@ -548,6 +548,8 @@ def proyeccion(moneda="USDCLP", fuente="bloomberg", analistas="1", muestra="mes"
     return {
         "kind": "chart", "chart_type": "line", "template": "fx_proyeccion",
         "title": f"{NOMBRES_FX.get(moneda, moneda)} ({moneda}){star}", "subtitle": "",
+        # títulos en una línea y del mismo tamaño en los 15 (los fija el más largo)
+        "titulos_familia": [f"{NOMBRES_FX.get(m, m)} ({m}){'*' if m in APRECIA else ''}" for m in ORDEN_FX],
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
         "source": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
                    f"{fuente_txt}, al {fecha_txt(ult)}."),

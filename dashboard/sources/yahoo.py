@@ -5,7 +5,8 @@ contrato, como respaldo de Bloomberg cuando no se carga su planilla.
   WTI    CL<mes><aa>.NYM  (NYMEX Light Sweet Crude, el mismo contrato que CL Comdty)
   Brent  BZ<mes><aa>.NYM  (NYMEX Brent Last Day Financial: se liquida contra el
                            Brent de ICE, CO Comdty, por lo que sigue su precio)
-  BZ=F   Brent primer contrato (para el histórico mensual, cierre de mes)
+  BZ=F   Brent primer contrato (cierre de mes, y cierres diarios para el promedio
+         del mes en curso)
 
 Las curvas se guardan en data/series/yahoo/<nombre>.json con la misma forma
 que la historia de Bloomberg: {"YYYY-MM-DD": {"YYYY-MM-01 (mes de entrega)": precio}}.
@@ -126,6 +127,16 @@ def actualizar_brent_mensual(rango="10y"):
         obs[f[:8] + "01"] = diarios[f]
     prev = brent_mensual()
     prev.update(obs)
-    store.save(_key("brent_mensual"), {"actualizado": datetime.datetime.now().isoformat(timespec="seconds"),
-                                        "obs": dict(sorted(prev.items()))})
+    ahora = datetime.datetime.now().isoformat(timespec="seconds")
+    store.save(_key("brent_mensual"), {"actualizado": ahora, "obs": dict(sorted(prev.items()))})
+    # los cierres diarios, para el promedio del mes en curso (el BCCh publica el del mes cerrado)
+    dia = brent_diario()
+    dia.update(diarios)
+    store.save(_key("brent_diario"), {"actualizado": ahora, "obs": dict(sorted(dia.items()))})
     return f"{max(diarios)}"
+
+
+def brent_diario():
+    """Cierres diarios del primer contrato (BZ=F), {YYYY-MM-DD: precio}."""
+    c = store.load(_key("brent_diario"), None)
+    return (c or {}).get("obs", {})

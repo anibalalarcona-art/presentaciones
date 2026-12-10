@@ -264,7 +264,11 @@
       title: { display: true, text: lineas(inf.rotulo, pt(inf.titulo_sz), true), color: hex(inf.titulo_color || inf.color), font: font(pt(inf.titulo_sz), true), padding: { bottom: 6 } },
       subtitle: { display: false },
     } : slide ? {
-      title: { display: !!spec.title, text: lineas(spec.title || "", 12, true), color: "#000", font: font(12, true), padding: { bottom: spec.subtitle ? 0 : 6 } },
+      // familia de gráficos con títulos en una línea (proyecciones de tipo de cambio): el mismo tamaño que en el PowerPoint
+      title: (() => {
+        const tsz = spec.titulos_familia && opt.anchoPx ? ValtinPptx.tamTituloUnaLinea(spec.titulos_familia, opt.anchoPx, 12) : 12;
+        return { display: !!spec.title, text: tsz < 12 ? spec.title : lineas(spec.title || "", 12, true), color: "#000", font: font(tsz, true), padding: { bottom: spec.subtitle ? 0 : 6 } };
+      })(),
       subtitle: { display: !!spec.subtitle, text: lineas(spec.subtitle || "", 10, false), color: "#000", font: font(10), padding: { bottom: 6 } },
     } : {};
     // vistas previas (lámina/página): tamaño de diseño fijo, a la densidad que pide la escala

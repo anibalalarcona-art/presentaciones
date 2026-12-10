@@ -364,6 +364,37 @@
     }
   }
 
+  /** Ancho de un texto en Arial negrita, en pt (métricas de Arial, en milésimas de em). */
+  const ANCHO_ARIAL_NEGRITA = {238: "'", 278: " ,./I\\ijlíÍ", 280: "|", 333: "!()-:;[]`ft", 389: "*r{}", 474: '"', 500: "z",
+    556: "#$0123456789J_aceksvxyáé", 584: "+<=>^~", 611: "?FLTZbdghnopquóúñü", 667: "EPSVXYÉ", 722: "&ABCDHKNRUÁÚÑ",
+    778: "GOQwÓ", 833: "M", 889: "%m", 944: "W", 975: "@"};
+  const anchoChar = {};
+  for (const [w, cs] of Object.entries(ANCHO_ARIAL_NEGRITA)) for (const c of cs) anchoChar[c] = +w;
+  function anchoArialNegrita(texto, sz) {
+    let w = 0;
+    for (const c of String(texto)) w += anchoChar[c] || 611;
+    return (w / 1000) * sz;
+  }
+  /**
+   * Tamaño (pt, de a medio punto) para que el título más largo de una familia de gráficos
+   * quepa en una línea: PowerPoint parte el título cuando pasa de ~80% del ancho del gráfico
+   * (se usa 75%). Nunca más grande que el de la plantilla.
+   */
+  function tamTituloUnaLinea(titulos, anchoPt, actual) {
+    const w = Math.max(...titulos.map((t) => anchoArialNegrita(t, 1)));
+    return Math.min(actual, Math.max(7, Math.floor((2 * 0.75 * anchoPt) / w) / 2));
+  }
+  function tituloUnaLinea(doc, titulos, anchoPt) {
+    const rich = path(doc.documentElement, "c:chart/c:title/c:tx/c:rich");
+    if (!rich) return;
+    const rprs = ["rPr", "defRPr", "endParaRPr"].flatMap((t) => Array.from(rich.getElementsByTagNameNS(NS.a, t)));
+    const conSz = rprs.find((r) => r.getAttribute("sz"));
+    const sz = tamTituloUnaLinea(titulos, anchoPt, conSz ? +conSz.getAttribute("sz") / 100 : 12);
+    for (const r of rprs) r.setAttribute("sz", Math.round(sz * 100));
+    const bp = kid(rich, NS.a, "bodyPr");
+    if (bp) bp.setAttribute("wrap", "none");
+  }
+
   function setPointColors(doc, ser, colors, pie) {
     const tpl = kid(ser, NS.c, "dPt");
     kids(ser, NS.c, "dPt").forEach((d) => d.remove());
@@ -879,6 +910,7 @@
     writeSeries(doc, spec);
     setValueAxis(doc, spec.axis);
     setChartTitle(doc, spec.title || "", spec.subtitle || "");
+    if (spec.titulos_familia && anchoPt) tituloUnaLinea(doc, spec.titulos_familia, anchoPt);
     const sers = Array.from(doc.getElementsByTagNameNS(NS.c, "ser"));
     if (spec.highlight_last && sers.length) {
       const n = spec.series[0].values.length;
@@ -2133,7 +2165,7 @@
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, sinAsomarMarca, rotulosApretados, rotuloBarras, empujesBarras, barraDetras, rangoEje, textoSobre, rotuloLinea, pasoRedondo, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, sinAsomarMarca, rotulosApretados, rotuloBarras, empujesBarras, tamTituloUnaLinea, barraDetras, rangoEje, textoSobre, rotuloLinea, pasoRedondo, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
     tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);
