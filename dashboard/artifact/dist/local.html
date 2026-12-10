@@ -373,7 +373,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 
     <p class="muted org-ayuda">Arrastra los gráficos (⠿) para reordenarlos o pasarlos a otra lámina; suéltalos entre dos láminas para crear una nueva. Las láminas se mueven por su asa ⠿. Títulos y fuente: botón <b>Textos</b>.</p>
     <div id="slides" class="slides"></div>
-    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>Agregar</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
+    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>+ Presentación</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
 
     <div class="deck-actions">
       <button id="btn-build" class="btn primary wide" type="button">Generar PowerPoint</button>
@@ -396,6 +396,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <h2>Informe de Inflación</h2>
       <span id="inf-count" class="muted"></span>
       <button id="btn-ver-inf" class="btn ghost small" type="button">Vista previa</button>
+    </div>
+    <div class="row base-row">
+      <button id="btn-inf-base" class="btn primary small" type="button" title="Arma el informe base completo (mismas figuras, orden y secciones) con los datos y párrafos propuestos de hoy">Crear informe base</button>
+      <button id="btn-inf-base-save" class="btn ghost small" type="button" title="El informe actual pasa a ser la base (compartida)">Guardar como base</button>
+      <span id="inf-base-info" class="muted small"></span>
     </div>
     <div class="row presets" id="inf-guardados-row" hidden>
       <select id="inf-guardado" aria-label="Informes guardados"><option value="">Informes guardados…</option></select>
@@ -427,6 +432,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   <div class="preview-head">
     <div><h2 id="vp-title">Presentación</h2><span id="vp-sub" class="muted"></span></div>
     <div class="row">
+      <button id="btn-base-save-2" class="btn ghost" type="button" title="La presentación actual pasa a ser la base (compartida); reemplaza la base anterior">Guardar como base</button>
+      <button id="btn-base-2" class="btn ghost" type="button" title="Arma la presentación base completa con los datos de hoy">Crear presentación base</button>
       <button id="btn-build-2" class="btn primary" type="button">Generar PowerPoint</button>
       <button id="btn-xlsx-2" class="btn ghost" type="button" title="Los mismos gráficos de la presentación, con sus datos, en un Excel (una hoja por lámina)">Descargar Excel</button>
       <button id="btn-clear-2" class="btn ghost danger" type="button">Vaciar presentación</button>
@@ -440,6 +447,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div><h2 id="vi-title">Informe de Inflación</h2><span id="vi-sub" class="muted"></span></div>
     <div class="row">
       <button id="btn-real-inf" class="btn ghost btn-real" type="button" aria-pressed="false" title="Ver las páginas a tamaño real (desliza hacia el lado)">Tamaño real</button>
+      <button id="btn-inf-base-save-2" class="btn ghost" type="button" title="El informe actual pasa a ser la base (compartida); reemplaza la base anterior">Guardar como base</button>
+      <button id="btn-inf-base-2" class="btn ghost" type="button" title="Arma el informe base completo con los datos y párrafos propuestos de hoy">Crear informe base</button>
       <button id="btn-build-inf-2" class="btn primary" type="button">Generar informe (PowerPoint)</button>
       <button id="btn-xlsx-inf-2" class="btn ghost" type="button" title="Las figuras y tablas del informe, con sus datos, en un Excel (una hoja por figura)">Descargar Excel</button>
       <button id="btn-clear-inf-2" class="btn ghost danger" type="button">Vaciar informe</button>
@@ -2069,6 +2078,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     deck: loadDeck(),
     presets: [],
     base: null,        // presentación base {deck, guardado}: compartida (db config/base) y en este navegador
+    baseInf: null,     // informe base {informe, guardado}: compartido (db config/base_inf) y en este navegador
     temas: loadTemas(),   // {asignacion: {chart_id: tema}, extras: [temas creados]}
     tab: loadPref("valtin.tab"),
     db: null,
@@ -2606,9 +2616,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       el("div", { class: "card-head" }, [
         el("div", {}, [el("h3", { text: d.nombre }), el("div", { class: "src", text: "Fuente: " + d.fuente })]),
         el("div", { class: "card-add" }, [
-          el("button", { class: "btn primary small add", type: "button", text: "Agregar", title: "Agrega el gráfico a la lámina activa (o a una nueva si está llena)", onclick: () => addToDeck(d.id, false) }),
-          el("button", { class: "btn ghost small add", type: "button", text: "+ Nueva lámina", title: "Agrega el gráfico en una lámina nueva", onclick: () => addToDeck(d.id, true) }),
-          el("button", { class: "btn ghost small add", type: "button", text: "+ Informe", title: "Agrega el gráfico al Informe de Inflación, con un párrafo propuesto", onclick: () => addToInforme(d.id) }),
+          el("button", { class: "btn primary small add", type: "button", text: "+ Presentación", title: "Agrega el gráfico a la presentación, en la lámina activa (o en una nueva si está llena)", onclick: () => addToDeck(d.id, false) }),
+          el("button", { class: "btn primary small add", type: "button", text: "+ Informe", title: "Agrega el gráfico al Informe de Inflación, con un párrafo propuesto", onclick: () => addToInforme(d.id) }),
+          el("button", { class: "btn ghost small add", type: "button", text: "+ Nueva lámina", title: "Agrega el gráfico a la presentación, en una lámina nueva", onclick: () => addToDeck(d.id, true) }),
         ]),
       ]),
       el("div", { class: "card-title-preview" }),
@@ -2688,6 +2698,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   function renderBaseInfo() {
     const n = baseSlides().length;
     $("btn-base").disabled = !n;
+    $("btn-base-2").disabled = !n;
     $("base-info").textContent = n ? `Base: ${n} láminas, guardada el ${fmtDate(state.base.guardado)}` : "Aún no hay presentación base";
   }
   function ponerBase(b) {
@@ -2736,15 +2747,22 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     else go();
   }
   function panelBase(tema) {
-    const slides = baseSlides((id) => temaDe(id) === tema);
-    if (!slides.length) return null;
-    const n = slides.reduce((a, l) => a + l.items.length, 0);
+    const enTema = (id) => temaDe(id) === tema;
+    const slides = baseSlides(enTema);
+    const bloques = baseBloques(enTema);
+    if (!slides.length && !bloques.length) return null;
+    const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    const txt = [slides.length ? `Presentación base: ${pl(slides.length, "lámina", "láminas")} con ${pl(slides.reduce((a, l) => a + l.items.length, 0), "elemento", "elementos")}, en el mismo orden y agrupación (se agregan después de la lámina activa).` : "",
+      bloques.length ? `Informe base: ${pl(bloques.length, "figura", "figuras")} en el mismo orden, con sus párrafos propuestos con los datos de hoy.` : ""].filter(Boolean).join(" ");
     return el("section", { class: "card wide grupos" }, [
       el("div", { class: "card-head" }, [
-        el("div", {}, [el("h3", { text: "Como en la presentación base" }),
-          el("div", { class: "src", text: `${slides.length} ${slides.length === 1 ? "lámina" : "láminas"} con ${n} ${n === 1 ? "elemento" : "elementos"}, en el mismo orden y agrupación. Se agregan después de la lámina activa.` })]),
-        el("div", { class: "card-add" }, el("button", { class: "btn primary small", type: "button",
-          text: `Agregar en orden base (${slides.length} ${slides.length === 1 ? "lámina" : "láminas"})`, onclick: () => addBase(tema) })),
+        el("div", {}, [el("h3", { text: "Como en las bases" }), el("div", { class: "src", text: txt })]),
+        el("div", { class: "card-add" }, [
+          slides.length ? el("button", { class: "btn primary small", type: "button",
+            text: `+ Presentación en orden base (${pl(slides.length, "lámina", "láminas")})`, onclick: () => addBase(tema) }) : null,
+          bloques.length ? el("button", { class: "btn primary small", type: "button",
+            text: `+ Informe en orden base (${pl(bloques.length, "figura", "figuras")})`, onclick: () => addBaseInf(tema) }) : null,
+        ].filter(Boolean)),
       ]),
     ]);
   }
@@ -2756,8 +2774,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     d.slides.splice(pos, 0, ...slides);
     d.activa = pos + slides.length - 1;
     saveDeck();
+    setDoc("pres");
     renderDeck();
-    toast(slides.length > 1 ? `Agregadas ${slides.length} láminas` : "Agregada 1 lámina");
+    toast(slides.length > 1 ? `Agregadas ${slides.length} láminas a la presentación` : "Agregada 1 lámina a la presentación");
   }
   /** Pedido puntual: en la lámina de forwards de inflación, la tabla a la izquierda del gráfico. */
   function migrarForwards() {
@@ -2769,6 +2788,91 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       if (i >= 0 && j > i) { const [t] = s.items.splice(j, 1); s.items.splice(i, 0, t); }
     }
     saveDeck();
+  }
+
+  /* ---------------------------------------------------------------- informe base */
+  // Igual que la presentación base: un informe modelo (figuras, orden y secciones). Al armarlo,
+  // los párrafos de cada gráfico vuelven a proponerse con los datos del día.
+  const BASE_INF_KEY = "valtin.base.inf";
+  function baseInfLocal() {
+    try { const b = JSON.parse(loadPref(BASE_INF_KEY) || "null"); return b && b.informe && Array.isArray(b.informe.bloques) ? b : null; } catch (_) { return null; }
+  }
+  /** Bloques del informe base (copias nuevas). Con `filtro(chart_id)` solo las figuras que cumplen. */
+  function baseBloques(filtro) {
+    if (!state.baseInf) return [];
+    const pmHoy = new Map((state.bundle.informe_pm || []).map((p) => [p.id, p]));
+    return clone(state.baseInf.informe.bloques)
+      .filter((b) => (b.libre ? !filtro : def(b.chart_id) && (!filtro || filtro(b.chart_id))))
+      .map((b) => {
+        b.uid = uid();
+        if (!b.libre) {  // párrafo y viñeta: los propuestos de hoy (se conserva si estaban incorporados)
+          b.parrafo = { texto: null, incluir: !!(b.parrafo && b.parrafo.incluir) };
+          b.resumen = { texto: null, incluir: !!(b.resumen && b.resumen.incluir) };
+        } else if (b.propuesta_pm && pmHoy.has(b.propuesta_pm)) {
+          const p = pmHoy.get(b.propuesta_pm);
+          b.parrafo = { texto: p.parrafo, incluir: true };
+          b.resumen = { texto: p.resumen || "", incluir: !!p.resumen };
+          b.conResumen = !!p.resumen;
+        }
+        return b;
+      });
+  }
+  function renderBaseInfInfo() {
+    const n = baseBloques().filter((b) => !b.libre).length;
+    $("btn-inf-base").disabled = !state.baseInf;
+    $("btn-inf-base-2").disabled = !state.baseInf;
+    $("inf-base-info").textContent = state.baseInf ? `Base: ${n} figuras, guardada el ${fmtDate(state.baseInf.guardado)}` : "Aún no hay informe base";
+  }
+  function ponerBaseInf(b) {
+    const antes = JSON.stringify(state.baseInf);
+    state.baseInf = b;
+    if (JSON.stringify(b) === antes) return;
+    renderBaseInfInfo();
+    renderCatalog();
+  }
+  async function guardarBaseInf(auto) {
+    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+    const informe = clone(state.informe);
+    const b = { informe, guardado: new Date().toISOString() };
+    try {
+      if (state.db) await state.db.collection("config").doc("base_inf").set(b);
+    } catch (e) { return toast("No se pudo guardar la base: " + ((e && e.message) || e), true); }
+    savePref(BASE_INF_KEY, JSON.stringify(b));
+    ponerBaseInf(b);
+    toast(auto ? "Guardé tu informe actual como informe base" : "Informe base guardado");
+  }
+  function pedirGuardarBaseInf() {
+    if (!state.informe.bloques.length) return toast("El informe está vacío.", true);
+    if (state.baseInf) askConfirm("¿Reemplazar el informe base por el actual?", () => guardarBaseInf(false));
+    else guardarBaseInf(false);
+  }
+  function baseInfInicial() {
+    if (state.baseInf || loadPref("valtin.base.inf.auto") || !state.informe.bloques.length) return;
+    savePref("valtin.base.inf.auto", "1");
+    guardarBaseInf(true);
+  }
+  function crearInformeDesdeBase() {
+    if (!state.baseInf) return toast("Aún no hay informe base: arma uno y pulsa \"Guardar como base\".", true);
+    const bloques = baseBloques();
+    const go = () => {
+      state.informe = { ...emptyInforme(), bloques };  // título y archivo: los del mes en curso
+      saveInforme();
+      renderInformePanel();
+      if (state.vista === "inf") renderVistaInforme();
+      toast(`Informe base: ${bloques.filter((b) => !b.libre).length} figuras con los datos de hoy`);
+    };
+    if (state.informe.bloques.length) askConfirm("¿Reemplazar el informe actual por la base?", go);
+    else go();
+  }
+  function addBaseInf(tema) {
+    const bloques = baseBloques((id) => temaDe(id) === tema);
+    if (!bloques.length) return;
+    state.informe.bloques.push(...bloques);
+    saveInforme();
+    setDoc("inf");
+    renderInformePanel();
+    if (state.vista === "inf") renderVistaInforme();
+    toast(bloques.length > 1 ? `Agregadas ${bloques.length} figuras al informe` : "Agregada 1 figura al informe");
   }
 
   /* ---------------------------------------------------------------- armado de la presentación */
@@ -2788,8 +2892,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       d.activa = pos;
     }
     saveDeck();
+    setDoc("pres");
     renderDeck();
-    toast(`Agregado a la lámina ${d.activa + 1}`);
+    toast(`Agregado a la presentación, lámina ${d.activa + 1}`);
   }
 
   /** Reparte los gráficos de `old` (en orden) en láminas de `n`; las tablas van solas.
@@ -3876,8 +3981,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     const g = lista.slice().sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "")).pop();
     if (loadPref("valtin.informe.version") === versionDe(g)) return;
     abrirGuardado(g);
-    setDoc("inf");
-    toast(`Se abrió en el editor: ${g.nombre || g.id}.`);
+    toast(`Se abrió en el editor del informe: ${g.nombre || g.id}.`);
   }
 
   function nuevoParrafo(pm) {
@@ -3985,11 +4089,17 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   async function connectDb() {
     state.presets = localPresets();
     renderPresets();
-    if (!(window.claude && window.claude.use)) return baseInicial();
+    if (!(window.claude && window.claude.use)) return (baseInicial(), baseInfInicial());
     let db = null;
     try { db = await window.claude.use("db"); } catch (_) { db = null; }
-    if (!db) return baseInicial();
+    if (!db) return (baseInicial(), baseInfInicial());
     state.db = db;
+    let primeraInf = true;
+    db.collection("config").doc("base_inf").onSnapshot((doc) => {
+      const b = doc.exists ? doc.data() : null;
+      if (b && b.informe && Array.isArray(b.informe.bloques)) { savePref(BASE_INF_KEY, JSON.stringify(b)); ponerBaseInf(b); }
+      if (primeraInf) { primeraInf = false; baseInfInicial(); }
+    }, () => { if (primeraInf) { primeraInf = false; baseInfInicial(); } });
     let primera = true;
     db.collection("config").doc("base").onSnapshot((doc) => {
       const b = doc.exists ? doc.data() : null;
@@ -4105,6 +4215,12 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     $("btn-preset-save").addEventListener("click", savePreset);
     $("btn-base").addEventListener("click", crearDesdeBase);
     $("btn-base-save").addEventListener("click", pedirGuardarBase);
+    $("btn-base-2").addEventListener("click", crearDesdeBase);
+    $("btn-base-save-2").addEventListener("click", pedirGuardarBase);
+    $("btn-inf-base").addEventListener("click", crearInformeDesdeBase);
+    $("btn-inf-base-save").addEventListener("click", pedirGuardarBaseInf);
+    $("btn-inf-base-2").addEventListener("click", crearInformeDesdeBase);
+    $("btn-inf-base-save-2").addEventListener("click", pedirGuardarBaseInf);
     $("btn-preset-load").addEventListener("click", loadPreset);
     $("btn-preset-del").addEventListener("click", deletePreset);
     $("btn-inf-abrir").addEventListener("click", abrirInformeGuardado);
@@ -4133,7 +4249,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     state.informe.bloques = state.informe.bloques.filter((b) => b.libre || def(b.chart_id));
     migrarForwards();
     state.base = baseLocal();
+    state.baseInf = baseInfLocal();
     renderBaseInfo();
+    renderBaseInfInfo();
     renderStatus();
     renderTabs();
     renderCatalog();

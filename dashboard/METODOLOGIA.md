@@ -822,7 +822,7 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   PowerPoint; en el Excel sus celdas van junto a los datos de los gráficos.
   Las fuentes de la lámina se combinan ("Fuente: INE, Bloomberg, al …" +
   "Fuente: Bloomberg, al …" → "Fuente: INE y Bloomberg, al …"; sólo si tienen
-  la misma fecha). **Agregar** sigue poniendo una tabla sola en lámina nueva.
+  la misma fecha). **+ Presentación** sigue poniendo una tabla sola en lámina nueva.
   Si una lámina de sección cambia de gráficos, pierde la disposición original
   y usa la automática.
 - **Presentación base**: una presentación modelo (orden, agrupación y textos
@@ -830,15 +830,34 @@ láminas 3 a 9 de `referencias/Laminas 13112026.pptx`:
   datos compartida del dashboard (`config/base`) y en el navegador.
   **Crear presentación base** la arma completa con los datos del día (si hay
   una presentación en curso, pide confirmar antes de reemplazarla).
-  **Guardar como base** convierte la presentación actual en la base. En cada
-  pestaña de gráficos, el panel "Como en la presentación base" agrega, después
-  de la lámina activa, las láminas de la base que tienen algún gráfico de esa
-  pestaña, en el mismo orden. La primera vez que se abre esta versión, si no
-  hay base, la presentación en curso pasa a serlo; además, en la lámina de
-  forwards de inflación, la tabla queda a la izquierda del gráfico.
+  **Guardar como base** convierte la presentación actual en la base. Ambos
+  botones están en la pestaña superior **Presentación** y arriba del panel
+  "Presentación Valtin". En cada pestaña de gráficos, el panel "Como en las
+  bases" (**+ Presentación en orden base**) agrega, después de la lámina
+  activa, las láminas de la base que tienen algún gráfico de esa pestaña, en
+  el mismo orden. La primera vez que se abre esta versión, si no hay base, la
+  presentación en curso pasa a serlo; además, en la lámina de forwards de
+  inflación, la tabla queda a la izquierda del gráfico.
+- **Presentación e informe con el mismo peso**: salen del mismo dashboard, así
+  que cada tarjeta tiene **+ Presentación** y **+ Informe** con el mismo
+  estilo (más **+ Nueva lámina**), y cada documento tiene su base, sus botones
+  en su pestaña superior y en su panel, y su botón "en orden base" en cada
+  pestaña de gráficos. Agregar a uno abre su panel; al abrir el dashboard ya
+  no se cambia solo al panel del informe cuando llega un informe guardado
+  nuevo (se carga en su editor y se avisa).
+- **Informe base**: como la presentación base, pero del Informe de Inflación
+  (figuras, orden, secciones y qué párrafos van incorporados), en
+  `config/base_inf` y en el navegador. **Crear informe base** lo arma con los
+  datos de hoy: los párrafos y viñetas de cada figura vuelven a ser los
+  propuestos del día (un texto editado a mano no se arrastra), los de Política
+  Monetaria propuestos se renuevan y los párrafos escritos a mano se
+  conservan; el título y el archivo quedan en los del mes en curso.
+  **+ Informe en orden base** agrega al final las figuras de la base que son
+  de esa pestaña. La primera vez, si no hay informe base, el informe en curso
+  pasa a serlo.
 - **Textos**: el botón de cada lámina abre título, títulos y subtítulos de los
   gráficos, subtítulo de la lámina, mensaje clave y fuente.
-- **Agregar** sigue llenando la lámina activa (marcada en azul) hasta
+- **+ Presentación** sigue llenando la lámina activa (marcada en azul) hasta
   "Gráficos por lámina nueva"; **Reorganizar** reparte con esa cantidad sólo
   las láminas sueltas (las secciones agrupadas no cambian).
 - **Panel ancho / angosto**: botón en la cabecera; con más ancho, la miniatura

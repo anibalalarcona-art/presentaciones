@@ -373,7 +373,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 
     <p class="muted org-ayuda">Arrastra los gráficos (⠿) para reordenarlos o pasarlos a otra lámina; suéltalos entre dos láminas para crear una nueva. Las láminas se mueven por su asa ⠿. Títulos y fuente: botón <b>Textos</b>.</p>
     <div id="slides" class="slides"></div>
-    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>Agregar</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
+    <p id="deck-empty" class="muted center">Agrega gráficos con el botón <b>+ Presentación</b> de cada tarjeta. Van a la lámina activa (marcada en azul) mientras tenga espacio.</p>
 
     <div class="deck-actions">
       <button id="btn-build" class="btn primary wide" type="button">Generar PowerPoint</button>
@@ -396,6 +396,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
       <h2>Informe de Inflación</h2>
       <span id="inf-count" class="muted"></span>
       <button id="btn-ver-inf" class="btn ghost small" type="button">Vista previa</button>
+    </div>
+    <div class="row base-row">
+      <button id="btn-inf-base" class="btn primary small" type="button" title="Arma el informe base completo (mismas figuras, orden y secciones) con los datos y párrafos propuestos de hoy">Crear informe base</button>
+      <button id="btn-inf-base-save" class="btn ghost small" type="button" title="El informe actual pasa a ser la base (compartida)">Guardar como base</button>
+      <span id="inf-base-info" class="muted small"></span>
     </div>
     <div class="row presets" id="inf-guardados-row" hidden>
       <select id="inf-guardado" aria-label="Informes guardados"><option value="">Informes guardados…</option></select>
@@ -427,6 +432,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   <div class="preview-head">
     <div><h2 id="vp-title">Presentación</h2><span id="vp-sub" class="muted"></span></div>
     <div class="row">
+      <button id="btn-base-save-2" class="btn ghost" type="button" title="La presentación actual pasa a ser la base (compartida); reemplaza la base anterior">Guardar como base</button>
+      <button id="btn-base-2" class="btn ghost" type="button" title="Arma la presentación base completa con los datos de hoy">Crear presentación base</button>
       <button id="btn-build-2" class="btn primary" type="button">Generar PowerPoint</button>
       <button id="btn-xlsx-2" class="btn ghost" type="button" title="Los mismos gráficos de la presentación, con sus datos, en un Excel (una hoja por lámina)">Descargar Excel</button>
       <button id="btn-clear-2" class="btn ghost danger" type="button">Vaciar presentación</button>
@@ -440,6 +447,8 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
     <div><h2 id="vi-title">Informe de Inflación</h2><span id="vi-sub" class="muted"></span></div>
     <div class="row">
       <button id="btn-real-inf" class="btn ghost btn-real" type="button" aria-pressed="false" title="Ver las páginas a tamaño real (desliza hacia el lado)">Tamaño real</button>
+      <button id="btn-inf-base-save-2" class="btn ghost" type="button" title="El informe actual pasa a ser la base (compartida); reemplaza la base anterior">Guardar como base</button>
+      <button id="btn-inf-base-2" class="btn ghost" type="button" title="Arma el informe base completo con los datos y párrafos propuestos de hoy">Crear informe base</button>
       <button id="btn-build-inf-2" class="btn primary" type="button">Generar informe (PowerPoint)</button>
       <button id="btn-xlsx-inf-2" class="btn ghost" type="button" title="Las figuras y tablas del informe, con sus datos, en un Excel (una hoja por figura)">Descargar Excel</button>
       <button id="btn-clear-inf-2" class="btn ghost danger" type="button">Vaciar informe</button>
