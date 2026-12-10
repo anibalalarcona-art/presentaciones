@@ -804,6 +804,15 @@ BCCh al cierre de cada trimestre).
   - Nunca "-0.0": un negativo que redondea a cero usa el formato "0.0;0.0"
     en ese punto (sin cambiar el dato); en la tabla de incidencias, "0.00".
   - La vista previa y el dashboard hacen lo mismo.
+- **Todo en Arial**: al armar la presentación, las fuentes del tema (Aptos)
+  pasan a Arial y cualquier fuente explícita de láminas, gráficos, patrón y
+  diseños también (las tablas de forwards e incidencias venían en "Scotia" y
+  el patrón en Verdana; `todoArial`). La vista previa de las láminas usa
+  Arial. El informe conserva su tipografía.
+- **Número en el último dato**: una línea con un solo rótulo suelto en la
+  plantilla (el 2026 del balance efectivo acumulado, que marcaba sep) lo
+  lleva en el último dato disponible (`rotuloAlUltimo`; en el dashboard,
+  `labels_last`).
 - **Flecha azul de la lámina**: el diseño trae una flecha a la izquierda
   (x 116 813 a 378 840 EMU, a la altura del contenido). Un gráfico o tabla
   que empieza sobre ella, con fondo blanco, la tapaba dejando asomar una

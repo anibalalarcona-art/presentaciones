@@ -193,6 +193,23 @@
     });
     if (spec.ultima_destacada && sers.length >= 3) rotulosIntermedios(doc, spec, sers);
     else sers.forEach(sinAjustesPorPunto);
+    spec.series.forEach((s, j) => rotuloAlUltimo(sers[j], s));
+  }
+  /**
+   * Línea con un solo número (la serie sin rótulos y un rótulo suelto, p. ej. el 2026 del
+   * balance acumulado): en la plantilla marca el último dato de entonces; pasa al último
+   * dato disponible.
+   */
+  function rotuloAlUltimo(ser, s) {
+    if (!ser || !s || ser.parentNode.localName !== "lineChart") return;
+    const dl = kid(ser, NS.c, "dLbls");
+    const sv = dl && kid(dl, NS.c, "showVal");
+    if (!dl || (sv && /^(1|true)$/.test(sv.getAttribute("val")))) return;
+    const vis = kids(dl, NS.c, "dLbl").filter((p) => !kid(p, NS.c, "delete"));
+    if (vis.length !== 1) return;
+    let ult = -1;
+    s.values.forEach((v, i) => { if (v !== null && v !== undefined) ult = i; });
+    if (ult >= 0) kid(vis[0], NS.c, "idx").setAttribute("val", ult);
   }
   /**
    * Serie rotulada entera (showVal en la serie): los rótulos sueltos por punto de la
@@ -980,7 +997,7 @@
 
   function placeholder(id, ph, text, role, caja) {
     const title = role === "slide_title";
-    // sin fuente explícita: hereda la del layout Valtin (Verdana); el título,
+    // sin fuente explícita: hereda la del layout Valtin (que todoArial deja en Arial); el título,
     // como en las láminas originales, en negrita y azul de acento
     const font = STYLE.font ? `<a:latin typeface="${esc(STYLE.font)}"/><a:cs typeface="${esc(STYLE.font)}"/>` : "";
     const fill = title ? '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>' : "";
@@ -1389,6 +1406,7 @@
     put("ppt/presentation.xml", serialize(pres));
     put("ppt/_rels/presentation.xml.rels", serialize(presRels));
     put("[Content_Types].xml", serialize(types));
+    await todoArial(zip);
     return zip.generateAsync({
       type: "blob",
       compression: "DEFLATE",
@@ -1944,6 +1962,23 @@
       });
     });
     return kids(tbl, NS.a, "tr").length;
+  }
+
+  /**
+   * Presentación entera en Arial: las fuentes del tema (Aptos) pasan a Arial, y cualquier
+   * fuente latina explícita (Scotia en las tablas, Verdana en el patrón…) también; las
+   * referencias al tema (+mn-lt, +mj-lt) quedan, porque ahora apuntan a Arial.
+   */
+  async function todoArial(zip) {
+    const partes = Object.keys(zip.files).filter((f) => /^ppt\/(slides|charts|slideLayouts|slideMasters|notesMasters|theme)\/[^/]+\.xml$/.test(f));
+    for (const f of partes) {
+      const xml = await zip.file(f).async("string");
+      const nuevo = xml.replace(/<a:latin\b([^>]*?)(\/?)>/g, (m, attrs, cierre) => {
+        const t = /typeface="([^"]*)"/.exec(attrs);
+        return t && t[1].startsWith("+") ? m : `<a:latin typeface="Arial"${cierre}>`;
+      });
+      if (nuevo !== xml) zip.file(f, nuevo);
+    }
   }
 
   async function temaDe(base64) {

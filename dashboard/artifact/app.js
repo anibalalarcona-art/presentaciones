@@ -340,7 +340,17 @@
       }
       if (type === "line") {
         const soloMarcas = s.color === "none" && s.marker;
+        // un solo número, en el último dato (como el rótulo suelto de la plantilla)
+        let ult = -1;
+        if (s0.labels_last) s0.values.forEach((v, i) => { if (v != null) ult = i; });
+        const soloUltimo = s0.labels_last ? {
+          datalabels: {
+            display: (ctx) => ctx.dataIndex === ult, anchor: "end", align: "bottom", offset: 2,
+            color: c, font: font(fs, false), formatter: (v) => nf(1).format(v),
+          },
+        } : {};
         return {
+          ...soloUltimo,
           type: "line", label: s.name, data: s.values, borderColor: c, backgroundColor: s.marker ? hex(s.marker) : c,
           borderDash: s.dash ? [6, 4] : [], borderWidth: inf ? 2 : slide ? 1.5 : 2, pointRadius: s.marker ? (slide ? 3 : 4) : 0, showLine: !soloMarcas,
           spanGaps: true, tension: 0, stack: "l" + j, order: 0,

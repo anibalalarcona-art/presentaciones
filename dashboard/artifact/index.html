@@ -7,7 +7,7 @@
    IDEA la mesa de armado de un deck Valtin: temas a la izquierda, gráficos al centro, láminas a la derecha
    PICTURE los propios gráficos y las láminas tal como saldrán en PowerPoint
    COLOUR blanco, azul marino Valtin #171578, azul #0334CE como acción, rojo para alertas
-   TYPE Poppins en la interfaz; en las láminas, las del deck (Verdana y Arial)
+   TYPE Poppins en la interfaz; en las láminas, Arial (como el PowerPoint)
    LAYOUT laptop: pestañas 190px + gráficos 1fr + documento 440px; teléfono: pestañas en fila, luego gráficos y documento.
           Las vistas previas grandes (presentación e informe) van en vistas aparte, a todo el ancho. */
 /* colores sin light-dark() para que funcione también en Safari antiguos */
@@ -269,7 +269,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 
 /* ---- lámina Valtin (vista previa): 960 x 540 "puntos", escalada ---- */
 .sl-wrap{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
-.sl{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:#fff center/100% 100% no-repeat;color:#000;font-family:Verdana,Geneva,sans-serif}
+.sl{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:#fff center/100% 100% no-repeat;color:#000;font-family:Arial,Helvetica,sans-serif}
 .sl-t{position:absolute;display:flex;overflow:hidden;line-height:1.15}
 .sl-ley{position:absolute;display:flex;align-items:center;white-space:nowrap;font:10px Arial,Helvetica,sans-serif;color:#404040}
 .sl-ley svg{flex:none;overflow:visible}

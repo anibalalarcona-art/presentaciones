@@ -148,7 +148,8 @@ def balance_acumulado(base_desde=2014, base_hasta=2019):
         "series": [
             {"name": "Mín", "values": mins, "type": "area", "role": "band_base"},
             {"name": f"Rango {etiqueta}", "values": rng, "type": "area", "role": "band"},
-            {"name": str(years[0]), "values": per_year[years[0]], "type": "line"},
+            # número en el último dato (en el PowerPoint, el rótulo suelto de la plantilla)
+            {"name": str(years[0]), "values": per_year[years[0]], "type": "line", "labels_last": True},
             {"name": str(years[1]), "values": per_year[years[1]], "type": "line"},
             {"name": str(years[2]), "values": per_year[years[2]], "type": "line"},
             {"name": f"Promedio {etiqueta}", "values": prom, "type": "line", "dash": True},
