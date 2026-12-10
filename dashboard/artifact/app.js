@@ -244,6 +244,8 @@
    * blanco, Arial, tamaños en puntos de la lámina, título del gráfico dentro
    * del gráfico) para la vista previa de la presentación.
    */
+  /** "-0,0" -> "0,0" (un negativo que redondea a cero no lleva signo) */
+  const sinMenosCero = (t) => (/^[-−]0([.,]0+)?$/.test(t) ? t.slice(1) : t);
   function chartConfig(spec, opt = {}) {
     const hex = (c) => "#" + c;
     const inf = opt.inf || null;  // página del Informe de Inflación: {sz, titulo_sz, color, titulo_color, rotulo, tarjeta}
@@ -390,19 +392,27 @@
           // rótulos de datos: los mismos que trae la plantilla del PowerPoint
           datalabels: (inf || spec.rotulos_siempre) && datasets.some((x) => x.type === "line" && x.showLabels) ? {
             display: (ctx) => ctx.dataset.type === "line" && !!ctx.dataset.showLabels && ctx.dataset.data[ctx.dataIndex] != null,
-            color: spec.rotulos_siempre ? "#000" : ink, anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
-            // sobre un recuadro blanco: se lee aunque caiga encima de las barras
-            backgroundColor: spec.rotulos_siempre ? "rgba(255,255,255,0.85)" : null, borderRadius: 2, padding: spec.rotulos_siempre ? { top: 1, bottom: 0, left: 2, right: 2 } : 0,
-            formatter: (v, ctx) => nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v),
+            // rotulos_siempre: blanco o negro según la barra que quede detrás (como el PowerPoint)
+            color: !spec.rotulos_siempre ? ink : (ctx) => {
+              const v = ctx.dataset.data[ctx.dataIndex], y = ctx.chart.scales.y;
+              if (v == null || !y) return ink;
+              const centro = y.getValueForPixel(y.getPixelForValue(v) - 1 - fs * 0.6);
+              const detras = ValtinPptx.barraDetras(spec, ctx.dataIndex, centro);
+              return detras ? "#" + ValtinPptx.textoSobre(detras) : ink;
+            },
+            anchor: "end", align: "top", offset: 1, clamp: true, font: font(fs, true),
+            formatter: (v, ctx) => sinMenosCero(nf(ctx.dataset.labelsDec !== undefined ? ctx.dataset.labelsDec : 1).format(v)),
           } : anyBar && rotSiempre ? (() => {
             const px = Math.max(6, Math.round((inf ? fs : slide ? 8 : 10) * rotSiempre.sz / (inf ? inf.sz : 10)));
-            const txt = (v) => nf(dec).format(v);
+            const txt = (v) => sinMenosCero(nf(dec).format(v));
             return {
               display: (ctx) => ctx.dataset.type === "bar" && ctx.dataset.showLabels !== false && ctx.dataset.data[ctx.dataIndex] != null,
-              color: "#262626", anchor: "end", align: "end", clamp: true, rotation: rotSiempre.vertical ? -90 : 0,
+              // encima de las positivas y debajo de las negativas (en el plugin, "end" es siempre el borde superior)
+              color: "#262626", clamp: true, rotation: 0,
+              anchor: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "start" : "end"),
+              align: (ctx) => (ctx.dataset.data[ctx.dataIndex] < 0 ? "bottom" : "top"),
               // en vertical, el largo del texto queda en el sentido de la barra: se aleja lo necesario
-              offset: (ctx) => (rotSiempre.vertical ? 2 + Math.max(0, txt(ctx.dataset.data[ctx.dataIndex]).length * px * 0.56 - px * 1.2) / 2 : 2),
-              font: font(px, false), formatter: txt,
+              offset: 2, font: font(px, true), formatter: txt,
             };
           })() : anyBar && pocas ? {
             display: (ctx) => (ctx.dataset.type === "bar" && ctx.dataset.data[ctx.dataIndex] != null &&

@@ -167,19 +167,22 @@ def tabla_ipc():
     m = max(inc)
     proy = (manual.load("proyeccion_ipc", {}) or {}).get(add_months(m, 1).isoformat())
     efect = inc[m]
-    fmt = lambda x: "–" if x is None else f"{x:.2f}"  # noqa: E731
+    fmt = lambda x: "–" if x is None else f"{x:.2f}".replace("-0.00", "0.00")  # noqa: E731  (sin "-0.00")
     p_inc = proy["incidencias"] if proy else [None] * len(DIVISIONES)
     cells = [["IPC efectivo y proyectado (inc. m/m, ppts)", None, None],
              ["Divisiones", mes_label(m), f"{mes_label(add_months(m, 1))} (p)"]]
     cells += [[nombre, fmt(efect[i]), fmt(p_inc[i])] for i, (_, nombre) in enumerate(DIVISIONES)]
     cells += [["IPC estimado", fmt(sum(efect)), fmt(proy["total"] if proy else None)]]
     spec = {
-        "kind": "table", "mode": "fill", "template": "inf_tabla_ipc", "template_informe": "inf_tabla_ipc",
+        # presentación: con el formato de la tabla de forwards de inflación (por filas);
+        # informe: su propia plantilla, de estructura fija
+        "kind": "table", "mode": "rows", "mode_informe": "fill",
+        "template": "ipc_forwards_tabla", "template_informe": "inf_tabla_ipc",
         "title": "IPC efectivo y proyectado (inc. m/m, ppts)", "titulo_informe": "IPC efectivo y proyectado (inc. m/m, ppts)",
         "slide_title": "IPC por divisiones",
         "source": "Fuente: INE (vía BCCh); proyección Valtin.", "cells": cells,
         # para la vista previa (la tabla del informe numera su título: "Tabla N: ...")
-        "columns": cells[1], "rows": cells[2:], "row_bold": [False] * len(DIVISIONES) + [True],
+        "columns": ["Incidencia m/m (ppts)"] + cells[1][1:], "rows": cells[2:], "row_bold": [False] * len(DIVISIONES) + [True],
         "as_of": f"IPC {mes_label(m)}" + (f", proyección {mes_label(add_months(m, 1))}" if proy else " (sin proyección cargada)"),
     }
     spec["informe"] = _texto_tabla(m, inc, var, proy)

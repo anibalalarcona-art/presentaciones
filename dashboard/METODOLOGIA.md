@@ -779,18 +779,26 @@ BCCh al cierre de cada trimestre).
   informe; solo en la lámina, los conserva. La vista previa aplica la misma
   regla.
 - **Números que van siempre** (`rotulos_siempre`: crecimiento del gasto e
-  incidencias del IPC): no se quitan aunque no quepan.
-  - Barras: fuera del extremo de la barra (sobre el fondo, no encima del
-    color), en gris oscuro; si en horizontal no caben (menos de 2 veces el
-    tamaño de letra por rótulo), van en vertical y, si hace falta, más chicos
-    (mínimo 6 pt). En una lámina de 2 gráficos, el gasto queda en vertical.
-  - Línea del IPC total: cada número sobre un recuadro blanco (85% opaco) con
-    texto negro, para leerse aunque caiga sobre las barras; sin los ajustes
-    por punto de la plantilla. En el informe, también sobre la tarjeta azul.
+  incidencias del IPC): no se quitan aunque no quepan, y van en negrita.
+  - Barras: horizontales, encima de las positivas y debajo de las negativas
+    (sobre el fondo, no sobre el color), en gris oscuro; si no caben, algo más
+    chicos (mínimo 7 pt).
+  - Línea del IPC total: sin recuadro; cada número en blanco o negro según la
+    barra que tenga detrás (luminancia del color: blanco sobre azul y gris,
+    negro sobre amarillo), y con el color normal si cae sobre el fondo. La
+    posición se estima con el rango del eje y el alto del gráfico.
+  - Nunca "-0.0": un negativo que redondea a cero usa el formato "0.0;0.0"
+    en ese punto (sin cambiar el dato); en la tabla de incidencias, "0.00".
   - La vista previa y el dashboard hacen lo mismo.
-- **Tablas junto a gráficos** (p. ej. incidencias del IPC por división): las
-  columnas se ensanchan lo necesario para que ningún texto pase a una segunda
-  línea (estimado con Arial), hasta el ancho de su espacio en la lámina.
+- **Tablas junto a gráficos**: las columnas se ensanchan lo necesario para
+  que ningún texto pase a una segunda línea (estimado con Arial), hasta el 90%
+  de su espacio en la lámina; si con el ancho de la plantilla no cabe, cada
+  columna toma lo justo y el sobrante se reparte entre las de números.
+- **Tabla de incidencias del IPC en la presentación**: con el formato de la
+  tabla de forwards de inflación (encabezado azul, filas sin relleno, total en
+  negrita; plantilla `ipc_forwards_tabla`, por filas) y encabezado
+  "Incidencia m/m (ppts)", nov-26, dic-26 (p). En el informe mantiene su
+  plantilla propia (`mode_informe: fill`).
 - **Vista previa**: la leyenda dibuja las líneas como trazo (punteado si la
   serie lo es) y las barras como cuadrado, como PowerPoint. En las tarjetas
   del dashboard se ocultan los rótulos que se encimarían, y la torta deja
