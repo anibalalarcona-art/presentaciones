@@ -177,7 +177,7 @@ def gasto(meses=8):
         "kind": "chart", "chart_type": "bar", "template": "fiscal_gasto",
         "title": "Crecimiento anual del gasto", "subtitle": "(var. % real, a/a)",
         "slide_title": "Balance Fiscal", "source": SOURCE,
-        "categories": [mes_label(m, cap=True) for m in ms],
+        "categories": [mes_label(m) for m in ms],
         "series": [{"name": "Gasto total", "values": [r(g("tot", m)) for m in ms]},
                    {"name": "Gasto corriente", "values": [r(g("cor", m)) for m in ms]},
                    {"name": "Gasto de capital", "values": [r(g("cap", m)) for m in ms]}],

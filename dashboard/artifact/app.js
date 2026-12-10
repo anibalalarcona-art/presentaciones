@@ -290,7 +290,17 @@
     const isDate = spec.cat_type === "date";
     // eje con formato "yyyy" en la plantilla del informe: sólo el año, en cada enero
     const anual = !!(inf && inf.anual && isDate);
-    const labels = anual ? spec.categories.map((c) => c.slice(0, 4)) : isDate ? dateLabels(spec.categories) : flatLabels(spec.categories);
+    // eje de tiempo de la presentación y el dashboard (no el del informe): igual que en el PowerPoint
+    const ejeT = !inf && ValtinPptx.ejeTemporal(spec);
+    const labels = anual ? spec.categories.map((c) => c.slice(0, 4)) : ejeT && isDate ? spec.categories.map((c) => `${MESES[+c.slice(5, 7) - 1]}-${c.slice(2, 4)}`)
+      : isDate ? dateLabels(spec.categories) : flatLabels(spec.categories);
+    const marcas = [];
+    if (ejeT && isDate) {
+      const paso = ValtinPptx.pasoMeses(spec, opt.anchoPx ? opt.anchoPx * 0.75 : 460);
+      const mes = (c) => +c.slice(0, 4) * 12 + +c.slice(5, 7) - 1;
+      const m0 = mes(spec.categories[0]);
+      spec.categories.forEach((c, i) => { marcas[i] = (mes(c) - m0) % paso === 0 && (i === 0 || mes(spec.categories[i - 1]) !== mes(c)); });
+    }
     const defType = spec.chart_type === "line" ? "line" : "bar";
     const band0 = spec.series.find((s) => s.role === "band_base");
     let anyBar = false, stackedBars = false, horizontal = false;
@@ -355,6 +365,9 @@
         scales: {
           x: { stacked: stackedBars, grid: { display: false }, ticks: anual ? { color: muted, autoSkip: false, maxRotation: 0, font: font(fs),
             callback: (v, i) => (spec.categories[i].slice(5, 7) === "01" ? labels[i] : null) }
+            : ejeT ? { color: muted, autoSkip: false, minRotation: 45, maxRotation: 45, font: font(fs),
+              // como el PowerPoint: "mmm-aa", un rótulo cada `paso` meses contados desde el primero
+              callback: (v, i) => (!isDate || marcas[i] ? labels[i] : null) }
             : { color: muted, autoSkip: !pocas || isDate, maxTicksLimit: isDate ? (slide ? 10 : 12) : undefined, maxRotation: 90, font: font(labels.length > 30 && !isDate ? fs - 2 : fs) } },
           y: { stacked: stackedBars || !!band0, min: spec.axis ? spec.axis.min : undefined, max: spec.axis ? spec.axis.max : undefined,
             // mismo paso que el eje del PowerPoint: sin él, Chart.js elige pasos más finos que

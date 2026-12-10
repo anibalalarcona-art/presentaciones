@@ -369,6 +369,79 @@
     const c = spec.categories || [];
     return c.length && typeof c[0] === "object" ? c.reduce((a, g) => a + (g.items || []).length, 0) : c.length;
   }
+  /* ---------------------------------------------------- eje horizontal de tiempo
+   * Todos los gráficos con eje de tiempo de la presentación usan el mismo eje:
+   * fechas en "mmm-aa" en español (ene-26), rótulos en diagonal (45°) y, si son
+   * muchos meses, uno cada 2, 3, 6, 12 o 24 meses según el ancho del gráfico. */
+  const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const FMT_MES = "[$-340A]mmm\\-yy";  // es-CL: "ene-26" en cualquier idioma de Office
+  const ROT_EJE = -2700000;  // 45° hacia arriba
+  /** ¿Eje de tiempo? Fechas, o rótulos de texto como "mar-27", "ene" o "spot". */
+  function ejeTemporal(spec) {
+    if (spec.cat_type === "date") return true;
+    const c = spec.categories || [];
+    if (!c.length || typeof c[0] === "object") return false;
+    return c.every((x) => /^spot$/i.test(x) || MESES_CORTOS.includes(String(x).slice(0, 3).toLowerCase()) && /^[a-záé]{3}(-\d{2})?$/i.test(x));
+  }
+  /** Meses entre rótulos: el menor paso que deja a lo más ~1 rótulo cada 32 pt. */
+  function pasoMeses(spec, anchoPt) {
+    if (spec.cat_type !== "date") return 1;
+    const c = spec.categories;
+    const [y0, m0] = c[0].split("-").map(Number), [y1, m1] = c[c.length - 1].split("-").map(Number);
+    const meses = (y1 - y0) * 12 + (m1 - m0) + 1;
+    const max = Math.max(4, Math.min(24, Math.floor((anchoPt || 340) * 0.85 / 32)));
+    return [1, 2, 3, 6, 12, 24].find((p) => Math.ceil(meses / p) <= max) || 24;
+  }
+  /** ¿Datos más seguidos que mensuales (diarios o semanales)? */
+  const esDiario = (spec) => spec.cat_type === "date" && spec.categories.some((x) => String(x).slice(8, 10) !== "01");
+
+  function ejeTiempo(doc, spec, anchoPt) {
+    if (!ejeTemporal(spec)) return;
+    const pa = doc.getElementsByTagNameNS(NS.c, "plotArea")[0];
+    let ax = pa && (kid(pa, NS.c, "dateAx") || kid(pa, NS.c, "catAx"));
+    if (!ax) return;
+    // rótulos en diagonal
+    let tx = kid(ax, NS.c, "txPr");
+    if (!tx) {
+      tx = frag(doc, '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>');
+      ax.insertBefore(tx, kid(ax, NS.c, "crossAx"));
+    }
+    const bp = kid(tx, NS.a, "bodyPr");
+    bp.setAttribute("rot", String(ROT_EJE));
+    bp.setAttribute("vert", "horz");
+    // la leyenda superpuesta al pie taparía los rótulos en diagonal: va abajo, fuera del área del gráfico
+    const ley = doc.getElementsByTagNameNS(NS.c, "legend")[0];
+    if (ley) {
+      const pos = kid(ley, NS.c, "legendPos"), ov = kid(ley, NS.c, "overlay"), y = path(ley, "c:layout/c:manualLayout/c:y");
+      const alPie = (pos && pos.getAttribute("val") === "b") || (y && +y.getAttribute("val") > 0.75);
+      if (alPie && ov && /^(1|true)$/.test(ov.getAttribute("val"))) {
+        pos.setAttribute("val", "b");
+        const lay = kid(ley, NS.c, "layout");
+        if (lay) lay.remove();
+        ov.setAttribute("val", "0");
+      }
+    }
+    if (spec.cat_type !== "date") return;
+    // fechas: eje de fechas en "mmm-aa" con un rótulo cada `paso` meses
+    if (ax.localName === "catAx") {
+      const da = el(doc, "c", "c:dateAx");
+      for (const n of Array.from(ax.children)) if (!["lblAlgn", "tickLblSkip", "tickMarkSkip", "noMultiLvlLbl"].includes(n.localName)) da.appendChild(n);
+      ax.parentNode.replaceChild(da, ax);
+      ax = da;
+    }
+    for (const t of ["baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit"]) { const o = kid(ax, NS.c, t); if (o) o.remove(); }
+    if (!kid(ax, NS.c, "auto")) ax.insertBefore(frag(doc, '<c:auto val="1"/>'), kid(ax, NS.c, "lblOffset") || kid(ax, NS.c, "extLst"));
+    const nf = frag(doc, `<c:numFmt formatCode="${esc(FMT_MES)}" sourceLinked="0"/>`);
+    const old = kid(ax, NS.c, "numFmt");
+    if (old) ax.replaceChild(nf, old);
+    else ax.insertBefore(nf, ["majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx"].map((t) => kid(ax, NS.c, t)).find(Boolean));
+    const unidades = frag(doc, `<c:baseTimeUnit val="${esDiario(spec) ? "days" : "months"}"/>`);
+    const ext = kid(ax, NS.c, "extLst");
+    ax.insertBefore(unidades, ext);
+    ax.insertBefore(frag(doc, `<c:majorUnit val="${pasoMeses(spec, anchoPt)}"/>`), ext);
+    ax.insertBefore(frag(doc, '<c:majorTimeUnit val="months"/>'), ext);
+  }
+
   /** Quita los rótulos de las barras (serie entera) si no caben en anchoPt. */
   function ajustarRotulos(doc, spec, anchoPt, fontPt) {
     const conRot = [];
@@ -413,6 +486,7 @@
       if (db) db.setAttribute("val", "span");
     }
     if (anchoPt) ajustarRotulos(doc, spec, anchoPt, STYLE.sizes.chart_text / 100);
+    ejeTiempo(doc, spec, anchoPt);
     return serialize(doc);
   }
 
@@ -1575,7 +1649,7 @@
     return ley.map((it) => ({ ...it, texto: it.texto.replace(/^Bloomberg\b/, et) }));
   }
 
-  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
+  global.ValtinPptx = { leyendaFx, build, buildInforme, buildExcel, buildExcelInforme, runsDe, mergeSources, BuildError, rotulosApretados, nCategorias, ejeTemporal, pasoMeses, boxes: (n, top, style, bottom) => { STYLE = style; return boxes(n, top, bottom); }, fuenteLayout, runsNota,
     // la misma tabla que va al PowerPoint (XML del graphicFrame), para dibujarla tal cual en la vista previa
     tablaXml: (spec, templates, top, caja, opts) => { STYLE = templates.style; return tableFrame(spec, templates, 1, top, caja, opts); } };
 })(window);

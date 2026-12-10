@@ -746,6 +746,22 @@ BCCh al cierre de cada trimestre).
     y eje con un decimal, como el resto de las láminas.
 - **Ejes de los gráficos de líneas**: el builder fija límites "redondos"
   (`util.axis_bounds`) para que no partan de 0.
+- **Eje horizontal de tiempo** (`pptx.js` `ejeTiempo`, igual en la vista
+  previa y en el dashboard; no en el informe, que conserva su formato):
+  - todos los gráficos con fechas o meses en el eje (paridades, Ormuz,
+    WTI/Brent y futuros, empleo, fiscal, forwards de inflación, proyecciones
+    de tipo de cambio…) llevan los rótulos en diagonal a 45°, el mismo
+    ángulo en todos (antes había verticales, horizontales y automáticos);
+  - las fechas van en `mmm-aa` en español (`[$-340A]mmm-yy`, ene-26), también
+    los datos diarios (paridades, Ormuz), que antes salían `d-mmm-aa` o en
+    inglés (Jan-26), y los futuros (antes sólo el año);
+  - un rótulo cada 1, 2, 3, 6, 12 o 24 meses: el menor paso que deja a lo más
+    un rótulo cada ~32 pt del ancho del gráfico (p. ej. paridades en 2×2,
+    cada 2 meses; empleo, cada 3; WTI desde 2018, cada 24);
+  - si la leyenda de la plantilla iba superpuesta al pie, pasa abajo fuera
+    del área del gráfico para no tapar los rótulos;
+  - el crecimiento del gasto rotula sus meses en minúscula (mar-26), como
+    el resto.
 - **Generador** (`artifact/pptx.js`, en el navegador):
   - escribe los datos en la plantilla y en la planilla embebida (fechas como
     fechas);
