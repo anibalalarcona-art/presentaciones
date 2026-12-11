@@ -744,15 +744,17 @@ Gráficos:
 - Buques diarios este→oeste y oeste→este (Bloomberg `TRHECCCD` /
   `TRHWCCCD Index`, manual: hoja "Hormuz").
 - Barras apiladas y línea total.
-- Tipo de dato (revisado 11-dic): los valores son enteros y se mueven como un conteo
-  diario (el cambio diario es tan grande como el de los conteos diarios de PortWatch,
-  ~4 veces el de una media de 7 días), y calzan mejor con el conteo diario de PortWatch
-  que con su media de 7 días. La familia de tickers de Bloomberg (`TRHBTKCD`, etc.) se
-  describe públicamente como conteo móvil de 24 horas, actualizado cada 30 minutos. El
-  subtítulo "(media 7 días)" viene de la lámina original; queda pendiente confirmarlo con
-  la descripción del ticker: la hoja "Ormuz" de la planilla Bloomberg trae en F3:H7 los BDP
-  NAME, LONG_COMP_NAME, SECURITY_DES y CIE_DES de ambos tickers, y el importador los guarda
-  en `data/manual/ormuz_tickers.json` y los muestra al importar.
+- Tipo de dato (revisado 11-dic): **conteo diario, no media de 7 días**. Los gráficos de
+  Bloomberg con estos datos ("Hormuz Traffic", Hormuz Tracker del 4-abr y 9-jun-2026) dicen
+  "Note: Daily count of visible commercial ships based on AIS signals" y "Source: Vessel
+  tracking data compiled by Bloomberg". En la serie importada, el total pasa de 65/58
+  (27-feb-2026) a 1/5 (2-mar-2026): una media de 7 días no podría caer así en un día hábil.
+  Además los valores son enteros y tan volátiles como un conteo diario. Este→Oeste
+  (`TRHECCCD`) calza con "Inbound" (hacia el Golfo) y Oeste→Este (`TRHWCCCD`) con
+  "Outbound". El subtítulo "(media 7 días)" viene de la lámina original. La hoja "Ormuz"
+  de la planilla Bloomberg trae además en F3:H7 la descripción de ambos tickers (BDP NAME,
+  LONG_COMP_NAME, SECURITY_DES, CIE_DES), que el importador guarda en
+  `data/manual/ormuz_tickers.json`.
 
 ## Inversión: catastro CBC (`charts/cbc.py`)
 
