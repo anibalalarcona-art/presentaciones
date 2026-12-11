@@ -744,6 +744,15 @@ Gráficos:
 - Buques diarios este→oeste y oeste→este (Bloomberg `TRHECCCD` /
   `TRHWCCCD Index`, manual: hoja "Hormuz").
 - Barras apiladas y línea total.
+- Tipo de dato (revisado 11-dic): los valores son enteros y se mueven como un conteo
+  diario (el cambio diario es tan grande como el de los conteos diarios de PortWatch,
+  ~4 veces el de una media de 7 días), y calzan mejor con el conteo diario de PortWatch
+  que con su media de 7 días. La familia de tickers de Bloomberg (`TRHBTKCD`, etc.) se
+  describe públicamente como conteo móvil de 24 horas, actualizado cada 30 minutos. El
+  subtítulo "(media 7 días)" viene de la lámina original; queda pendiente confirmarlo con
+  la descripción del ticker: la hoja "Ormuz" de la planilla Bloomberg trae en F3:H7 los BDP
+  NAME, LONG_COMP_NAME, SECURITY_DES y CIE_DES de ambos tickers, y el importador los guarda
+  en `data/manual/ormuz_tickers.json` y los muestra al importar.
 
 ## Inversión: catastro CBC (`charts/cbc.py`)
 

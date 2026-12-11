@@ -104,6 +104,15 @@ def imp_hormuz(ws, origen):
             n += 1
     if n:  # una planilla sin refrescar no pisa el origen del dato
         manual.save("ormuz", datos, origen)
+    # descripción de los tickers (hoja Ormuz de la planilla Bloomberg, F3:H7)
+    desc = {}
+    for fila in ws.iter_rows(min_row=4, max_row=7, min_col=6, max_col=8, values_only=True):
+        campo, vals = fila[0], list(fila[1:])
+        if campo and any(isinstance(v, str) and v and not v.startswith(("=", "#N/A")) for v in vals):
+            desc[campo] = vals
+    if desc:
+        manual.save("ormuz_tickers", desc, origen)
+        return f"ormuz: {n} días; tickers: " + "; ".join(f"{k}: {v[0]} / {v[1]}" for k, v in desc.items())
     return f"ormuz: {n} días"
 
 

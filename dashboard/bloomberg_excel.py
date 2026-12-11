@@ -220,7 +220,15 @@ def hoja_ormuz(wb):
     for r in range(7, 800):
         ws.cell(row=r, column=1).number_format = FECHA
         ws.cell(row=r, column=4, value=f'=IF(B{r}="","",B{r}+C{r})')
-    anchos(ws, [12, 16, 16, 10])
+    # descripción oficial de cada ticker (para confirmar si es conteo diario o media de 7 días);
+    # el importador la guarda junto a los datos
+    ws["F3"], ws["G3"], ws["H3"] = "Campo", "TRHECCCD Index", "TRHWCCCD Index"
+    for i, campo in enumerate(("NAME", "LONG_COMP_NAME", "SECURITY_DES", "CIE_DES")):
+        r = 4 + i
+        ws.cell(row=r, column=6, value=campo)
+        ws.cell(row=r, column=7, value=f'=_xll.BDP(G$3,"{campo}")')
+        ws.cell(row=r, column=8, value=f'=_xll.BDP(H$3,"{campo}")')
+    anchos(ws, [12, 16, 16, 10, 3, 16, 40, 40])
 
 
 def hoja_ipc(wb):
