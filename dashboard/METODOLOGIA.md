@@ -719,6 +719,14 @@ Gráficos:
     Para una misma fecha manda Bloomberg; la curva más reciente puede ser de
     Yahoo y la nota de fuente lo dice ("Futuros: Yahoo Finance (NYMEX), al
     7-dic; curvas de comparación: Bloomberg").
+  - **Día en curso** (pedido del 11-dic): con la sesión abierta, solo los contratos
+    líquidos tienen precio de hoy (el 11-dic a las 9:30 de Chile: 7 de 15 en Brent y
+    15 de 36 en WTI), y la curva no pasaría el filtro del 80% de contratos. Se arma
+    una curva provisoria como continuación de la anterior: los contratos con precio
+    de hoy lo usan y al resto se le aplica la variación de hoy interpolada entre los
+    vencimientos transados (más allá del último, la variación de éste). Se rehace en
+    cada actualización y la reemplaza la curva completa cuando Yahoo tiene el cierre
+    de todos los contratos (o Bloomberg).
   - Validación: al 13-nov los cierres de Yahoo calzan exacto con Bloomberg
     (WTI 33 contratos, Brent 15); al 4-dic difieren hasta ~1 US$ porque la
     planilla de Bloomberg se refrescó a media tarde (precio intradía).

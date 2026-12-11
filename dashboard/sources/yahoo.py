@@ -103,12 +103,47 @@ def actualizar_curvas(nombre, meses=40, rango="1mo"):
         raise SourceError(f"Yahoo {raiz}: no se encontraron contratos.")
     # una curva por día; se descartan días con muy pocos contratos (feriados parciales)
     largo = max(len(c) for c in nuevas.values())
+    prov = (store.load(_key(nombre), None) or {}).get("provisoria")
+    if prov and prov in obs:
+        del obs[prov]  # la curva provisoria anterior se rehace o la reemplaza la completa
     for f, c in nuevas.items():
         if len(c) >= 0.8 * largo:
             obs[f] = dict(sorted(c.items()))
+    # día en curso con pocos contratos transados (sesión abierta): curva provisoria
+    prov = None
+    ult = max(nuevas)
+    if ult not in obs and obs and ult > max(obs):
+        obs[ult] = _curva_provisoria(obs[max(obs)], nuevas[ult])
+        prov = ult
     store.save(_key(nombre), {"actualizado": datetime.datetime.now().isoformat(timespec="seconds"),
-                              "obs": dict(sorted(obs.items()))})
-    return f"{max(obs)} ({len(obs[max(obs)])} contratos)"
+                              "provisoria": prov, "obs": dict(sorted(obs.items()))})
+    return f"{max(obs)} ({len(obs[max(obs)])} contratos" + (
+        f", {len(nuevas[ult])} con precio de hoy y el resto con la variación interpolada)" if prov else ")")
+
+
+def _curva_provisoria(base, hoy):
+    """Curva del día en curso: los contratos con precio de hoy lo usan; al resto se le aplica
+    la variación porcentual de hoy interpolada linealmente entre los vencimientos transados
+    (antes del primero o después del último, la variación del más cercano)."""
+    var = sorted((m, hoy[m] / base[m] - 1) for m in hoy if base.get(m))
+    if not var:
+        return dict(base)
+    t = lambda m: int(m[:4]) * 12 + int(m[5:7])
+    out = {}
+    for m, v in base.items():
+        if m in hoy:
+            out[m] = hoy[m]
+            continue
+        x = t(m)
+        izq = [(t(a), r) for a, r in var if t(a) <= x]
+        der = [(t(a), r) for a, r in var if t(a) >= x]
+        if izq and der and der[0][0] != izq[-1][0]:
+            (x0, r0), (x1, r1) = izq[-1], der[0]
+            r = r0 + (r1 - r0) * (x - x0) / (x1 - x0)
+        else:
+            r = (izq[-1] if izq else der[0])[1]
+        out[m] = round(v * (1 + r), 4)
+    return dict(sorted(out.items()))
 
 
 # primer contrato de cada crudo, para el histórico mensual (cierre de mes)
