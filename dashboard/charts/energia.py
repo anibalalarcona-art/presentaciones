@@ -24,7 +24,7 @@ import datetime
 import manual
 from charts import curvas as cv
 from charts.util import add_months, axis_bounds, d, dia_mes, fecha_txt, mes_label, r
-from sources import series, yahoo
+from sources import ormuz_ais, series, yahoo
 
 S_BRENT = "F019.PPB.PRE.41AB.M"
 S_WTI = "F019.PPB.PRE.41B.M"
@@ -182,7 +182,9 @@ def wti(desde="2018-01", comparar="1m_ref"):
 
 
 def ormuz(dias=180):
-    datos = manual.load("ormuz", {}) or {}
+    # Bloomberg y, después de su último dato, el respaldo AIS (sources/ormuz_ais.py); la
+    # fuente de la lámina sigue siendo Bloomberg (pedido del usuario, 11-dic)
+    datos, estimados = ormuz_ais.serie_completa()
     if not datos:
         raise RuntimeError("No hay datos del Estrecho de Ormuz cargados.")
     fechas = sorted(d(k) for k in datos)
@@ -200,4 +202,5 @@ def ormuz(dias=180):
                    {"name": "Oeste a Este", "values": oe, "type": "bar"},
                    {"name": "Total", "values": [a + b for a, b in zip(eo, oe)], "type": "line"}],
         "number_format": "0", "stacked": True, "as_of": fecha_txt(ultimo), "params": {"dias": int(dias)},
+        "estimados": [f for f in estimados if f >= sel[0].isoformat()],
     }

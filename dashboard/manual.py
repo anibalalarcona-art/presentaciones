@@ -10,6 +10,8 @@ completan solos (combustibles con el informe semanal de ENAP).
 Conjuntos y su forma ("datos"):
   combustibles      {"YYYY-MM-DD": [g93, g97, diesel]}   ($/lt, semanal, jueves)
   ormuz             {"YYYY-MM-DD": [este_a_oeste, oeste_a_este]}  (buques, diario)
+  ormuz_estimado    igual que ormuz, solo días posteriores al último dato de Bloomberg
+                    (respaldo AIS, sources/ormuz_ais.py; los datos de Bloomberg lo reemplazan)
   brent_futuros     {"YYYY-MM-DD (fecha del dato)": {"YYYY-MM-01": precio}}
   ipc_forwards      {"YYYY-MM-DD (fecha del dato)": {"YYYY-MM-01": var_mensual_%}}
   pib_proyecciones  {"2027": {"YYYY-MM-01": {"Bloomberg": x, "FMI": y, "BCCh": z}}}

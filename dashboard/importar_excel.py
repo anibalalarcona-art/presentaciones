@@ -104,6 +104,10 @@ def imp_hormuz(ws, origen):
             n += 1
     if n:  # una planilla sin refrescar no pisa el origen del dato
         manual.save("ormuz", datos, origen)
+        # los estimados AIS quedan solo para después del nuevo último dato (y con factores nuevos)
+        from sources import ormuz_ais
+        est = ormuz_ais.estimar(bb=datos)
+        manual.save("ormuz_estimado", est["datos"], est["origen"])
     # descripción de los tickers (hoja Ormuz de la planilla Bloomberg, F3:H7)
     desc = {}
     for fila in ws.iter_rows(min_row=4, max_row=7, min_col=6, max_col=8, values_only=True):

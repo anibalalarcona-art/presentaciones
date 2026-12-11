@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 import export_artifact  # noqa: E402
 import importar_excel  # noqa: E402
 from charts import actividad, cambiario, energia, fiscal, inflacion, informe_ipc, laboral  # noqa: E402
-from sources import bcch, enap, series, yahoo  # noqa: E402
+from sources import bcch, enap, ormuz_ais, series, yahoo  # noqa: E402
 
 
 def fuentes_bcch():
@@ -76,6 +76,8 @@ def main():
             paso(f"Yahoo Finance {nombre}", lambda nombre=nombre: yahoo.actualizar_curvas(nombre), log)
         for crudo, sym in yahoo.PRIMER_CONTRATO.items():
             paso(f"Yahoo Finance {crudo} mensual ({sym})", lambda crudo=crudo: yahoo.actualizar_mensual(crudo), log)
+        # Ormuz: días posteriores al último dato de Bloomberg (promedio de 3 rastreadores AIS ajustados)
+        paso("Ormuz respaldo AIS (hormuz.now, data-tracking, Windward)", ormuz_ais.actualizar, log)
     print("\n".join(log))
     export_artifact.main()
 

@@ -744,6 +744,21 @@ Gráficos:
 - Buques diarios este→oeste y oeste→este (Bloomberg `TRHECCCD` /
   `TRHWCCCD Index`, manual: hoja "Hormuz").
 - Barras apiladas y línea total.
+- **Respaldo cuando la planilla de Bloomberg no está al día** (`sources/ormuz_ais.py`, corre en
+  cada actualización diaria): los días hábiles posteriores al último dato de Bloomberg se
+  completan con el promedio de tres rastreadores AIS (hormuz.now, hormuz.data-tracking.net y
+  Windward), cada uno llevado al nivel de Bloomberg con la razón de los últimos 20 días hábiles
+  en común (por dirección; Windward con un solo factor para el total porque tiene pocos días en
+  común), redondeado a entero. Se eligió así (11-dic) porque en la prueba fuera de muestra
+  (18-nov a 4-dic) hormuz.now ajustada con 20 días tuvo el menor error (1,5 buques/día vs 2,4 de
+  repetir el promedio de Bloomberg), y promediar las tres modera los saltos que solo marca una
+  fuente. No se encontró un gráfico público de Bloomberg que confirme los días estimados.
+- Los estimados se guardan aparte (`data/manual/ormuz_estimado.json`, con los factores en
+  "origen") y el gráfico los usa solo después del último dato de Bloomberg: **al importar la hoja
+  "Ormuz" de Bloomberg, sus datos los reemplazan** (el importador además recalcula los factores).
+  La fuente que se muestra en la lámina, el Excel y el dashboard sigue siendo "Bloomberg"
+  (pedido del usuario). Las series de data-tracking (30 días) y Windward (8 días) se acumulan en
+  `data/series/ormuz_ais/` para que el período en común con Bloomberg crezca.
 - Tipo de dato (revisado 11-dic): **conteo diario, no media de 7 días**. Los gráficos de
   Bloomberg con estos datos ("Hormuz Traffic", Hormuz Tracker del 4-abr y 9-jun-2026) dicen
   "Note: Daily count of visible commercial ships based on AIS signals" y "Source: Vessel
