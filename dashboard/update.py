@@ -74,6 +74,7 @@ def main():
             paso(f"FRED {sid}", lambda sid=sid, desde=desde: max(series.fred(sid, desde=desde, refresh=True)), log)
         for nombre in yahoo.RAICES:
             paso(f"Yahoo Finance {nombre}", lambda nombre=nombre: yahoo.actualizar_curvas(nombre), log)
+        paso("Yahoo Finance spot de monedas (día en curso)", yahoo.actualizar_spot_fx, log)
         for crudo, sym in yahoo.PRIMER_CONTRATO.items():
             paso(f"Yahoo Finance {crudo} mensual ({sym})", lambda crudo=crudo: yahoo.actualizar_mensual(crudo), log)
         # Ormuz: días posteriores al último dato de Bloomberg (promedio de 3 rastreadores AIS ajustados)

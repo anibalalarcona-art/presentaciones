@@ -145,3 +145,45 @@ def actualizar_mensual(crudo, rango="10y"):
 
 def actualizar_brent_mensual(rango="10y"):
     return actualizar_mensual("brent", rango)
+
+
+# ------------------------------------------------------------------ spot de monedas (intradía)
+# Respaldo para el día en curso, cuando el BCCh aún no publica el dato del día (lo
+# publica la tarde siguiente) ni hay Bloomberg. Se usa solo el precio del momento
+# (regularMarketPrice): los "cierres" diarios de monedas de Yahoo no son confiables.
+# Moneda (código del BCCh) -> símbolo; EUR y GBP se cotizan en dólares por unidad.
+SPOT_FX = {"CLP": "CLP=X", "BRL": "BRL=X", "COP": "COP=X", "MXN": "MXN=X", "ARS": "ARS=X",
+           "EUR": "EURUSD=X", "GBP": "GBPUSD=X", "CNY": "CNY=X", "JPY": "JPY=X", "KRW": "KRW=X",
+           "CAD": "CAD=X", "SEK": "SEK=X", "DKK": "DKK=X", "NOK": "NOK=X", "CHF": "CHF=X"}
+
+
+def spot_fx():
+    """{fecha (día de mercado en Chile): {moneda: unidades por dólar, "_hora": "HH:MM"}}."""
+    c = store.load(_key("fx_spot"), None)
+    return (c or {}).get("obs", {})
+
+
+def actualizar_spot_fx():
+    """Guarda el precio del momento de cada moneda (unidades por dólar) con la fecha y
+    hora de Chile; si se corre varias veces en el día, queda la última."""
+    chile = datetime.timezone(datetime.timedelta(hours=-3))
+    precios, horas = {}, []
+    for mon, sym in SPOT_FX.items():
+        res = _get(sym, range="1d", interval="5m")
+        m = (res or {}).get("meta") or {}
+        if not m.get("regularMarketPrice") or not m.get("regularMarketTime"):
+            continue
+        t = datetime.datetime.fromtimestamp(m["regularMarketTime"], chile)
+        v = m["regularMarketPrice"]
+        precios[mon] = (t.date().isoformat(), round(1 / v if mon in ("EUR", "GBP") else v, 6))
+        horas.append(t)
+    if not precios:
+        raise SourceError("Yahoo: sin precios spot de monedas.")
+    hoy = max(f for f, _ in precios.values())
+    obs = spot_fx()
+    dia = {mon: v for mon, (f, v) in precios.items()}
+    dia["_hora"] = max(horas).strftime("%H:%M")
+    obs[hoy] = dia
+    store.save(_key("fx_spot"), {"actualizado": datetime.datetime.now().isoformat(timespec="seconds"),
+                                 "obs": dict(sorted(obs.items()))})
+    return f"{hoy} {dia['_hora']} ({len(precios)} monedas)"

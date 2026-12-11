@@ -457,6 +457,16 @@ lo hace PowerPoint. Las tablas de la presentación que van al informe pasan a
   variación diaria del BCCh, aplicada sobre el último dato de Bloomberg; la
   fuente queda como "Bloomberg, BCCh" mientras haya días encadenados. Sin
   datos de Bloomberg se usa sólo el BCCh, como sigue.
+- **Día en curso (Yahoo Finance)**: el BCCh publica el dato de un día de mercado
+  recién la tarde siguiente. Para llegar a hoy, `update.py` guarda el precio del
+  momento de cada moneda en Yahoo (`CLP=X`, `BRL=X`, …, `EURUSD=X`, `GBPUSD=X`,
+  `CHF=X`; `sources/yahoo.py`, `actualizar_spot_fx`) y el día de hoy se agrega como
+  continuación de la serie: variación del spot de Yahoo sobre el último dato del
+  BCCh, aplicada al último valor del gráfico (el DXY se recalcula con las mismas
+  ponderaciones del DXY sintético). No se usan los "cierres" diarios de monedas de
+  Yahoo, que no coinciden con sus propias cotizaciones del día. Ese día se reemplaza
+  solo cuando el BCCh lo publica o se carga Bloomberg. La nota corta sigue diciendo
+  "Fuente: Bloomberg."; la del informe agrega "BCCh y Yahoo Finance".
 - No se usa la hoja "TCN" (tipo de cambio de fin de mes): el diario la
   cubre.
 

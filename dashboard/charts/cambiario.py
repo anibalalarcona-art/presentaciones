@@ -20,7 +20,7 @@ import statistics
 
 import manual
 from charts.util import add_months, axis_bounds, d, dia_mes, fecha_txt, mes_label, r
-from sources import series
+from sources import series, yahoo
 
 S_CLP = "F073.TCO.PRE.Z.D"
 F072 = "F072.{}.USD.N.O.D"
@@ -92,9 +92,44 @@ def _paridades():
                     serie[k] = b[ult] * c[k] / c0
                     extiende = True
             out[pais] = serie
+        # día en curso: spot de Yahoo Finance como variación sobre el último dato del BCCh
+        # (se reemplaza solo cuando el BCCh publica ese día o se carga Bloomberg)
+        usa_yahoo = False
+        for dia, spot in _yahoo_bcch().items():
+            for pais, v in spot.items():
+                c, serie = bcch.get(pais, {}), out.get(pais)
+                if not serie or not c or dia <= max(serie):
+                    continue
+                ult = max(serie)
+                c0 = c.get(ult)
+                if c0:
+                    serie[dia] = serie[ult] * v / c0
+                    usa_yahoo = True
         fuente = ("Bloomberg y BCCh" if extiende else "Bloomberg") if usa_bbg else "BCCh"
+        if usa_yahoo:
+            fuente = fuente.replace(" y ", ", ") + " y Yahoo Finance"
         _CACHE["par"] = (out, fuente)
     return _CACHE["par"]
+
+
+def _yahoo_bcch():
+    """Spot de Yahoo por día, en la cotización de _paridades_bcch (incluye el DXY
+    sintético con las mismas ponderaciones). Solo días con todas las monedas del DXY."""
+    out = {}
+    for dia, m in yahoo.spot_fx().items():
+        f = d(dia)
+        fila = {}
+        for pais, (mon, inv) in PAISES.items():
+            v = m.get("CLP" if pais == "Chile" else mon)
+            if v:
+                fila[pais] = 1 / v if inv else v
+        if all(m.get(x) for x in DXY_PESOS):
+            x = 50.14348112
+            for mon, w in DXY_PESOS.items():
+                x *= (m[mon] if mon not in ("EUR", "GBP") else 1 / m[mon]) ** w
+            fila["EE.UU."] = x
+        out[f] = fila
+    return out
 
 
 def _dia_de_mercado(obs):
