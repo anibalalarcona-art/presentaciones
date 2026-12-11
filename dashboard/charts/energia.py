@@ -46,7 +46,8 @@ def combustibles(desde="inicio_ano"):
         "kind": "chart", "chart_type": "line", "template": "combustibles",
         "title": "Precio mayorista de combustibles ($/lt)", "subtitle": "",
         "slide_title": "Gasolinas",
-        "source": f"Precios vigentes desde cada jueves (informe semanal de ENAP), al {fecha_txt(ultimo)}. Fuente: ENAP.",
+        "source": "Fuente: ENAP.",
+        "source_informe": f"Precios vigentes desde cada jueves (informe semanal de ENAP), al {fecha_txt(ultimo)}. Fuente: ENAP.",
         "cat_type": "date", "categories": [f.isoformat() for f in sel],
         "series": [{"name": n, "values": [r(datos[f.isoformat()][i], 1) for f in sel]}
                    for i, n in enumerate(["Gasolina 93 ($/lt)", "Gasolina 97 ($/lt)", "Diésel ($/lt)"])],
@@ -105,7 +106,8 @@ def _petroleo(crudo, desde, comparar):
     return {
         "kind": "chart", "chart_type": "line", "template": "brent_futuros",
         "title": titulo, "subtitle": "", "slide_title": lamina,
-        "source": f"{fuente_hist}. {_fuente_futuros(f'{crudo}_futuros', fechas)}" if fechas else f"{fuente_hist}.",
+        "source": "Fuente: Bloomberg.",
+        "source_informe": f"{fuente_hist}. {_fuente_futuros(f'{crudo}_futuros', fechas)}" if fechas else f"{fuente_hist}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses], "series": sers,
         "number_format": "0.0", "crudo": nombre, "historico": tipo, "unir_vacios": True,
         "as_of": f"{nombre} {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
@@ -191,7 +193,8 @@ def ormuz(dias=180):
     return {
         "kind": "chart", "chart_type": "combo", "template": "ormuz",
         "title": "Número de buques comerciales que atraviesan el Estrecho de Ormuz", "subtitle": "(media 7 días)",
-        "slide_title": "Estrecho de Ormuz", "source": f"Fuente: Bloomberg, al {fecha_txt(ultimo)}.",
+        "slide_title": "Estrecho de Ormuz", "source": "Fuente: Bloomberg.",
+        "source_informe": f"Fuente: Bloomberg, al {fecha_txt(ultimo)}.",
         "cat_type": "date", "categories": [f.isoformat() for f in sel],
         "series": [{"name": "Este a Oeste", "values": eo, "type": "bar"},
                    {"name": "Oeste a Este", "values": oe, "type": "bar"},

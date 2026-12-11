@@ -102,7 +102,7 @@ def ingresos_gastos(anos=4):
     return {
         "kind": "chart", "chart_type": "line", "template": "fiscal_ingresos_gastos",
         "title": "Ingresos y Gastos del Gobierno Central", "subtitle": "(% del PIB, acumulado en 12 meses)",
-        "slide_title": "Balance Fiscal", "source": _nota_pib(rows) + SOURCE,
+        "slide_title": "Balance Fiscal", "source": SOURCE, "source_informe": _nota_pib(rows) + SOURCE,
         "cat_type": "date", "categories": [x["mes"].isoformat() for x in rows],
         "series": [{"name": "Ingresos efectivos", "values": [r(x["N"]) for x in rows]},
                    {"name": "Gasto", "values": [r(x["O"]) for x in rows]}],
@@ -117,7 +117,7 @@ def balance_12m(anos=4):
     return {
         "kind": "chart", "chart_type": "bar", "template": "fiscal_balance_12m",
         "title": "Balance Efectivo del Gobierno Central", "subtitle": "(% del PIB, acumulado en 12 meses)",
-        "slide_title": "Balance Fiscal", "source": _nota_pib(rows) + SOURCE,
+        "slide_title": "Balance Fiscal", "source": SOURCE, "source_informe": _nota_pib(rows) + SOURCE,
         "cat_type": "date", "categories": [x["mes"].isoformat() for x in rows],
         "series": [{"name": "Déficit", "values": [r(x["P"]) for x in rows]}],
         "number_format": "0.0", "as_of": mes_label(rows[-1]["mes"]),
@@ -143,7 +143,7 @@ def balance_acumulado(base_desde=2014, base_hasta=2019):
     return {
         "kind": "chart", "chart_type": "combo", "template": "fiscal_balance_acumulado",
         "title": "Balance efectivo acumulado (% PIB)", "subtitle": "",
-        "slide_title": "Balance Fiscal", "source": _nota_pib(rows) + SOURCE,
+        "slide_title": "Balance Fiscal", "source": SOURCE, "source_informe": _nota_pib(rows) + SOURCE,
         "categories": MESES,
         "series": [
             {"name": "Mín", "values": mins, "type": "area", "role": "band_base"},

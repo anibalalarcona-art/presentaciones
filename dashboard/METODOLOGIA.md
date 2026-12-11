@@ -863,6 +863,31 @@ BCCh al cierre de cada trimestre).
   del dashboard se ocultan los rótulos que se encimarían, y la torta deja
   espacio entre sus rótulos y la leyenda.
 
+## Fuentes y notas al pie (lámina 10-dic)
+
+Las fuentes de la presentación, del Excel descargable y de las tarjetas del dashboard son las
+cortas que fijó el usuario en `Presentación_10122026.pptx` (sin fechas ni detalles). Se
+mantienen tal cual aunque alguna no sea la fuente exacta de los datos; los datos se siguen
+actualizando con las fuentes disponibles (Bloomberg, BCCh, Yahoo, INE, ENAP, BIS…):
+
+| Láminas | Fuente |
+|---|---|
+| Proyecciones de tipo de cambio (15) | `*Aumento indica …. Fuente: Bloomberg.` (con el peso por BCCh/FRED: `Fuente: BCCh y FRED.`) |
+| Paridades y tabla de tipos de cambio | `… Fuente: Bloomberg.` |
+| TCR | igual que antes (mes del estimado dinámico). `Fuente: BIS.` |
+| Fiscal (4 gráficos) | `Fuente: Elaboración propia en base a Dipres y BCCh.` (sin la nota del PIB nominal) |
+| Forwards de inflación (tabla y gráfico) | `Fuente: Bloomberg e INE.` |
+| Tabla IPC e incidencias | `Fuente: INE y Valtin.` |
+| Combustibles | `Fuente: ENAP.` |
+| Brent/WTI con futuros y Ormuz | `Fuente: Bloomberg.` |
+| Empleo | nota de informalidad + `Fuente: INE.` |
+| Proyecciones de PIB | `…; BCCh: punto medio del rango del IPoM[; diciembre 2026 en base a IPoM de septiembre]. Fuente: FMI, BCCh (IPoM y EEE), Bloomberg.` — la cláusula entre corchetes aparece sola cuando el IPoM del último trimestre aún no sale |
+
+El texto detallado anterior (fechas de corte, origen de cada tramo del petróleo, nota del PIB
+nominal, notas de la mediana de analistas…) queda en `source_informe` de cada gráfico y lo usa
+sólo el Informe de Inflación (`buildInforme`: `spec.source_informe || spec.source`). La
+presentación base guardada (`config/base`, lámina 11) quedó con `Fuente: INE y Valtin.`
+
 ## Excel de gráficos (`artifact/pptx.js`, `buildExcel` / `buildExcelInforme`)
 
 - Se arma primero el PowerPoint (presentación o informe) y se toma de él cada

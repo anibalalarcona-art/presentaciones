@@ -152,8 +152,10 @@ def paridades_region(region="latam", base="inicio_ano"):
         "kind": "chart", "chart_type": "line", "template": f"paridades_{region}",
         "title": f"Paridades {nombre}", "subtitle": f"(índice, {b_txt}=100)",
         "slide_title": "Tipos de Cambio",
-        "source": (f"*Aumento indica {sentido}. Fuente: {fuente_fx()}." if fuente_fx() != "BCCh" else
-                   f"*Aumento indica {sentido}. Fuente: BCCh (DXY calculado con su fórmula a partir de las paridades del BCCh)."),
+        # fuente corta fijada por el usuario (lámina 10-dic); el detalle queda para el informe
+        "source": f"*Aumento indica {sentido}. Fuente: Bloomberg.",
+        "source_informe": (f"*Aumento indica {sentido}. Fuente: {fuente_fx()}." if fuente_fx() != "BCCh" else
+                           f"*Aumento indica {sentido}. Fuente: BCCh (DXY calculado con su fórmula a partir de las paridades del BCCh)."),
         "cat_type": "date", "categories": [k.isoformat() for k in fechas], "series": sers,
         "number_format": "0.0", "as_of": fecha_txt(ultimo), "params": {"region": region, "base": base},
         "axis": axis_bounds(*[s["values"] for s in sers]),
@@ -203,7 +205,8 @@ def tabla_tipos_cambio():
     return {
         "kind": "table", "mode": "fill", "template": "tipos_de_cambio",
         "title": "Tipos de cambio (% var.)", "slide_title": "Tipos de Cambio",
-        "source": f"Rojo: depreciación respecto del dólar. Fuente: {fuente_fx()}, al {fecha_txt(hoy)}.",
+        "source": "Rojo: depreciación respecto del dólar. Fuente: Bloomberg.",
+        "source_informe": f"Rojo: depreciación respecto del dólar. Fuente: {fuente_fx()}, al {fecha_txt(hoy)}.",
         "cells": cells, "cell_colors": colors,
         # vista previa en el dashboard
         "columns": ["", "Spot", "1w", "1m", "3m", "6m", "1y", "YTD"],
@@ -551,8 +554,10 @@ def proyeccion(moneda="USDCLP", fuente="bloomberg", analistas="1", muestra="mes"
         # títulos en una línea y del mismo tamaño en los 15 (los fija el más largo)
         "titulos_familia": [f"{NOMBRES_FX.get(m, m)} ({m}){'*' if m in APRECIA else ''}" for m in ORDEN_FX],
         "slide_title": "Proyecciones de Tipo de Cambio y precios forward",
-        "source": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
-                   f"{fuente_txt}, al {fecha_txt(ult)}."),
+        # fuente corta (lámina 10-dic): sin fecha ni notas de la mediana, que quedan en el informe
+        "source": f"*Aumento indica {'apreciación' if star else 'depreciación'}. Fuente: {fuente_txt.rsplit('Fuente: ', 1)[-1]}.",
+        "source_informe": (f"*Aumento indica {'apreciación' if star else 'depreciación'}. "
+                           f"{fuente_txt}, al {fecha_txt(ult)}."),
         "nota_1m": nota_1m.strip(" ()"), "etiqueta_mediana": et,
         "categories": ["spot"] + [_horizonte(h) for h in hz],
         "series": [{"name": s, "values": [r(v, 4) for v in vals[s]]} for s in nombres],

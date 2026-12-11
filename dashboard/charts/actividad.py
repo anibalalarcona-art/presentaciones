@@ -110,6 +110,7 @@ def proyecciones(ano=None, desde=None):
         fechas.append(m)
         m = datetime.date(m.year + (m.month == 12), m.month % 12 + 3, 1)
     notas = {}
+    ipom_previo = []  # (mes, IPoM usado) cuando el del trimestre aún no sale
 
     def valor(inst, m):
         if inst == "FMI":
@@ -123,6 +124,7 @@ def proyecciones(ano=None, desde=None):
                 if prev:
                     k = max(prev)
                     notas["BCCh"] = f"en {mes_label(m)}, IPoM de {MESES[k.month - 1]}"
+                    ipom_previo.append((m, k))
                     return ipom[k]
             return None
         obs = mensual[inst]
@@ -147,8 +149,11 @@ def proyecciones(ano=None, desde=None):
         "kind": "chart", "chart_type": "bar", "template": "pib_proyecciones",
         "title": f"Crecimiento del PIB en {ano}", "subtitle": "(var. %)",
         "slide_title": "Proyecciones de crecimiento",
-        "source": ("FMI: último WEO o informe del staff de cada trimestre; BCCh: punto medio del rango del IPoM. "
-                   "Fuente: FMI, BCCh (IPoM y EEE), Bloomberg."),
+        # texto de la lámina 10-dic; la cláusula del IPoM anterior se arma con los datos
+        "source": ("FMI: último WEO o informe del staff de cada trimestre; BCCh: punto medio del rango del IPoM"
+                   + "".join(f"; {MESES[m.month - 1]} {m.year} en base a IPoM de {MESES[k.month - 1]}"
+                             for m, k in ipom_previo)
+                   + ". Fuente: FMI, BCCh (IPoM y EEE), Bloomberg."),
         "detalle": detalle,
         "categories": INSTITUCIONES,
         "series": [{"name": mes_label(m), "values": f, "color": c} for m, f, c in zip(fechas, filas, colores)],

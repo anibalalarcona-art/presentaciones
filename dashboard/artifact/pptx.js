@@ -1650,7 +1650,7 @@
       }
       (pg.objetos || []).forEach((o, k) => {
         const spec = o.spec;
-        const grupo = { titulo: o.rotulo || spec.title || "", fuente: spec.source || "", items: [],
+        const grupo = { titulo: o.rotulo || spec.title || "", fuente: spec.source_informe || spec.source || "", items: [],
           fondo: o.tarjeta ? I.colores.fondo_tarjeta : I.colores.fondo_pagina };
         if (SINK) SINK.push(grupo);
         if (spec.kind === "table") {

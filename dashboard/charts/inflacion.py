@@ -82,7 +82,8 @@ def ipc_forwards(desde="2024-01", comparar="1m_ref"):
         "kind": "chart", "chart_type": "line", "template": "ipc_forwards",
         "title": "IPC efectivo y futuros (var. %, a/a)", "subtitle": "",
         "slide_title": "Forwards de inflación",
-        "source": f"Fuente: INE, Bloomberg, al {fecha_txt(fechas[0])}.",
+        "source": "Fuente: Bloomberg e INE.",
+        "source_informe": f"Fuente: INE, Bloomberg, al {fecha_txt(fechas[0])}.",
         "cat_type": "date", "categories": [m.isoformat() for m in meses],
         "series": [{"name": cv.etiqueta(f, fechas[0]), "values": [r(tray[f].get(m)) for m in meses]} for f in fechas]
         + [{"name": "Efectivo", "values": efectivo}],
@@ -105,7 +106,8 @@ def tabla_forwards(meses=18):
     return {
         "kind": "table", "template": "ipc_forwards_tabla",
         "title": "Forwards de inflación", "slide_title": "Forwards de inflación",
-        "source": f"Fuente: Bloomberg, al {fecha_txt(fechas[0])}.{nota}",
+        "source": "Fuente: Bloomberg e INE.",
+        "source_informe": f"Fuente: Bloomberg, al {fecha_txt(fechas[0])}.{nota}",
         "columns": ["", "Var. %, m/m", "Var. %, a/a"],
         "rows": [[mes_label(m), f"{mm[m]:.2f}", f"{yoy[m]:.1f}"] for m in filas],
         "row_bold": [m.month == 12 for m in filas],

@@ -180,7 +180,7 @@ def tabla_ipc():
         "template": "ipc_forwards_tabla", "template_informe": "inf_tabla_ipc",
         "title": "IPC efectivo y proyectado (inc. m/m, ppts)", "titulo_informe": "IPC efectivo y proyectado (inc. m/m, ppts)",
         "slide_title": "IPC por divisiones",
-        "source": "Fuente: INE (vía BCCh); proyección Valtin.", "cells": cells,
+        "source": "Fuente: INE y Valtin.", "source_informe": "Fuente: INE (vía BCCh); proyección Valtin.", "cells": cells,
         # para la vista previa (la tabla del informe numera su título: "Tabla N: ...")
         "columns": ["Incidencia m/m (ppts)"] + cells[1][1:], "rows": cells[2:], "row_bold": [False] * len(DIVISIONES) + [True],
         "as_of": f"IPC {mes_label(m)}" + (f", proyección {mes_label(add_months(m, 1))}" if proy else " (sin proyección cargada)"),
@@ -293,7 +293,7 @@ def incidencias_mm(meses=13):
         "kind": "chart", "chart_type": "combo", "template": "inf_incidencias", "template_informe": "inf_incidencias",
         "rotulos_siempre": True,  # rótulos del IPC total sobre fondo blanco: se leen sobre las barras
         "title": "IPC total", "subtitle": "(var. %, m/m)", "titulo_informe": "IPC total (var. %, m/m)",
-        "slide_title": "Incidencias en el IPC", "source": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
+        "slide_title": "Incidencias en el IPC", "source": "Fuente: INE y Valtin.", "source_informe": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
         "cat_type": "date", "categories": [x.isoformat() for x in sel],
         "series": [{"name": "Resto", "values": [r(x) for x in resto], "type": "bar"},
                    {"name": "Transporte", "values": [r(x) for x in tra], "type": "bar"},
@@ -345,7 +345,7 @@ def incidencias_sv(meses=13):
         "rotulos_siempre": True,  # rótulos del IPC total sobre fondo blanco: se leen sobre las barras
         "title": "IPC total", "subtitle": "(var. %, m/m)", "titulo_informe": "IPC total (var. %, m/m)",
         "slide_title": "Incidencias en el IPC: volátiles y sin volátiles",
-        "source": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
+        "source": "Fuente: INE y Valtin.", "source_informe": "Fuente: INE (vía BCCh) y Valtin (incidencias).",
         "cat_type": "date", "categories": [x.isoformat() for x in sel],
         "series": [{"name": nombre, "values": [r(inc[x][i]) for x in sel], "type": "bar"}
                    for i, (_, nombre) in reversed(list(enumerate(COMPONENTES_SV)))] +
