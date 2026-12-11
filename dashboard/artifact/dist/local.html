@@ -185,6 +185,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .vista[aria-selected=true]{background:#fff;color:var(--navy)}
 .vista .n{font-size:12px;opacity:.75;margin-left:4px;font-variant-numeric:tabular-nums}
 .vista:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* el panel lateral es flex en columna con alto máximo: sin flex-shrink, un informe largo
+   aplastaba el selector Presentación/Informe y el título del panel quedaba encima del botón */
+.deck>*{flex-shrink:0}
 .doc-switch{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .doc-switch button{flex:1;border:0;background:var(--card);padding:7px 8px;cursor:pointer;font-weight:600;min-height:36px;color:var(--muted)}
 .doc-switch button+button{border-left:1px solid var(--line)}
