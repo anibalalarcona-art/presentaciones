@@ -6,12 +6,16 @@ Energía y commodities.
                 la variación que publica ENAP los miércoles (sources/enap.py).
   Brent y WTI   histórico: cierre de mes del primer contrato, como la hoja "Oil" de
                 los Excel de trabajo (BDH de CO1 Comdty, Per=M, Quote=C), solo
-                meses terminados (hasta el mes anterior al en curso). Brent: CO1
-                de Bloomberg (hoja "Brent") y, después de su último mes, BZ=F de
-                Yahoo Finance; WTI: CL=F de Yahoo Finance. Sin ninguno, el
-                promedio mensual del BCCh (F019.PPB.PRE.41AB.M / 41B.M).
+                meses terminados (hasta el mes anterior al en curso). Por mes manda
+                Bloomberg: Brent, CO1 (hoja "Brent"); WTI, CL1 (hoja "WTI", o el
+                primer contrato del último día del mes en la historia diaria de la
+                hoja CL). Yahoo Finance (BZ=F, CL=F) completa los meses sin
+                Bloomberg. Sin ninguno, el promedio mensual del BCCh
+                (F019.PPB.PRE.41AB.M / 41B.M).
                 Futuros: curva del día (hoja "Brent"), historia diaria (hojas CO y
-                CL) y, sin Bloomberg, contratos BZ / CL de NYMEX (Yahoo Finance).
+                CL) y, sin Bloomberg, contratos BZ / CL de NYMEX (Yahoo Finance):
+                precio de cierre de cada contrato en la fecha de la curva, en su
+                mes de entrega (no promedios).
   Ormuz         buques que cruzan el Estrecho de Ormuz (Bloomberg, manual,
                 hoja "Hormuz": TRHECCCD / TRHWCCCD Index).
 """
@@ -54,22 +58,27 @@ def combustibles(desde="inicio_ano"):
 
 def _petroleo(crudo, desde, comparar):
     """Histórico mensual y curvas de futuros (la última y dos de comparación)."""
-    # como la hoja "Oil": cierre de mes del primer contrato, solo meses terminados
+    # como la hoja "Oil": cierre de mes del primer contrato, solo meses terminados;
+    # por mes manda Bloomberg y Yahoo completa los meses que no tiene
     en_curso = datetime.date.today().replace(day=1)
     if crudo == "brent":
         nombre, titulo, lamina = "Brent", "Precio petróleo Brent y futuros (US$/bbl)", "Futuros petróleo"
-        bbg = manual.load("brent_historico", {}) or {}
-        yh = yahoo.mensual("brent")
-        hist = {d(k): v for k, v in bbg.items()}
-        extra = {d(k): v for k, v in yh.items() if (not bbg or k > max(bbg)) and d(k) < en_curso}
-        hist.update(extra)
-        origen = ("Bloomberg, CO1" + (f"; desde {mes_label(min(extra))}, Yahoo Finance BZ=F" if extra else "")) if bbg else "Yahoo Finance, BZ=F"
+        capas = [(yahoo.mensual("brent"), "Yahoo Finance BZ=F"),
+                 (manual.load("brent_historico", {}) or {}, "Bloomberg, CO1")]
     else:
         nombre, titulo, lamina = "WTI", "Precio petróleo WTI y futuros (US$/bbl)", "Futuros petróleo WTI"
-        hist, origen = {d(k): v for k, v in yahoo.mensual("wti").items()}, "Yahoo Finance, CL=F"
-    hist = {m: v for m, v in hist.items() if m < en_curso and v is not None}
+        capas = [(yahoo.mensual("wti"), "Yahoo Finance CL=F"),
+                 (_cierres_cl1(), "Bloomberg, CL1"),
+                 (manual.load("wti_historico", {}) or {}, "Bloomberg, CL1")]
+    hist, de = {}, {}
+    for obs, origen in capas:
+        for k, v in obs.items():
+            m = d(k).replace(day=1)
+            if v is not None and m < en_curso:
+                hist[m], de[m] = v, origen
     tipo = "cierre"
-    fuente_hist = f"{nombre}: cierre de mes ({origen})"
+    inicio = d(f"{desde}-01")
+    fuente_hist = f"{nombre}: cierre de mes ({_origenes({m: o for m, o in de.items() if m >= inicio})})"
     if not hist:
         # sin cierres: promedio mensual del BCCh
         prom = series.bcch(S_BRENT if crudo == "brent" else S_WTI)
@@ -102,6 +111,53 @@ def _petroleo(crudo, desde, comparar):
         "as_of": f"{nombre} {mes_label(max(hist))}" + (f", futuros {dia_mes(fechas[0])}" if fechas else ""),
         "params": {"desde": desde, "comparar": comparar},
     }
+
+
+def _cierres_cl1():
+    """Cierre de mes de CL1 tomado de la historia diaria de la curva del WTI (hoja CL de
+    Bloomberg): el primer contrato del último día del mes, si ese día es de los últimos
+    hábiles del mes (si la historia se corta a mitad de mes, ese mes no cuenta)."""
+    h = manual.load("wti_futuros_hist", {}) or {}
+    out = {}
+    for f in sorted(h):
+        c = h[f]
+        if not c:
+            continue
+        dia = d(f)
+        fin = add_months(dia.replace(day=1), 1) - datetime.timedelta(days=1)
+        if (fin - dia).days <= 4:
+            out[dia.replace(day=1).isoformat()] = c[min(c)]
+    return out
+
+
+def _origenes(de):
+    """'Bloomberg, CL1; hasta feb-24, Yahoo Finance CL=F': la fuente principal y los tramos
+    de las demás."""
+    if not de:
+        return ""
+    meses = sorted(de)
+    cuenta = {}
+    for m in meses:
+        cuenta[de[m]] = cuenta.get(de[m], 0) + 1
+    principal = max(cuenta, key=lambda o: (o.startswith("Bloomberg"), cuenta[o]))
+    tramos, ini = [], None
+    for k, m in enumerate(meses):
+        otra = de[m] != principal
+        if otra and ini is None:
+            ini = k
+        if ini is not None and (not otra or k == len(meses) - 1 or de[meses[k + 1]] != de[m]):
+            fin = k if otra else k - 1
+            tramos.append((meses[ini], meses[fin], de[meses[ini]]))
+            ini = None
+    partes = []
+    for a, b, o in tramos:
+        if a == meses[0]:
+            partes.append(f"hasta {mes_label(b)}, {o}")
+        elif b == meses[-1]:
+            partes.append(f"desde {mes_label(a)}, {o}")
+        else:
+            partes.append(f"{mes_label(a)} a {mes_label(b)}, {o}")
+    return "; ".join([principal] + partes)
 
 
 def _fuente_futuros(nombre, fechas):

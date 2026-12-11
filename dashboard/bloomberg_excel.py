@@ -64,7 +64,7 @@ def hoja_instrucciones(wb):
     ws["A1"].font = Font(bold=True, size=14, color="0334CE")
     pasos = [
         "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
-        "2. Pestañas con fórmulas (Brent, Ormuz, MINF, CO, CL, FX diario): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
+        "2. Pestañas con fórmulas (Brent, WTI, Ormuz, MINF, CO, CL, FX diario): menú Bloomberg > Refresh Workbook (o Refresh Selected).",
         "3. Pestañas para pegar (celdas amarillas): reemplazar con el dato nuevo, como se indica en cada una.",
         "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
         "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
@@ -76,6 +76,8 @@ def hoja_instrucciones(wb):
     filas = [
         ("Brent", "Brent y curvas de futuros", "Histórico mensual (cierre) y curva de futuros",
          "Fórmulas: Refresh", "CO1 Comdty (BDH mensual); CO1..CO40 Comdty (BDP PX_LAST, FUT_MONTH_YR)"),
+        ("WTI", "WTI y curvas de futuros", "Histórico mensual (cierre de mes, como el del Brent)",
+         "Fórmulas: Refresh", "CL1 Comdty (BDH mensual)"),
         ("Ormuz", "Buques en el Estrecho de Ormuz", "Buques diarios este→oeste y oeste→este",
          "Fórmulas: Refresh", "TRHECCCD Index, TRHWCCCD Index (BDH diario)"),
         ("IPC forwards", "IPC efectivo y forwards; tabla de forwards", "Variación mensual del IPC implícita en los forwards",
@@ -106,6 +108,20 @@ def hoja_instrucciones(wb):
     ws.cell(row=fila + len(filas) + 2, column=1,
             value="El TCR lo toma el dashboard del BIS. Sin la pestaña FX diario, las paridades salen del Banco Central.").font = GRIS
     anchos(ws, [16, 38, 44, 48, 52])
+
+
+def hoja_wti(wb):
+    """Histórico mensual del WTI con la misma fórmula que el del Brent (hoja "Oil")."""
+    ws = wb.create_sheet("WTI")
+    ws["A1"], ws["B1"] = "Start Date", datetime.date(2018, 1, 1)
+    ws["A2"] = "End Date"
+    ws["B3"], ws["B4"], ws["A6"], ws["B6"] = "WTI", "CL1 Comdty", "Dates", "PX_LAST"
+    ws["B1"].number_format = FECHA
+    ws["B5"] = '=_xll.BFieldInfo(B$6)'
+    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=150")'
+    for r in range(7, 160):
+        ws.cell(row=r, column=1).number_format = FECHA
+    anchos(ws, [12, 10])
 
 
 def hoja_brent(wb):
@@ -307,6 +323,7 @@ def main():
     wb = openpyxl.Workbook()
     hoja_instrucciones(wb)
     hoja_brent(wb)
+    hoja_wti(wb)
     hoja_ormuz(wb)
     hoja_ipc(wb)
     hoja_pib(wb)

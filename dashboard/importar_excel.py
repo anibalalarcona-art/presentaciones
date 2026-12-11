@@ -214,6 +214,21 @@ def mes_contrato(v):
     return datetime.date(y + 2000 if y < 100 else y, mon, 1) if mon else None
 
 
+def imp_wti(ws, origen):
+    """Hoja 'WTI': histórico CL1 (BDH mensual, col. A/B desde la fila 7)."""
+    hist = manual.load("wti_historico", {}) or {}
+    n = 0
+    for r in rows(ws, 7, 2):
+        d, v = as_date(r[0]), num(r[1])
+        if d and v is not None:
+            hist[month(d)] = v
+            n += 1
+    if not n:
+        return "wti: sin datos (¿falta refrescar las fórmulas de Bloomberg?)"
+    manual.save("wti_historico", hist, origen)
+    return f"wti: {n} meses de histórico"
+
+
 def imp_brent(ws, origen):
     """Hoja 'Brent': histórico CO1 (BDH mensual, col. A/B desde la fila 7) y la
     curva de contratos genéricos (col. E..H: n, ticker, contrato, precio) con
@@ -530,6 +545,7 @@ IMPORTERS = {
     "Resumen": imp_resumen_fx,
     # planilla única de Bloomberg
     "Brent": imp_brent,
+    "WTI": imp_wti,
     "Ormuz": imp_hormuz,
     "IPC forwards": imp_ipc_forwards,
     "PIB consenso": imp_pib_consenso,

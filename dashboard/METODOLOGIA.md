@@ -673,9 +673,22 @@ Gráficos:
   fecha parte del cierre del mes anterior al de la curva (en el Excel,
   `=B112`: la del 13-nov parte del cierre de octubre; la del 13-oct, del de
   septiembre) y sigue con los contratos.
-  - Brent: `CO1` de Bloomberg (hoja "Brent"); después de su último mes, el
-    cierre de mes de `BZ=F` (Yahoo Finance).
-  - WTI: cierre de mes de `CL=F` (Yahoo Finance; el Excel solo tenía Brent).
+  - Por mes manda Bloomberg; Yahoo Finance (`BZ=F`, `CL=F`, último cierre
+    diario de cada mes) solo completa los meses que Bloomberg no tiene, y la
+    nota dice cuáles ("WTI: cierre de mes (Bloomberg, CL1; hasta feb-24,
+    Yahoo Finance CL=F)").
+  - Brent: `CO1 Comdty` de la hoja "Brent" de la planilla de Bloomberg.
+  - WTI: `CL1 Comdty` de la hoja "WTI" (nueva en la planilla, la misma
+    fórmula que la del Brent, desde 2018); mientras no se refresque, el
+    primer contrato del último día hábil de cada mes en la historia diaria
+    de la hoja CL (desde mar-24). Al 4-dic calza con `CL=F` en la mayoría de
+    los meses; difiere en algunos (mar–jun y ago–sep 2026, hasta ~5 US$) por
+    el día en que cada fuente pasa al contrato siguiente.
+- **Futuros: cierres, no promedios.** Cada punto de una curva es el precio de
+  cierre (PX_LAST en Bloomberg, cierre diario en Yahoo) del contrato que
+  entrega en ese mes, en la fecha de la curva. Por eso el histórico va en
+  cierre de mes (el mismo tipo de dato: el cierre del primer contrato) y no
+  en promedio mensual.
   - Sin ninguno, el promedio mensual del BCCh (`F019.PPB.PRE.41AB.M`,
     `F019.PPB.PRE.41B.M`), también solo meses terminados.
 - Curva de futuros en la planilla de Bloomberg: contratos genéricos
