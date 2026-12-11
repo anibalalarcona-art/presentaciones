@@ -751,7 +751,7 @@ Gráficos:
   (27-feb-2026) a 1/5 (2-mar-2026): una media de 7 días no podría caer así en un día hábil.
   Además los valores son enteros y tan volátiles como un conteo diario. Este→Oeste
   (`TRHECCCD`) calza con "Inbound" (hacia el Golfo) y Oeste→Este (`TRHWCCCD`) con
-  "Outbound". El subtítulo "(media 7 días)" viene de la lámina original. La hoja "Ormuz"
+  "Outbound". El subtítulo de la lámina original decía "(media 7 días)"; desde el 11-dic dice "(número diario)". La hoja "Ormuz"
   de la planilla Bloomberg trae además en F3:H7 la descripción de ambos tickers (BDP NAME,
   LONG_COMP_NAME, SECURITY_DES, CIE_DES), que el importador guarda en
   `data/manual/ormuz_tickers.json`.

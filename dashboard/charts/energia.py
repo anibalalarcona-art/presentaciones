@@ -192,7 +192,7 @@ def ormuz(dias=180):
     oe = [datos[f.isoformat()][1] for f in sel]
     return {
         "kind": "chart", "chart_type": "combo", "template": "ormuz",
-        "title": "Número de buques comerciales que atraviesan el Estrecho de Ormuz", "subtitle": "(media 7 días)",
+        "title": "Número de buques comerciales que atraviesan el Estrecho de Ormuz", "subtitle": "(número diario)",
         "slide_title": "Estrecho de Ormuz", "source": "Fuente: Bloomberg.",
         "source_informe": f"Fuente: Bloomberg, al {fecha_txt(ultimo)}.",
         "cat_type": "date", "categories": [f.isoformat() for f in sel],
