@@ -763,6 +763,12 @@ Gráficos:
   (18-nov a 4-dic) hormuz.now ajustada con 20 días tuvo el menor error (1,5 buques/día vs 2,4 de
   repetir el promedio de Bloomberg), y promediar las tres modera los saltos que solo marca una
   fuente. No se encontró un gráfico público de Bloomberg que confirme los días estimados.
+- **Día en curso** (pedido del 11-dic): si al actualizar ya pasaron al menos 6 horas del día UTC,
+  el conteo parcial de cada rastreador (hormuz.now marca `partial_day`; data-tracking trae el día
+  incompleto; Windward no publica el día en curso) se divide por la fracción del día transcurrida,
+  se ajusta con los mismos factores y se promedia (`data/series/ormuz_ais/parcial.json`). Es un
+  dato provisorio: en la actualización siguiente se recalcula, y una vez terminado el día se usa
+  el conteo completo.
 - Los estimados se guardan aparte (`data/manual/ormuz_estimado.json`, con los factores en
   "origen") y el gráfico los usa solo después del último dato de Bloomberg: **al importar la hoja
   "Ormuz" de Bloomberg, sus datos los reemplazan** (el importador además recalcula los factores).

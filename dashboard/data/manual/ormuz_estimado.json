@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-11T12:31:27",
+ "actualizado": "2026-12-11T12:39:23",
  "datos": {
   "2026-12-07": [
    4.0,
@@ -16,7 +16,11 @@
   "2026-12-10": [
    2.0,
    2.0
+  ],
+  "2026-12-11": [
+   2.0,
+   3.0
   ]
  },
- "origen": "promedio de hormuz.now, hormuz.data-tracking.net y Windward ajustados a Bloomberg (factores: hormuz.now 0.652/0.714 con 20 días; data-tracking 0.209/0.215 con 18 días; Windward 0.238/0.238 con 2 días)"
+ "origen": "promedio de hormuz.now, hormuz.data-tracking.net y Windward ajustados a Bloomberg (factores: hormuz.now 0.652/0.714 con 20 días; data-tracking 0.208/0.215 con 18 días; Windward 0.238/0.238 con 2 días); 2026-12-11 parcial a las 12:39 UTC, proyectado al día completo (data-tracking, hormuz.now)"
 }

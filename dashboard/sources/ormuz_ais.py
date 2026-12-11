@@ -66,10 +66,10 @@ def _hoy():
 
 
 # ------------------------------------------------------------------ lectores
-def leer_hormuz_now(txt):
+def leer_hormuz_now(txt, parcial=False):
     out = {}
     for r in csv.DictReader(io.StringIO(txt)):
-        if (r.get("partial_day") or "").lower() == "true":
+        if ((r.get("partial_day") or "").lower() == "true") != parcial:
             continue
         try:
             out[r["date_utc"]] = [int(r["hormuznow_inbound"]), int(r["hormuznow_outbound"])]
@@ -114,10 +114,16 @@ LECTORES = {"hormuz.now": leer_hormuz_now, "data-tracking": leer_data_tracking, 
 def actualizar():
     """Descarga las tres fuentes, acumula su historia y recalcula los estimados."""
     hoy = _hoy().isoformat()
-    avisos = []
+    ahora = datetime.datetime.now(datetime.timezone.utc)
+    avisos, parcial = [], {}
     for nombre, url in URLS.items():
         try:
-            nuevos = LECTORES[nombre](_get(url))
+            txt = _get(url)
+            nuevos = LECTORES[nombre](txt)
+            if nombre == "hormuz.now":
+                parcial.update({nombre: v for k, v in leer_hormuz_now(txt, parcial=True).items() if k == hoy})
+            elif hoy in nuevos:
+                parcial[nombre] = nuevos[hoy]
         except Exception as e:  # una fuente caída no detiene a las otras
             avisos.append(f"{nombre}: {e}")
             continue
@@ -125,6 +131,10 @@ def actualizar():
         datos = store.load(ruta, {}) or {}
         datos.update({k: v for k, v in nuevos.items() if k < hoy})  # solo días completos
         store.save(ruta, dict(sorted(datos.items())))
+    # día en curso: conteo parcial y fracción del día UTC transcurrida (se reemplaza en cada corrida)
+    fr = (ahora - ahora.replace(hour=0, minute=0, second=0, microsecond=0)).total_seconds() / 86400
+    store.save("series/ormuz_ais/parcial.json", {"fecha": hoy, "fraccion": round(fr, 4),
+                                                  "hora_utc": ahora.strftime("%H:%M"), "fuentes": parcial})
     est = estimar()
     manual.save("ormuz_estimado", est["datos"], est["origen"])
     msg = f"Ormuz (respaldo AIS): {len(est['datos'])} días estimados" + (
@@ -152,7 +162,7 @@ def _factores(bb, f, juntos=False):
 
 def estimar(bb=None, fuentes=None, hoy=None):
     """{"datos": {fecha: [e_o, o_e]}, "origen": texto, "detalle": {...}} para los días
-    hábiles posteriores al último dato de Bloomberg (hasta ayer)."""
+    hábiles posteriores al último dato de Bloomberg (hasta ayer; hoy, si hay conteo parcial)."""
     bb = bb if bb is not None else (manual.load("ormuz", {}) or {})
     hoy = hoy or _hoy()
     if fuentes is None:
@@ -176,8 +186,23 @@ def estimar(bb=None, fuentes=None, hoy=None):
                 datos[k] = [float(round(statistics.mean(v[i] for v in ajust.values()))) for i in (0, 1)]
                 detalle[k] = {n: [round(v[0], 2), round(v[1], 2)] for n, v in ajust.items()}
         d += datetime.timedelta(days=1)
+    # día en curso (UTC): conteo parcial de cada rastreador llevado al día completo según la
+    # fracción transcurrida; solo con al menos 6 horas de datos
+    par = store.load("series/ormuz_ais/parcial.json", {}) or {}
+    nota_hoy = ""
+    k = hoy.isoformat()
+    if (par.get("fecha") == k and k > ultimo and hoy.weekday() < 5 and par.get("fraccion", 0) >= 0.25
+            and k not in datos):
+        f = par["fraccion"]
+        ajust = {n: [v[0] / f * fac[n][0], v[1] / f * fac[n][1]] for n, v in (par.get("fuentes") or {}).items() if n in fac}
+        if ajust:
+            datos[k] = [float(round(statistics.mean(v[i] for v in ajust.values()))) for i in (0, 1)]
+            detalle[k] = {n: [round(v[0], 2), round(v[1], 2)] for n, v in ajust.items()}
+            nota_hoy = (f"; {k} parcial a las {par.get('hora_utc')} UTC, proyectado al día completo "
+                        f"({', '.join(ajust)})")
     origen = ("promedio de hormuz.now, hormuz.data-tracking.net y Windward ajustados a Bloomberg "
-              "(factores: " + "; ".join(f"{n} {v[0]:.3f}/{v[1]:.3f} con {v[2]} días" for n, v in fac.items()) + ")")
+              "(factores: " + "; ".join(f"{n} {v[0]:.3f}/{v[1]:.3f} con {v[2]} días" for n, v in fac.items()) + ")"
+              + nota_hoy)
     return {"datos": datos, "origen": origen, "detalle": detalle}
 
 
