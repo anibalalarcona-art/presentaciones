@@ -228,6 +228,9 @@ publicado):
   no es forward: la tabla parte en el mes siguiente y la variación a/a se
   encadena desde el IPC efectivo. El gráfico sigue mostrando cada curva desde
   su propia ancla.
+- **Seguros entregados por el usuario**: la curva del 11-dic-2026 son seguros
+  de inflación (m/m dic-26 a dic-27) anclados en el IPC efectivo de nov-26;
+  la a/a se encadena desde ese índice. Se compara con la curva del 11-nov.
 - **Validación**: la tabla calza con la hoja "FRW" (4,7 / 4,9 / 4,8 …). La
   curva difiere en centésimas por diferencias mínimas del índice.
 

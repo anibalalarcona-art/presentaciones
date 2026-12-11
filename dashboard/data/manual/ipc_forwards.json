@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-07T14:38:26",
+ "actualizado": "2026-12-11T13:24:40",
  "datos": {
   "2026-02-27": {
    "2026-01-01": 109.7126799,
@@ -123,7 +123,23 @@
    "2028-02-01": 0.2129,
    "2028-03-01": 0.4664,
    "2028-04-01": 0.2482
+  },
+  "2026-12-11": {
+   "2026-11-01": 114.77,
+   "2026-12-01": -0.15,
+   "2027-01-01": 0.31,
+   "2027-02-01": 0.26,
+   "2027-03-01": 0.51,
+   "2027-04-01": 0.31,
+   "2027-05-01": 0.28,
+   "2027-06-01": 0.09,
+   "2027-07-01": 0.44,
+   "2027-08-01": 0.19,
+   "2027-09-01": 0.34,
+   "2027-10-01": 0.3,
+   "2027-11-01": 0.29,
+   "2027-12-01": -0.01
   }
  },
- "origen": "Figuras Minuta IPC octubre 2026.xlsx / hoja Fig. 3; 7-dic-2026 = curva MINF del 4-dic anclada en el IPC efectivo de noviembre (pedido del usuario)"
+ "origen": "Figuras Minuta IPC octubre 2026.xlsx / hoja Fig. 3; 7-dic-2026 = curva MINF del 4-dic anclada en el IPC efectivo de noviembre (pedido del usuario); 11-dic-2026 = seguros de inflación entregados por el usuario (dic-26 a dic-27), sobre el IPC efectivo de noviembre"
 }
