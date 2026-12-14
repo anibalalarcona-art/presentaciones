@@ -136,7 +136,8 @@ Hay dos fuentes que se cargan a mano:
   usa el dashboard si no se refresca) y "Tickers" (lista de todos los
   tickers). Una pestaña por gráfico:
   - Brent y Ormuz con las mismas fórmulas BDH/BDP de los Excel de trabajo;
-  - IPC forwards y PIB consenso para pegar;
+  - IPC forwards para pegar (opcional) y PIB consenso: el consenso ECFC
+    (`ECGDCL <aa> Index`, BDH mensual) se carga solo; FMI e IPoM a mano;
   - MINF, CO y CL: la historia diaria de las curvas de forwards de IPC y de
     futuros de Brent y WTI (fórmulas BDH), para comparar con la curva de
     hace 1, 3, 6 o 12 meses o de inicio de año;

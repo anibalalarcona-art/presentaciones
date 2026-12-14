@@ -96,7 +96,8 @@ def _filas_instrucciones():
          "Fórmulas: Refresh", "CL1 … CL36 Comdty (BDH diario)",
          "Yahoo Finance: contratos NYMEX CL (hasta 40 meses). Automático."),
         ("Completo", "PIB consenso", "Proyecciones de crecimiento del PIB", "Consenso Bloomberg, FMI e IPoM por mes",
-         "Agregar una fila por mes (Bloomberg; FMI e IPoM cuando publican)", "Consenso de economistas Bloomberg (ECFC)",
+         "Fórmula: Refresh (columna G, consenso ECFC); FMI e IPoM a mano cuando publican",
+         "ECGDCL <aa> Index (BDH mensual; G2 muestra su nombre). Si no responde, escribir el consenso en la columna B",
          "EEE del BCCh y WEO del FMI (automáticos); la columna Bloomberg queda con su último dato."),
     ]
 
@@ -108,17 +109,18 @@ def hoja_instrucciones(wb):
     ws["A1"].font = Font(bold=True, size=14, color="0334CE")
     pasos = [
         "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
-        "2. Pestañas con fórmulas (FX diario, Ormuz, MINF, Brent, CO, WTI, CL): menú Bloomberg > Refresh Workbook. Esperar a que terminen de cargar.",
-        "3. Pestañas para pegar (FX <moneda>, IPC forwards, PIB consenso): reemplazar con el dato nuevo, como se indica en cada una.",
+        "2. Pestañas con fórmulas (FX diario, Ormuz, MINF, Brent, CO, WTI, CL y la columna G de PIB consenso): menú Bloomberg > Refresh Workbook. Esperar a que terminen de cargar.",
+        "3. Pestañas para pegar (FX <moneda> e IPC forwards; en PIB consenso solo FMI e IPoM): reemplazar con el dato nuevo, como se indica en cada una.",
+        "   Si alguna celda muestra #NAME?, el complemento de Bloomberg no estaba activo al abrir: activarlo y volver a Refresh Workbook.",
         "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
         "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
     ]
     for i, t in enumerate(pasos, 3):
         ws.cell(row=i, column=1, value=t)
-    ws["A9"] = ("Prioridad \"Mínimo\": monedas (FX diario y FXFC de las 15 monedas) y Ormuz. \"Completo\": el resto de la "
+    ws["A10"] = ("Prioridad \"Mínimo\": monedas (FX diario y FXFC de las 15 monedas) y Ormuz. \"Completo\": el resto de la "
                 "presentación base. Si una pestaña no se refresca, el dashboard sigue con la fuente alternativa de la última columna.")
-    ws["A9"].font = GRIS
-    fila = 11
+    ws["A10"].font = GRIS
+    fila = 12
     filas = _filas_instrucciones()
     cabecera(ws, fila, ["Prioridad", "Pestaña", "Gráfico del dashboard", "Contenido", "Cómo se actualiza",
                         "Tickers / pantalla", "Fuente alternativa (sin Bloomberg)"])
@@ -136,7 +138,7 @@ def hoja_instrucciones(wb):
     ]
     for k, t in enumerate(notas):
         ws.cell(row=fin + k, column=1, value=t).font = GRIS
-    ws.freeze_panes = "A12"
+    ws.freeze_panes = "A13"
     anchos(ws, [10, 14, 30, 36, 38, 40, 60])
 
 
@@ -150,18 +152,21 @@ def hoja_tickers(wb):
                f"Proyección de analistas y forward: {NOMBRES_FX[p]}") for p in ORDEN_FX]
     filas += [("Ormuz", "TRHECCCD Index", "PX_LAST", "BDH", "Diaria (todos los días)", "Buques este → oeste"),
               ("Ormuz", "TRHWCCCD Index", "PX_LAST", "BDH", "Diaria (todos los días)", "Buques oeste → este")]
-    filas += [("MINF", "CNPINSMO Index", "PX_LAST", "BDH", "Diaria", "Seguros de inflación (columna t)")]
+    filas += [("MINF", "CNPINSMO Index", "PX_LAST", "BDH", "Diaria", "Seguros de inflación (columna t, no se usa)")]
     filas += [("MINF", f".{k}MINF Index", "PX_LAST", "BDH", "Diaria", f"Var. % m/m implícita, plazo {k}") for k in range(1, 19)]
     filas += [("IPC forwards", "Curva de seguros (misma que hoja FRW)", "Var. % m/m", "Pegar", "Al preparar la presentación",
                "Curva del día (opcional si MINF está al día)")]
     filas += [("Brent", "CO1 Comdty", "PX_LAST", "BDH mensual", "Mensual (cierre)", "Histórico del Brent")]
     filas += [("Brent", f"CO{k} Comdty", "PX_LAST, FUT_MONTH_YR", "BDP", "Día de la planilla", "Curva de futuros de hoy")
               for k in range(1, 41)]
+    filas += [("CO", "COA Comdty", "PX_LAST", "BDH", "Diaria", "Columna t (no se usa)")]
     filas += [("CO", f"CO{k} Comdty", "PX_LAST", "BDH", "Diaria", "Curvas de comparación del Brent") for k in range(1, 37)]
     filas += [("WTI", "CL1 Comdty", "PX_LAST", "BDH mensual", "Mensual (cierre)", "Histórico del WTI")]
+    filas += [("CL", "CLA Comdty", "PX_LAST", "BDH", "Diaria", "Columna t (no se usa)")]
     filas += [("CL", f"CL{k} Comdty", "PX_LAST", "BDH", "Diaria", "Curvas del WTI") for k in range(1, 37)]
-    filas += [("PIB consenso", "ECFC (consenso de economistas, PIB Chile)", "Mediana", "Pegar", "Mensual",
-               "Proyección de PIB: columna Bloomberg")]
+    ano = (max(manual.load("pib_proyecciones", {}) or {"x": 0}) or "")
+    filas += [("PIB consenso", f"ECGDCL {str(ano)[-2:]} Index", "PX_LAST, NAME", "BDH mensual / BDP", "Mensual",
+               "Consenso de economistas (ECFC) del PIB de Chile del año de B1")]
     for i, f in enumerate(filas, 2):
         for j, v in enumerate(f, 1):
             ws.cell(row=i, column=j, value=v)
@@ -209,7 +214,12 @@ def hoja_brent(wb):
     anchos(ws, [12, 10, 2, 2, 14, 14, 12, 10])
 
 
-def hoja_historia(wb, nombre, titulo, plazos, ticker_t, ticker_n):
+# opciones de BDH exactamente como en las hojas MINF / CO / CL del usuario (Datos_Bloomberg.xlsx)
+OPC_MINF = '"Sort=A","Quote=C","QtTyp=Y","Days=w","Per=cd","Fill=P","CDR=5D","DtFmt=D","UseDPDF=Y"'
+OPC_FUT = '"Sort=A","Quote=C","QtTyp=Y","Days=w","Per=cd","DtFmt=D","UseDPDF=Y"'
+
+
+def hoja_historia(wb, nombre, titulo, plazos, ticker_t, ticker_n, opc=OPC_MINF):
     """Historia diaria de una curva (como las hojas MINF / CO / CL del usuario): fecha
     de inicio en B1, campo en B2; columna A las fechas, B el plazo t y C.. los
     plazos 1..n, desde la fila 8. Los BDH de C.. ocultan sus fechas (Dts=h) y
@@ -221,12 +231,11 @@ def hoja_historia(wb, nombre, titulo, plazos, ticker_t, ticker_n):
     ws["A4"].font = B
     ws["B1"].number_format = FECHA
     ws["A7"], ws["B7"] = "Fecha:", "t"
-    opc = '"Dir=V","Sort=A","Quote=C","QtTyp=Y","Days=w","Per=cd","Fill=P","CDR=5D","DtFmt=D","UseDPDF=Y"'
-    ws["A8"] = f'=_xll.BDH({ticker_t},$B$2,$B$1,"",{opc},"Dts=s","cols=2;rows=1000")'
+    ws["A8"] = f'=_xll.BDH({ticker_t},$B$2,$B$1,"","Dir=V","Dts=s",{opc},"cols=2;rows=1000")'
     for k in range(1, plazos + 1):
         c = 2 + k
         ws.cell(row=7, column=c, value=f"t+{k}")
-        ws.cell(row=8, column=c, value=f'=_xll.BDH({ticker_n(k)},$B$2,$B$1,"",{opc},"Dts=h","cols=1;rows=1000")')
+        ws.cell(row=8, column=c, value=f'=_xll.BDH({ticker_n(k)},$B$2,$B$1,"","Dir=V","Dts=h",{opc},"cols=1;rows=1000")')
     for r in range(8, 1010):
         ws.cell(row=r, column=1).number_format = FECHA
     anchos(ws, [12] + [8] * (plazos + 1))
@@ -245,14 +254,20 @@ def hoja_fx_diario(wb):
     ws["A2"], ws["B2"] = "Field:", "PX_LAST"
     ws["B1"].number_format = FECHA
     ws["A4"], ws["A10"] = "Ticker:", "Nombre:"
-    opc = '"Dir=V","Sort=A","Quote=C","QtTyp=Y","Days=w","Fill=P","CDR=5D","Per=cd","DtFmt=D","UseDPDF=Y"'
+    opc = '"Sort=A","Quote=C","QtTyp=Y","Days=w","Fill=P","CDR=5D","Per=cd","DtFmt=D","UseDPDF=Y"'
+    for r, (rot, campo) in enumerate([("Name:", "name"), ("Units:", "INDX_UNITS"), ("Country:", "COUNTRY"),
+                                      ("Currency:", "CRNCY"), ("Índice:", "SECURITY_DES")], 5):
+        ws.cell(row=r, column=1, value=rot)
+        for j in range(2, len(FX_DIARIO) + 2):
+            col = get_column_letter(j)
+            ws.cell(row=r, column=j, value=f'=_xll.BDP({col}4,"{campo}")')
     for j, (mon, pais) in enumerate(FX_DIARIO, 2):
-        col = openpyxl.utils.get_column_letter(j)
+        col = get_column_letter(j)
         ws.cell(row=4, column=j, value=f"{mon} Curncy")
         ws.cell(row=10, column=j, value=pais).font = B
         dts, cols = ('"Dts=s"', "cols=2") if j == 2 else ('"Dts=h"', "cols=1")
         ws.cell(row=11, column=1 if j == 2 else j,
-                value=f'=_xll.BDH({col}$4,$B$2,$B$1,"",{opc},{dts},"{cols};rows=3000")')
+                value=f'=_xll.BDH({col}$4,$B$2,$B$1,"","Dir=V",{dts},{opc},"{cols};rows=3000")')
     for r in range(11, 3020):
         ws.cell(row=r, column=1).number_format = FECHA
     anchos(ws, [12] + [10] * len(FX_DIARIO))
@@ -288,16 +303,10 @@ def hoja_ipc(wb):
     ws = wb.create_sheet("IPC forwards")
     ws["A1"], ws["C1"] = "Fecha del dato", "=TODAY()"
     ws["C1"].number_format = FECHA
-    ws["A2"] = "Pegar en A4:B la curva de Bloomberg: mes y variación % mensual implícita (igual que en la hoja FRW)."
+    ws["A2"] = ("Opcional (MINF ya trae la curva diaria). Pegar en A4:B la curva del día: mes y variación % mensual "
+                "implícita (igual que en la hoja FRW). Si se deja vacía no se carga nada.")
     ws["A2"].font = GRIS
     cabecera(ws, 3, ["Mes", "Var. %, m/m"])
-    curvas = manual.load("ipc_forwards", {}) or {}
-    if curvas:
-        ult = curvas[max(curvas)]
-        meses = sorted(k for k, v in ult.items() if v < 20)  # sin el ancla (nivel del índice)
-        for i, m in enumerate(meses, 4):
-            ws.cell(row=i, column=1, value=datetime.date.fromisoformat(m)).number_format = "mmm-yy"
-            ws.cell(row=i, column=2, value=ult[m]).number_format = "0.000"
     for r in range(4, 40):
         for c in (1, 2):
             ws.cell(row=r, column=c).fill = AMARILLO
@@ -322,7 +331,19 @@ def hoja_pib(wb):
     for r in range(ult, ult + 6):
         for c in range(1, 5):
             ws.cell(row=r, column=c).fill = AMARILLO
-    anchos(ws, [12, 12, 10, 12])
+    # consenso de Bloomberg automático: ticker ECFC del PIB de Chile para el año de B1
+    # (si responde, llena la columna Bloomberg de los meses que no se escribieron a mano)
+    ws["F1"], ws["G1"] = "Ticker ECFC:", '="ECGDCL "&RIGHT($B$1,2)&" Index"'
+    ws["F2"], ws["G2"] = "Nombre:", '=_xll.BDP(G1,"NAME")'
+    ws["F1"].font = ws["F2"].font = B
+    cabecera(ws, 3, ["Fecha", "Consenso"], col0=6)
+    ws["F4"] = '=_xll.BDH($G$1,"PX_LAST",DATE($B$1-2,1,1),"","Dir=V","Per=M","Days=A","Dts=S","cols=2;rows=40")'
+    for r in range(4, 50):
+        ws.cell(row=r, column=6).number_format = "mmm-yy"
+    ws["I1"] = ("Si G2 muestra el nombre del pronóstico de PIB de Chile, la columna G se carga sola. "
+                "Si da error, basta con escribir el consenso a mano en la columna B.")
+    ws["I1"].font = GRIS
+    anchos(ws, [12, 12, 10, 12, 3, 13, 26, 3, 60])
 
 
 def hojas_fx(wb):
@@ -355,9 +376,9 @@ def main():
     hoja_historia(wb, "MINF", "Seguros inflación (MINF)", 18, '"CNPINSMO Index"', lambda k: f'".{k}MINF Index"')
     hoja_ipc(wb)
     hoja_brent(wb)
-    hoja_historia(wb, "CO", "Crudo Brent", 36, '"CO1 Comdty"', lambda k: f'"CO{k} Comdty"')
+    hoja_historia(wb, "CO", "Crudo Brent", 36, '"COA Comdty"', lambda k: f'"CO{k} Comdty"', OPC_FUT)
     hoja_wti(wb)
-    hoja_historia(wb, "CL", "Crudo WTI", 36, '"CL1 Comdty"', lambda k: f'"CL{k} Comdty"')
+    hoja_historia(wb, "CL", "Crudo WTI", 36, '"CLA Comdty"', lambda k: f'"CL{k} Comdty"', OPC_FUT)
     hoja_pib(wb)
     for ws in wb.worksheets[2:]:
         if ws.title.startswith("FX") or ws.title == "Ormuz":

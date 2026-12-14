@@ -131,6 +131,9 @@ publicado):
   - EEE: BCCh `F089.PIB.V12.<año>.M`, automático (`update.py`). La encuesta
     del mes sale alrededor del día 10; mientras no esté, se usa la del mes
     anterior con nota.
+  - Bloomberg (consenso ECFC): en la planilla de Bloomberg, BDH mensual de
+    `ECGDCL <aa> Index` (columna G de "PIB consenso"); completa los meses
+    que no se escribieron a mano en la columna B (14-dic).
   - Bloomberg (consenso, ECGDCL), FMI (WEO) e IPoM BCCh (punto medio del
     rango): manuales, en `data/manual/pib_proyecciones.json` (importados de la
     hoja "PIB <año>").

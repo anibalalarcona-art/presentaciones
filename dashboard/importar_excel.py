@@ -429,7 +429,7 @@ def imp_ipc_forwards(ws, origen):
 
 def imp_pib_consenso(ws, origen):
     """Hoja 'PIB consenso': año en B1; mes, Bloomberg, FMI, BCCh desde la fila 4."""
-    grid = [list(r) for r in rows(ws, 1, 4)]
+    grid = [list(r) + [None] * 7 for r in rows(ws, 1, 7)]
     year = str(int(num(grid[0][1]))) if num(grid[0][1]) else None
     if not year:
         return "pib_proyecciones: falta el año en B1"
@@ -442,8 +442,16 @@ def imp_pib_consenso(ws, origen):
         if d and vals:
             serie[month(d)] = vals
             n += 1
+    # consenso ECFC por BDH (columnas F:G): completa Bloomberg donde no se escribió a mano
+    auto = 0
+    for r in grid[3:]:
+        d, v = as_date(r[5]), num(r[6])
+        if d and v is not None and serie.get(month(d), {}).get("Bloomberg") is None:
+            serie.setdefault(month(d), {})["Bloomberg"] = round(v, 2)
+            auto += 1
+    datos[year] = dict(sorted(serie.items()))
     manual.save("pib_proyecciones", datos, origen)
-    return f"pib_proyecciones {year}: {n} meses"
+    return f"pib_proyecciones {year}: {n} meses" + (f" (+{auto} del ticker ECFC)" if auto else "")
 
 
 def _fecha_firma(v):
