@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-04T15:35:31",
+ "actualizado": "2026-12-14T15:44:23",
  "datos": {
   "2018-01-01": 69.05,
   "2018-02-01": 65.78,
@@ -109,5 +109,5 @@
   "2026-10-01": 117.64,
   "2026-11-01": 95.66
  },
- "origen": "datos.xlsx / hoja Brent"
+ "origen": "Datos Bloomberg - Dashboard Valtin.xlsx / hoja Brent"
 }
