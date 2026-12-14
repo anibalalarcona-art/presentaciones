@@ -132,8 +132,13 @@ publicado):
     del mes sale alrededor del día 10; mientras no esté, se usa la del mes
     anterior con nota.
   - Bloomberg (consenso ECFC): en la planilla de Bloomberg, BDH mensual de
-    `ECGDCL <aa> Index` (columna G de "PIB consenso"); completa los meses
-    que no se escribieron a mano en la columna B (14-dic).
+    `ECGDCL <aa> Index` (columna G de "PIB consenso", valor al cierre de cada
+    mes) y el dato del día del refresh (J1, con su fecha en K1). Desde el
+    14-dic (pedido del usuario) el ticker manda sobre la columna escrita a
+    mano, que queda solo para los meses que el ticker no trae (ene-25 y, hasta
+    el próximo refresh, dic-26). La serie anterior escrita a mano iba un mes
+    adelantada respecto del ticker hasta jul-26 (p. ej. 2,48 en feb-25 a mano
+    y en mar-25 en el ticker) y desde ago-26 difería (nov-26: 2,7 vs 2,99).
   - Bloomberg (consenso, ECGDCL), FMI (WEO) e IPoM BCCh (punto medio del
     rango): manuales, en `data/manual/pib_proyecciones.json` (importados de la
     hoja "PIB <año>").

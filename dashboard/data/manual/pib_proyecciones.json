@@ -1,79 +1,79 @@
 {
- "actualizado": "2026-12-14T15:44:24",
+ "actualizado": "2026-12-14T16:04:04",
  "datos": {
   "2027": {
    "2025-01-01": {
     "Bloomberg": 2.5
    },
    "2025-02-01": {
-    "Bloomberg": 2.48
+    "Bloomberg": 2.5
    },
    "2025-03-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.45
+    "Bloomberg": 2.48
    },
    "2025-04-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.41,
+    "Bloomberg": 2.45,
     "FMI": 2.258
    },
    "2025-05-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.22
+    "Bloomberg": 2.41
    },
    "2025-06-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.33
+    "Bloomberg": 2.22
    },
    "2025-07-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.3
+    "Bloomberg": 2.33
    },
    "2025-08-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.34
+    "Bloomberg": 2.3
    },
    "2025-09-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.3
+    "Bloomberg": 2.34
    },
    "2025-10-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.34,
+    "Bloomberg": 2.3,
     "FMI": 2.278
    },
    "2025-11-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.3
+    "Bloomberg": 2.34
    },
    "2025-12-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.4
+    "Bloomberg": 2.3
    },
    "2026-01-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.5
+    "Bloomberg": 2.4
    },
    "2026-02-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.48
+    "Bloomberg": 2.5
    },
    "2026-03-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.5
+    "Bloomberg": 2.48
    },
    "2026-04-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.52,
+    "Bloomberg": 2.5,
     "FMI": 2.572
    },
    "2026-05-01": {
     "BCCh": 2.0,
-    "Bloomberg": 2.6
+    "Bloomberg": 2.52
    },
    "2026-06-01": {
     "BCCh": 2.5,
-    "Bloomberg": 2.7
+    "Bloomberg": 2.6
    },
    "2026-07-01": {
     "BCCh": 2.5,
@@ -82,7 +82,7 @@
    },
    "2026-08-01": {
     "BCCh": 2.5,
-    "Bloomberg": 2.7
+    "Bloomberg": 2.83
    },
    "2026-09-01": {
     "BCCh": 2.5,
@@ -90,12 +90,12 @@
    },
    "2026-10-01": {
     "BCCh": 2.5,
-    "Bloomberg": 2.7,
+    "Bloomberg": 2.8,
     "FMI": 2.6
    },
    "2026-11-01": {
     "BCCh": 2.5,
-    "Bloomberg": 2.7
+    "Bloomberg": 2.99
    },
    "2026-12-01": {
     "Bloomberg": 3.0

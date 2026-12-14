@@ -96,8 +96,8 @@ def _filas_instrucciones():
          "Fórmulas: Refresh", "CL1 … CL36 Comdty (BDH diario)",
          "Yahoo Finance: contratos NYMEX CL (hasta 40 meses). Automático."),
         ("Completo", "PIB consenso", "Proyecciones de crecimiento del PIB", "Consenso Bloomberg, FMI e IPoM por mes",
-         "Fórmula: Refresh (columna G, consenso ECFC); FMI e IPoM a mano cuando publican",
-         "ECGDCL <aa> Index (BDH mensual; G2 muestra su nombre). Si no responde, escribir el consenso en la columna B",
+         "Fórmula: Refresh (columna G y J1, consenso ECFC); FMI e IPoM a mano cuando publican",
+         "ECGDCL <aa> Index (BDH mensual y BDP del día). Manda sobre la columna B, que queda para meses sin dato del ticker",
          "EEE del BCCh y WEO del FMI (automáticos); la columna Bloomberg queda con su último dato."),
     ]
 
@@ -165,7 +165,7 @@ def hoja_tickers(wb):
     filas += [("CL", "CLA Comdty", "PX_LAST", "BDH", "Diaria", "Columna t (no se usa)")]
     filas += [("CL", f"CL{k} Comdty", "PX_LAST", "BDH", "Diaria", "Curvas del WTI") for k in range(1, 37)]
     ano = (max(manual.load("pib_proyecciones", {}) or {"x": 0}) or "")
-    filas += [("PIB consenso", f"ECGDCL {str(ano)[-2:]} Index", "PX_LAST, NAME", "BDH mensual / BDP", "Mensual",
+    filas += [("PIB consenso", f"ECGDCL {str(ano)[-2:]} Index", "PX_LAST, NAME", "BDH mensual / BDP (hoy)", "Mensual y día",
                "Consenso de economistas (ECFC) del PIB de Chile del año de B1")]
     for i, f in enumerate(filas, 2):
         for j, v in enumerate(f, 1):
@@ -340,10 +340,13 @@ def hoja_pib(wb):
     ws["F4"] = '=_xll.BDH($G$1,"PX_LAST",DATE($B$1-2,1,1),"","Dir=V","Per=M","Days=A","Dts=S","cols=2;rows=40")'
     for r in range(4, 50):
         ws.cell(row=r, column=6).number_format = "mmm-yy"
-    ws["I1"] = ("Si G2 muestra el nombre del pronóstico de PIB de Chile, la columna G se carga sola. "
-                "Si da error, basta con escribir el consenso a mano en la columna B.")
-    ws["I1"].font = GRIS
-    anchos(ws, [12, 12, 10, 12, 3, 13, 26, 3, 60])
+    ws["I1"], ws["J1"], ws["K1"] = "Dato de hoy:", '=_xll.BDP(G1,"PX_LAST")', "=TODAY()"
+    ws["I1"].font = B
+    ws["K1"].number_format = FECHA
+    ws["I2"] = ("La columna Bloomberg del gráfico sale del ticker (columnas F:G y el dato de hoy en J1). "
+                "La columna B solo se usa en los meses que el ticker no trae.")
+    ws["I2"].font = GRIS
+    anchos(ws, [12, 12, 10, 12, 3, 13, 26, 3, 14, 10, 12])
 
 
 def hojas_fx(wb):
