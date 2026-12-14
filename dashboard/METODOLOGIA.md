@@ -253,8 +253,8 @@ aquí (ya no en Inflación ni en Energía), para no duplicarlos.
 - **Tabla 1** (incidencias m/m, ppts):
   - el mes efectivo se calcula como arriba;
   - el mes siguiente "(p)" es la proyección propia (manual: pestaña
-    "Proyección IPC" de la planilla única, u hoja "Tabla 1" del Excel de
-    figuras);
+    "Proyección IPC" de cualquier Excel, u hoja "Tabla 1" del Excel de
+    figuras; desde el 14-dic ya no va en la planilla de Bloomberg);
   - la última fila es el IPC (efectivo / estimado).
   - Diciembre 2026: incidencias de la tabla enviada el 7-dic (IPC estimado
     −0,19; redondeado −0,20), en `data/manual/proyeccion_ipc.json`.
@@ -273,7 +273,7 @@ aquí (ya no en Inflación ni en Energía), para no duplicarlos.
   - Las tres suman la variación del IPC total (nov-26: 0,37 + 0,09 + 0,11 =
     0,56%, con diferencias de redondeo de ±0,003 pp).
 - **Fig. 2, bienes sensibles a descuentos masivos**: var. % m/m por año
-  (manual: pestaña "Bienes sensibles"). Su incidencia en el IPC se aproxima
+  (manual: pestaña "Bienes sensibles" u hoja "Fig. 2" del Excel de figuras). Su incidencia en el IPC se aproxima
   como variación × 12% (su peso en la canasta).
   - Noviembre 2026: 0,51% m/m, informado por el usuario el 7-dic.
 - **IPC sin volátiles** (`G073.IPCSV.VAR/V12.2023.M`) y **EEE del mes**

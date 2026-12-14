@@ -130,7 +130,11 @@ Hay dos fuentes que se cargan a mano:
 
 - **Datos de Bloomberg**: la planilla única
   `bloomberg/Datos Bloomberg - Dashboard Valtin.xlsx` (la genera
-  `bloomberg_excel.py`). Trae una pestaña por gráfico:
+  `bloomberg_excel.py`). Trae solo datos de Bloomberg para la presentación
+  base, con dos pestañas de guía: "Instrucciones" (prioridad de cada pestaña
+  —mínimo: monedas y Ormuz—, cómo se actualiza y la fuente alternativa que
+  usa el dashboard si no se refresca) y "Tickers" (lista de todos los
+  tickers). Una pestaña por gráfico:
   - Brent y Ormuz con las mismas fórmulas BDH/BDP de los Excel de trabajo;
   - IPC forwards y PIB consenso para pegar;
   - MINF, CO y CL: la historia diaria de las curvas de forwards de IPC y de
@@ -140,10 +144,12 @@ Hay dos fuentes que se cargan a mano:
     hoja "Gráficos" de los Excel de trabajo. Alimenta las paridades, la tabla
     de tipos de cambio y los meses estimados del TCR; después de la última
     fecha de Bloomberg se encadena con la variación diaria del BCCh;
-  - Proyección IPC (incidencias proyectadas del mes siguiente) y Bienes
-    sensibles, para el Informe de Inflación (datos propios, no de
-    Bloomberg);
   - una pestaña por moneda para pegar la exportación de FXFC.
+
+  La proyección propia del IPC y los bienes sensibles del Informe de
+  Inflación (no son de Bloomberg) se cargan desde el Excel de figuras (hojas
+  "Tabla 1" y "Fig. 2") o desde cualquier Excel con pestañas "Proyección IPC"
+  y "Bienes sensibles".
 
   Se refresca en un PC con Bloomberg, se guarda y se carga así:
 
