@@ -105,25 +105,39 @@ publicado):
 
 ## Mercado laboral (`charts/laboral.py`)
 
-- **Fuentes**: INE, `DF_OCU_SEXO` (ocupados) y `DF_OCUINF_SEXO` (ocupados
-  informales), total nacional (`AREA_REF=_T`, `SEXO=AS`). La fecha es el
-  último mes del trimestre móvil.
-- **Cálculo**:
-  - formal = ocupados − informales (en miles);
-  - las barras son la variación contra 12 meses antes (formal e informal) y
-    la línea es su suma.
-- **Validación**: calza exacto con la hoja "Empleo" (ago y sep-26; y may-jul-26
-  en la de Gráficos 11092026: formal 6.846,8 e informal 2.467,2 miles).
-- **Actualización**: `update.py` descarga ambos dataflows de la API SDMX del
-  INE (`sdmx.ine.gob.cl`, sin credenciales). El INE publica cada trimestre
-  móvil a fin del mes siguiente (ago-sep-oct, a fines de noviembre).
-- **Nota al pie**: la original de las láminas (Laminas 11112026, lámina 5),
-  completa: definiciones de "Ocupación Informal" y "Unidad Económica
-  Informal" (con las mismas negritas) y "Fuente: INE.", en párrafos separados
-  por una línea en blanco, Arial 10 pt negro, sin espacio antes. Como ocupa
-  ~10 líneas, la caja de la nota es más alta (termina donde la del layout) y
-  el gráfico se acorta para dejarle espacio (`fuenteLayout` en `pptx.js`),
-  como en el original (nota desde 5,15 M EMU).
+- **Medición**: la oficial de informalidad del INE desde el trimestre
+  sep-nov 2026 (publicada el 30-dic-2026): estándares de la OIT de 2023
+  (21.ª CIET) y clasificación CISO-18, con serie desde ene-mar 2020. Reemplaza
+  a la medición anterior (CISE-93), que el INE sigue publicando sólo como
+  referencia y pide no combinar con la nueva; por eso el gráfico usa sólo la
+  serie nueva. Con la nueva medición la tasa de ocupación informal baja ~4 pp
+  (ASO 2026: 27,0% la publicada y 22,3% la nueva), sobre todo porque los
+  asalariados a honorarios pasan a ser contratistas dependientes formales; el
+  total de ocupados no cambia.
+- **Fuente**: cuadro estadístico del INE "Serie CISO-18: Informalidad laboral y
+  tasa de ocupación informal" (`informalidad_ciso_tasas.xlsx`, carpeta "Series
+  trimestrales oficiales (vigentes)" de la página de informalidad laboral),
+  hoja "AS" (nacional): ocupados formales e informales de ambos sexos, en
+  miles. La API SDMX del INE aún trae sólo la medición anterior
+  (`DF_OCUINF_SEXO`), así que ya no se usa. La fecha es el último mes del
+  trimestre móvil.
+- **Cálculo**: las barras son la variación contra 12 meses antes (formal e
+  informal) y la línea es su suma. Como la serie parte en ene-mar 2020, la
+  variación a/a parte en ene-mar 2021 (la opción "Desde" más antigua es 2021).
+- **Validación**: formales + informales = ocupados de `DF_OCU_SEXO` en todos
+  los trimestres (p. ej. ASO 2026: 9.351,0 miles en ambos).
+- **Actualización**: `update.py` pide a la página del INE la lista de archivos
+  de esa carpeta (la URL del Excel cambia en cada publicación) y lo descarga;
+  con `--ine-excel <archivo>` lee uno ya descargado. El INE publica cada
+  trimestre móvil a fin del mes siguiente (sep-oct-nov, a fines de diciembre).
+- **Nota al pie**: la de las láminas (Laminas 11112026, lámina 5) actualizada
+  a la nueva medición, con el mismo formato: definiciones en párrafos ("Ocupación
+  Informal", "Contratistas Dependientes" y "Unidad Económica Informal", con
+  negritas) y "Fuente: INE.", según el documento del INE "Actualización de la
+  medición de estadísticas de informalidad laboral en la ENE" (dic-2026) y su
+  página. Arial 10 pt negro, sin espacio antes; como ocupa ~11 líneas, la caja
+  de la nota es más alta (termina donde la del layout) y el gráfico se acorta
+  para dejarle espacio (`fuenteLayout` en `pptx.js`).
 
 ## Actividad: proyecciones de PIB (`charts/actividad.py`)
 

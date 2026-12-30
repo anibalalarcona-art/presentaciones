@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 import export_artifact  # noqa: E402
 import importar_excel  # noqa: E402
-from charts import actividad, cambiario, energia, fiscal, inflacion, informe_ipc, laboral  # noqa: E402
+from charts import actividad, cambiario, energia, fiscal, inflacion, informe_ipc  # noqa: E402
 from sources import bcch, enap, ormuz_ais, series, yahoo  # noqa: E402
 
 
@@ -54,8 +54,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sin-red", action="store_true", help="no consulta fuentes; sólo re-exporta")
     ap.add_argument("--excel", action="append", default=[], help="Excel de trabajo con datos de Bloomberg")
+    ap.add_argument("--ine-excel", help="Excel del INE informalidad_ciso_tasas.xlsx ya descargado")
     args = ap.parse_args()
     log = []
+    if args.ine_excel:
+        paso("INE informalidad (Excel local)",
+             lambda: max(series.ine_informalidad(archivo=args.ine_excel)["formal"]), log)
     for x in args.excel:
         for line in importar_excel.importar(x):
             log.append(f"  ok  {line}")
@@ -63,8 +67,9 @@ def main():
         for sid, desde in fuentes_bcch():
             paso(f"BCCh {sid}", lambda sid=sid, desde=desde: max(series.bcch(sid, desde=desde, refresh=True)), log)
         paso("BCCh dólar observado (hoy)", lambda: bcch.latest(refresh=True)["fecha"], log)
-        for df in laboral.FUENTES_INE:
-            paso(f"INE {df}", lambda df=df: max(series.ine(df, refresh=True)), log)
+        if not args.ine_excel:
+            paso("INE informalidad (Excel, medición oficial)",
+                 lambda: max(series.ine_informalidad(refresh=True)["formal"]), log)
         paso("BIS tipo de cambio real", lambda: max(series.bis_reer(refresh=True, desde="2010-01")["CL"]), log)
         paso("BIS tipo de cambio nominal efectivo diario", lambda: max(series.bis_neer_diario(refresh=True)["CL"]), log)
         paso("FMI WEO (ediciones, PIB Chile)", lambda: max(series.fmi_weo(refresh=True)), log)

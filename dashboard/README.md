@@ -193,7 +193,7 @@ Hay dos fuentes que se cargan a mano:
 | Tema | Gráfico | Fuente | Actualización |
 |---|---|---|---|
 | Actividad y proyecciones | Proyecciones de PIB por institución | EEE (BCCh); Bloomberg, FMI, IPoM | EEE automática; resto, Excel |
-| Mercado laboral | Creación de empleo formal / informal | INE | automática |
+| Mercado laboral | Creación de empleo formal / informal (nueva medición de informalidad) | INE (Excel de informalidad) | automática |
 | Finanzas públicas | Balance acumulado en el año (abanico 2014-19) | BCCh | automática |
 | Finanzas públicas | Crecimiento real del gasto | BCCh | automática |
 | Finanzas públicas | Ingresos y gastos (% PIB, 12 m) | BCCh | automática |

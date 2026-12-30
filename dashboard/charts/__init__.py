@@ -52,7 +52,7 @@ CATALOG = [
     # ---------------------------------------------------------------- laboral
     {"id": "empleo", "nombre": "Creación de empleo formal e informal", "tema": "Empleo",
      "fuente": "INE", "build": laboral.empleo,
-     "params": [{"name": "desde", "label": "Desde", "options": [["2019-01", "2019"], ["2022-01", "2022"], ["2024-01", "2024"]],
+     "params": [{"name": "desde", "label": "Desde", "options": [["2021-01", "2021"], ["2022-01", "2022"], ["2024-01", "2024"]],
                  "default": "2024-01"}]},
     # ---------------------------------------------------------------- fiscal
     {"id": "fiscal_balance_acumulado", "nombre": "Balance efectivo acumulado en el año (% PIB)",

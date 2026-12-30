@@ -7,6 +7,7 @@ consultando cada fuente (refresh=True).
 
   bcch(id)        Banco Central de Chile, Base de Datos Estadísticos (SIETE)
   ine(dataflow)   INE, API SDMX (sin credenciales): total nacional, ambos sexos
+  ine_informalidad()  INE, Excel de informalidad (medición oficial CISO-18, desde 2020)
   bis_reer()      BIS, tipo de cambio real efectivo (WS_EER, mensual, amplio)
   fred(id)        Reserva Federal de St. Louis (FRED), descarga CSV pública (sin clave)
   fmi_weo()       FMI, API SDMX 3.0: cada edición (vintage) del WEO publicada en la API
@@ -108,6 +109,104 @@ def ine(dataflow, refresh=False, area="_T", sexo="AS"):
             raise SourceError(f"INE {dataflow}: la respuesta no trae el total nacional.")
         _save("ine", sid, obs)
     return _cached("ine", sid)
+
+
+# INE, cuadros estadísticos de informalidad laboral (Excel): medición oficial
+# vigente desde dic-2026 (CISO-18 y 21.ª CIET), con serie desde ene-mar 2020.
+# La API SDMX sólo trae la medición anterior (DF_OCUINF_SEXO).
+ine_inf_pagina = "https://www.ine.gob.cl/estadisticas-por-tema/mercado-laboral/informalidad-laboral"
+ine_inf_carpeta = "178832c7-9e1b-4d27-be52-4e7685fe356d"  # "Series trimestrales oficiales (vigentes)"
+ine_inf_titulo = "Serie CISO-18: Informalidad laboral y tasa de ocupación informal"
+ine_inf_respaldo = ("https://www.ine.gob.cl/docs/default-source/informalidad-y-condiciones-laborales/"
+                    "cuadros-estadisticos/proyecciones_censo_2017/informalidad_ciso_tasas.xlsx")
+INE_INF = {"formal": "CISO18_formales", "informal": "CISO18_informales"}
+_MESES_INE = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _ine_inf_url():
+    """URL vigente del Excel (cambia su ?sfvrsn= en cada publicación): la entrega
+    la misma consulta que usa la página del INE para listar los archivos."""
+    import json
+    import urllib.parse
+    try:
+        req = urllib.request.Request(f"{ine_inf_pagina}/getArchivos/",
+                                     data=urllib.parse.urlencode({"idFolder": ine_inf_carpeta}).encode(),
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            docs = json.load(resp).get("documento") or []
+        for x in docs:
+            if x.get("Titulo", "").strip() == ine_inf_titulo:
+                return x["Url"].replace("http://", "https://", 1)
+    except Exception:
+        pass
+    return ine_inf_respaldo
+
+
+def leer_ine_informalidad(archivo):
+    """{"formal": {fin_trimestre_iso: miles}, "informal": {...}} de la hoja "AS"
+    (nacional, ambos sexos) del Excel del INE "informalidad_ciso_tasas.xlsx"."""
+    import openpyxl
+    wb = openpyxl.load_workbook(archivo, read_only=True, data_only=True)
+    if "AS" not in wb.sheetnames:
+        raise SourceError("El Excel del INE no trae la hoja 'AS' (nacional).")
+    filas = list(wb["AS"].iter_rows(values_only=True))
+    wb.close()
+    cab = next((i for i, r in enumerate(filas) if r and "Trimestre" in [str(x).strip() for x in r if x]), None)
+    if cab is None:
+        raise SourceError("El Excel del INE no trae la fila de encabezados (Año / Trimestre).")
+    col = {}
+    for j, x in enumerate(filas[cab]):
+        t = str(x or "").strip().lower()
+        if t == "ambos sexos (formales)":
+            col["formal"] = j + 1  # el valor va a la derecha de la columna "nota"
+        elif t == "ambos sexos (informales)":
+            col["informal"] = j + 1
+    if len(col) < 2:
+        raise SourceError("El Excel del INE no trae las columnas de ocupados formales e informales.")
+    out = {"formal": {}, "informal": {}}
+    fin = None
+    for r in filas[cab + 2:]:
+        if not r or not r[1] or "-" not in str(r[1]):
+            if out["formal"]:
+                break
+            continue
+        ult = str(r[1]).split("-")[-1].strip().lower()[:3]
+        m = _MESES_INE.index(ult) + 1
+        if fin is None:  # primer trimestre: el año de la fila es el del último mes
+            fin = datetime.date(int(r[0]), m, 1)
+        else:
+            fin = datetime.date(fin.year + fin.month // 12, fin.month % 12 + 1, 1)
+            if fin.month != m:
+                raise SourceError(f"El Excel del INE salta un trimestre móvil en {r[0]} {r[1]}.")
+        for k, j in col.items():
+            if isinstance(r[j], (int, float)):
+                out[k][fin.isoformat()] = float(r[j])
+    if not out["formal"]:
+        raise SourceError("El Excel del INE no trae datos.")
+    return out
+
+
+def ine_informalidad(refresh=False, archivo=None):
+    """Ocupados formales e informales (miles) de la medición oficial vigente del
+    INE. Con refresh baja el Excel de la página de informalidad (o lee `archivo`)."""
+    if refresh or archivo:
+        if archivo is None:
+            import tempfile
+            url = _ine_inf_url()
+            try:
+                with urllib.request.urlopen(url, timeout=120) as resp:
+                    raw = resp.read()
+            except Exception as e:
+                raise SourceError(f"INE informalidad ({url}): {e}") from e
+            with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+                tmp.write(raw)
+                tmp.flush()
+                datos = leer_ine_informalidad(tmp.name)
+        else:
+            datos = leer_ine_informalidad(archivo)
+        for k, sid in INE_INF.items():
+            _save("ine", sid, datos[k])
+    return {k: _cached("ine", sid) for k, sid in INE_INF.items()}
 
 
 # ------------------------------------------------------------------ BIS
