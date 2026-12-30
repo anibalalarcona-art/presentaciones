@@ -210,6 +210,33 @@ def ine_informalidad(refresh=False, archivo=None):
 
 
 # ------------------------------------------------------------------ BIS
+bis_bulk = "https://data.bis.org/static/bulk/WS_EER_csv_flat.zip"
+_bis_bulk_cache = {}
+
+
+def _bis_bulk_filas(freq, tipo, desde):
+    """Respaldo cuando la API del BIS (stats.bis.org) no responde: la descarga masiva
+    del dataflow WS_EER en data.bis.org (CSV "flat", con "código: nombre" en cada
+    columna). Devuelve filas {REF_AREA, TIME_PERIOD, OBS_VALUE} de la canasta amplia."""
+    import zipfile
+    if "raw" not in _bis_bulk_cache:
+        try:
+            with urllib.request.urlopen(bis_bulk, timeout=300) as resp:
+                _bis_bulk_cache["raw"] = resp.read()
+        except Exception as e:
+            raise SourceError(f"BIS descarga masiva: {e}") from e
+    z = zipfile.ZipFile(io.BytesIO(_bis_bulk_cache["raw"]))
+    with z.open(z.namelist()[0]) as f:
+        lector = csv.reader(io.TextIOWrapper(f, "utf-8"))
+        cab = [c.split(":")[0] for c in next(lector)]
+        for fila in lector:
+            r = {k: v.split(":")[0].strip() for k, v in zip(cab, fila)}
+            r["OBS_VALUE"] = dict(zip(cab, fila)).get("OBS_VALUE", "").strip()
+            if (r.get("FREQ") == freq and r.get("EER_TYPE") == tipo and r.get("EER_BASKET") == "B"
+                    and r.get("TIME_PERIOD", "") >= desde):
+                yield r
+
+
 def bis_reer(refresh=False, desde="2000-01"):
     """{codigo_area: {fin_de_mes_iso: indice}} del tipo de cambio real
     efectivo (canasta amplia) para BIS_AREAS."""
@@ -217,11 +244,14 @@ def bis_reer(refresh=False, desde="2000-01"):
         url = bis_base.format(areas="+".join(c for _, c in BIS_AREAS), start=desde)
         try:
             with urllib.request.urlopen(url, timeout=90) as resp:
-                raw = resp.read().decode("utf-8")
+                filas = list(csv.DictReader(io.StringIO(resp.read().decode("utf-8"))))
         except Exception as e:
-            raise SourceError(f"BIS WS_EER: {e}") from e
+            try:
+                filas = list(_bis_bulk_filas("M", "R", desde))
+            except SourceError as e2:
+                raise SourceError(f"BIS WS_EER: {e}; {e2}") from e
         per_area = {c: {} for _, c in BIS_AREAS}
-        for row in csv.DictReader(io.StringIO(raw)):
+        for row in filas:
             area = row["REF_AREA"]
             if area in per_area and row.get("OBS_VALUE"):
                 y, m = map(int, row["TIME_PERIOD"].split("-"))
@@ -238,17 +268,20 @@ def bis_neer_diario(refresh=False, desde=None):
     if refresh:
         desde = desde or (datetime.date.today() - datetime.timedelta(days=500)).isoformat()
         url = bis_neer_d.format(areas="+".join(c for _, c in BIS_AREAS), start=desde)
-        raw = None
+        filas = None
         for intento in range(3):
             try:
                 with urllib.request.urlopen(url, timeout=120) as resp:
-                    raw = resp.read().decode("utf-8")
+                    filas = list(csv.DictReader(io.StringIO(resp.read().decode("utf-8"))))
                 break
             except Exception as e:
                 if intento == 2:
-                    raise SourceError(f"BIS WS_EER diario: {e}") from e
+                    try:
+                        filas = list(_bis_bulk_filas("D", "N", desde))
+                    except SourceError as e2:
+                        raise SourceError(f"BIS WS_EER diario: {e}; {e2}") from e
         per_area = {c: {} for _, c in BIS_AREAS}
-        for row in csv.DictReader(io.StringIO(raw)):
+        for row in filas:
             v = (row.get("OBS_VALUE") or "").strip()
             if row["REF_AREA"] in per_area and v and v.lower() != "nan":
                 per_area[row["REF_AREA"]][row["TIME_PERIOD"]] = float(v)

@@ -9,21 +9,27 @@ TODAS las semanas: ENAP muestra únicamente el informe vigente. Si falta una
 semana, no se encadena y se avisa (hay que completar ese nivel a mano,
 p.ej. importando el Excel de trabajo).
 
-La imagen se lee con OCR (tesseract, idioma español). Sólo se acepta un
-número con coma decimal ("38,7"): si el OCR no la ve, no se adivina.
+La imagen se lee con OCR (tesseract) en varias pasadas: ampliada 2 y 3 veces,
+en español y en inglés (el modelo en español a veces se come la coma de
+"+7,1" y el de inglés la lee bien; la imagen original, sin ampliar, a veces
+pierde el signo). Sólo se acepta un número con signo y coma decimal ("+38,7",
+"-32,9"; o "0,0"), y una cifra sólo si la leen igual al menos dos pasadas y
+ninguna la lee distinto: si no, no se adivina.
 """
 import datetime
 import re
 import subprocess
 import tempfile
 import urllib.request
+from pathlib import Path
 
 import manual
 
 PAGE = "https://www.enap.cl/informacion-comercial/informe-semanal-de-precios"
 MESES = {m: i + 1 for i, m in enumerate(["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                                             "septiembre", "octubre", "noviembre", "diciembre"])}
-NUM = r"([+\-−]?\s?\d{1,3},\d)"
+NUM = r"((?:[+\-−]\s?\d{1,3}|0),\d)"
+PASADAS = [("spa", 2), ("eng", 2), ("spa", 3), ("eng", 3)]
 
 
 class EnapError(RuntimeError):
@@ -48,24 +54,49 @@ def leer_informe():
     if not m:
         raise EnapError("No encontré la imagen del informe en la página de ENAP.")
     url = m.group(1)
-    with tempfile.NamedTemporaryFile(suffix=".jpg") as f:
-        f.write(_get(url, binary=True))
-        f.flush()
-        try:
-            txt = subprocess.run(["tesseract", f.name, "-", "-l", "spa"], capture_output=True, text=True, timeout=120).stdout
-        except FileNotFoundError as e:
-            raise EnapError("Falta tesseract (OCR): apt-get install tesseract-ocr tesseract-ocr-spa") from e
-    plano = re.sub(r"\s+", " ", txt)
+    with tempfile.TemporaryDirectory() as tmp:
+        orig = Path(tmp) / "informe.jpg"
+        orig.write_bytes(_get(url, binary=True))
+        lecturas = [_leer(_ocr(orig, idioma, escala, tmp)) for idioma, escala in PASADAS]
+    planos = [x.pop("texto") for x in lecturas]
+    out = {"imagen": url, "texto": planos[0]}
+    for k in ("fecha", "g93", "g97", "diesel"):
+        vals = [x[k] for x in lecturas if x.get(k) is not None]
+        distintos = set(vals)
+        if len(distintos) != 1 or len(vals) < 2:
+            raise EnapError(f"No pude leer con seguridad {k} del informe (lecturas: {vals}); revisar a mano: {url}")
+        out[k] = vals[0]
+    return out
+
+
+def _ocr(imagen, idioma, escala, tmp):
+    from PIL import Image
+    im = Image.open(imagen).convert("L")
+    im = im.resize((im.width * escala, im.height * escala), Image.LANCZOS)
+    f = Path(tmp) / f"x{escala}.png"
+    im.save(f)
+    try:
+        txt = subprocess.run(["tesseract", str(f), "-", "-l", idioma], capture_output=True, text=True, timeout=120).stdout
+    except FileNotFoundError as e:
+        raise EnapError("Falta tesseract (OCR): apt-get install tesseract-ocr tesseract-ocr-spa") from e
+    return re.sub(r"\s+", " ", txt)
+
+
+def _leer(plano):
+    """Cifras de una lectura OCR (None donde no se ve con seguridad)."""
+    out = {"texto": plano, "fecha": None, "g93": None, "g97": None, "diesel": None}
     fm = re.search(r"Santiago,\s*(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})", plano, re.I)
+    if fm and fm.group(2).lower() in MESES:
+        out["fecha"] = datetime.date(int(fm.group(3)), MESES[fm.group(2).lower()], int(fm.group(1)))
     gas = re.search(NUM + r"[^0-9]{0,60}?93 octanos[^0-9]{0,15}?" + NUM + r"[^0-9]{0,60}?97 octanos", plano, re.I)
     if not gas:  # "X $/lt en el precio de la gasolina de 93 octanos, y Y $/lt ... 97"
         gas = re.search(NUM + r".{0,80}?93 octanos.{0,20}?" + NUM + r".{0,80}?97 octanos", plano, re.I)
-    die = re.search(NUM + r"[^0-9]{0,40}?precio del di[ée]sel", plano, re.I)
-    if not (fm and gas and die):
-        raise EnapError("No pude leer con seguridad las variaciones del informe (revisar a mano): " + plano[-500:])
-    fecha = datetime.date(int(fm.group(3)), MESES[fm.group(2).lower()], int(fm.group(1)))
-    return {"fecha": fecha, "g93": _num(gas.group(1)), "g97": _num(gas.group(2)), "diesel": _num(die.group(1)),
-            "imagen": url, "texto": plano}
+    if gas:
+        out["g93"], out["g97"] = _num(gas.group(1)), _num(gas.group(2))
+    die = re.search(NUM + r"[^0-9]{0,40}?precio del di.{0,2}sel", plano, re.I)
+    if die:
+        out["diesel"] = _num(die.group(1))
+    return out
 
 
 def actualizar():

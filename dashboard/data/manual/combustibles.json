@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-10T21:12:07",
+ "actualizado": "2026-12-30T16:04:31",
  "datos": {
   "2026-01-01": [
    1075.4000000000017,
@@ -250,7 +250,17 @@
    1430.1,
    1489.3,
    1410.2
+  ],
+  "2026-12-17": [
+   1430.1,
+   1489.3,
+   1410.2
+  ],
+  "2026-12-24": [
+   1437.2,
+   1522.8,
+   1377.3
   ]
  },
- "origen": "Excel de trabajo + informes semanales ENAP (último 2026-12-09)"
+ "origen": "Excel de trabajo + informes semanales ENAP (último 2026-12-23)"
 }

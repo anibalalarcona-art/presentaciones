@@ -156,6 +156,12 @@ publicado):
   - Bloomberg (consenso, ECGDCL), FMI (WEO) e IPoM BCCh (punto medio del
     rango): manuales, en `data/manual/pib_proyecciones.json` (importados de la
     hoja "PIB <año>").
+  - IPoM de diciembre 2026 (16-dic): PIB 2027 entre 1,75% y 2,75% (2%-3% en
+    septiembre), punto medio 2,25, escrito en `pib_proyecciones.json` (la
+    planilla de Bloomberg del 30-dic no lo traía). Al importar la planilla,
+    una celda vacía ya no borra un dato guardado. Cierre de dic-26: EEE 2,9
+    (encuesta de diciembre), Bloomberg 2,92 (ECGDCL al 30-dic), FMI 2,61 y
+    BCCh 2,25.
   - FMI (datos oficiales, sin la planilla):
     - WEO: cada edición desde la API SDMX del FMI (`api.imf.org`, dataflows
       `IMF.RES/WEO` y `WEO_<año>_<mes>_VINTAGE`, serie `CHL.NGDP_RPCH.A`), con
@@ -629,6 +635,10 @@ Gráficos:
     más 7 días menos que el público) o BCCh y FRED. Las demás monedas no tienen fuente pública de consenso: se
     quedan con Bloomberg.
 - **TCR** (BIS `WS_EER`, real, canasta amplia, mensual):
+  - **Fuente**: API del BIS (`stats.bis.org`); si no responde (p.ej. 503 el
+    30-dic-2026), la descarga masiva del mismo dataflow en `data.bis.org`
+    (`WS_EER_csv_flat.zip`), con los mismos filtros (mensual real y diaria
+    nominal, canasta amplia).
   - **Orientación**: se invierte (100/x × 100) en las monedas que se cotizan
     como unidades por dólar, para que un aumento indique depreciación. Europa,
     Reino Unido y EE.UU. se dejan directos.
@@ -690,13 +700,22 @@ Gráficos:
 - ENAP sólo muestra el informe vigente, así que hay que correrlo **todas las
   semanas**. Si falta una semana, no se encadena y se avisa para completar
   ese nivel a mano.
-- Sólo se aceptan números con coma decimal (si el OCR no la ve, no se
-  adivina).
+- El OCR (tesseract, que se instala con `tesseract-ocr` y `tesseract-ocr-spa`)
+  lee la imagen 4 veces: ampliada 2 y 3 veces, en español y en inglés. El
+  modelo en español a veces se come la coma ("+71" por "+7,1") y la imagen
+  sin ampliar a veces pierde el signo del diésel. Sólo se aceptan números con
+  signo y coma decimal ("+7,1", "−32,9"; o "0,0"), y una cifra sólo si la leen
+  igual al menos dos pasadas y ninguna distinto; si no, no se adivina y se
+  avisa para revisarla a mano.
 - Los informes leídos quedan en `data/manual/enap_informes.json`.
 - Semanas cargadas el 7-dic-2026: 18-nov (vigente 19-nov; gasolinas −38,7,
   diésel −141,9 $/lt, tomado de prensa porque ENAP ya no lo mostraba),
   25-nov (sin cambios) y 2-dic (vigente 3-dic; gasolinas −33,5, diésel 0,0,
-  OCR del informe vigente).
+  OCR del informe vigente). Semanas cargadas el 30-dic-2026: 16-dic
+  (vigente 17-dic; sin variación en 93, 97 ni diésel, tomado de prensa,
+  Epicentro Chile, porque ENAP ya no lo mostraba) y 23-dic (vigente 24-dic;
+  93 +7,1, 97 +33,5, diésel −32,9 $/lt, OCR del informe vigente, verificado
+  contra la imagen).
 
 **Brent y futuros**:
 

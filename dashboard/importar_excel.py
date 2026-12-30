@@ -440,7 +440,9 @@ def imp_pib_consenso(ws, origen):
         d = as_date(r[0])
         vals = {k: num(v) for k, v in zip(["Bloomberg", "FMI", "BCCh"], r[1:4]) if num(v) is not None}
         if d and vals:
-            serie[month(d)] = vals
+            # se agrega a lo guardado: una celda vacía en la planilla no borra un dato ya cargado
+            # (p.ej. el IPoM escrito en el dashboard antes de que llegue a la planilla)
+            serie.setdefault(month(d), {}).update(vals)
             n += 1
     # consenso ECFC por ticker (columnas F:G, BDH mensual al cierre de cada mes; J1 = dato de
     # hoy, K1 = fecha del refresh): manda sobre la columna B (pedido del usuario, 14-dic), que
