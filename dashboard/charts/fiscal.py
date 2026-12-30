@@ -30,7 +30,12 @@ SOURCE = "Fuente: Elaboración propia en base a Dipres y BCCh."
 
 
 def _m(sid):
-    return {d(k).replace(day=1): v for k, v in series.bcch(sid).items()}
+    """Serie mensual del BCCh, completada con los meses que el BCCh aún no carga y
+    que Dipres ya publicó en su Informe de Ejecución ("fiscal_dipres" en
+    data/manual: {serie: {mes: millones $}}). El BCCh manda cuando trae el mes."""
+    out = {d(k).replace(day=1): v for k, v in (manual.load("fiscal_dipres", {}) or {}).get(sid, {}).items()}
+    out.update({d(k).replace(day=1): v for k, v in series.bcch(sid).items()})
+    return out
 
 
 def tabla_mensual():

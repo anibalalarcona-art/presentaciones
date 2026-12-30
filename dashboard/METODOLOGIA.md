@@ -84,6 +84,17 @@ Gobierno Central total:
 | Balance en 12 meses a dic-25 (% PIB) | −2,8 | −2,80 |
 | Gasto total / corriente / de capital (var. real a/a) | 3,8 / 4,7 / −1,7 | 3,77 / 4,74 / −1,68 |
 
+**Meses que el BCCh aún no carga**: se completan con el Informe de Ejecución
+de Dipres (`data/manual/fiscal_dipres.json`, por código de serie); el BCCh
+manda en cuanto trae el mes. Noviembre 2026 (Dipres, 30-dic-2026; el BCCh
+llegaba a octubre): Gobierno Central total, ingresos 6.750.415 y gastos
+7.332.470 MM$; gasto corriente = el presupuestario (6.381.134) más el
+extrapresupuestario (7.332.470 − 7.332.365 = 105), como en octubre, cuando la
+serie del BCCh difería del presupuestario en lo mismo en el total y en el
+corriente. Cuadre: balance acumulado −1,19% (Dipres −1,2%), en 12 meses −1,68%
+(−1,7%), ingresos acumulados 20,1% del PIB (20,1%), gasto real a/a total /
+corriente / capital 15,7 / 15,3 / 18,0 (presupuestario: 15,7 / 15,4 / 18,0).
+
 Diferencia conocida: Dipres dice que el déficit en 12 meses de octubre es 0,3
 puntos menor que el de septiembre, lo que implica unos −1,8% en septiembre. Con
 el PIB del IFP 3T26, septiembre da −1,73%. Dipres compara con la cifra que
