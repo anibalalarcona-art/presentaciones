@@ -977,6 +977,31 @@ presentación base guardada (`config/base`, lámina 11) quedó con `Fuente: INE 
   son idénticos a los del PowerPoint (salvo los rangos), y las hojas,
   dibujos y gráficos validan contra el esquema OOXML.
 
+## Gráficos en la planilla de Bloomberg (`bloomberg_graficos.py`)
+
+La planilla `bloomberg/Datos Bloomberg - Dashboard Valtin.xlsx` trae, además de
+las pestañas con fórmulas de Bloomberg, una pestaña "G. ..." por gráfico de la
+presentación que sale de Bloomberg. Cada una calcula con fórmulas de Excel lo
+mismo que el dashboard (probado con los datos al 14-dic: las mismas cifras en
+todos los puntos) y trae el gráfico nativo con el XML de la plantilla original
+(`templates/charts`), con sus series apuntando a esas celdas:
+
+| Pestaña | Gráficos | Datos | Regla |
+|---|---|---|---|
+| G. Paridades | 4 regiones | FX diario | Índice = 100 en el cierre en o antes del 1-ene del año del último dato; el título lleva el año (celda enlazada) |
+| G. Tipos de cambio | tabla | FX diario | Spot y var. % contra el cierre en o antes de 7 días, 1, 3, 6 y 12 meses (EDATE) y el 31-dic anterior; rojo = depreciación |
+| G. Proyecciones TC | 15 | FX <par> | Última exportación FXFC y la anterior ("1 mes", celda de rezago); spot y 4 trimestres; forward y mediana de los pronósticos hechos en el mes de la exportación (como la hoja "Resumen") |
+| G. Petróleo | Brent y WTI | Brent, CO, WTI, CL | Cierre de mes del primer contrato (meses terminados); curvas de hoy, hace 1 mes y la de referencia (27-feb-2026, celda amarilla), cada contrato en su mes de entrega (CO: mes + n + 1; CL: según vencimiento) y enlazadas con el cierre del mes anterior |
+| G. Ormuz | 1 | Ormuz | Días con dato de los últimos 180 |
+| G. IPC forwards | gráfico y tabla | MINF e índice del INE | Var. a/a efectiva con el índice del INE (celdas amarillas), completado con CNPINSMO (la var. m/m publicada, el día siguiente a la publicación) hasta que se escriba el oficial; curvas encadenadas sobre el último IPC conocido a su fecha (sin el día de publicación del IPC) |
+| G. PIB | 1 | PIB consenso | Bloomberg: último dato del ticker ECFC dentro de cada trimestre; EEE, FMI y BCCh escritos (celdas amarillas) |
+
+Las filas sobrantes al final de una serie de fechas repiten la última fecha con
+#N/A (el eje no se alarga y la línea no cae a cero). Las fórmulas que buscan
+filas en las exportaciones FXFC (MAX/LARGE/MEDIAN con IF) son matriciales. Los
+gráficos se agregan después de guardar con openpyxl (`inyectar`): dibujo por
+pestaña, relaciones y tipos de contenido; el XML pasa el esquema de DrawingML.
+
 ## Láminas agrupadas (`secciones.py`)
 
 Conjuntos de gráficos que van juntos, con la posición exacta de cada gráfico

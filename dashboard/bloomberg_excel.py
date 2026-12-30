@@ -10,6 +10,9 @@ ejemplo y el lugar exacto donde pegar. Se refresca en un PC con Bloomberg
 (Bloomberg > Refresh Workbook), se guarda y se carga con:
     python3 dashboard/update.py --excel "Datos Bloomberg - Dashboard Valtin.xlsx"
 
+Además trae los gráficos de la presentación que salen de Bloomberg (pestañas
+"G. ...", ver bloomberg_graficos.py), que se recalculan solos al refrescar.
+
 Uso:
     python3 dashboard/bloomberg_excel.py
 """
@@ -20,6 +23,7 @@ from pathlib import Path
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.indexed_list import IndexedList
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -32,9 +36,9 @@ REF_FX = ROOT / "referencias" / "Graficos 13112026.xlsx"
 AZUL = PatternFill("solid", fgColor="0334CE")
 CELESTE = PatternFill("solid", fgColor="EDEFFE")
 AMARILLO = PatternFill("solid", fgColor="FFF2CC")
-BLANCO_B = Font(bold=True, color="FFFFFF")
-B = Font(bold=True)
-GRIS = Font(italic=True, color="666666")
+BLANCO_B = Font(name="Arial", bold=True, color="FFFFFF")
+B = Font(name="Arial", bold=True)
+GRIS = Font(name="Arial", italic=True, color="666666")
 FECHA = "dd-mm-yyyy"
 
 
@@ -67,7 +71,7 @@ def _filas_instrucciones():
          "BCCh (dólar observado y paridades diarias), encadenado sobre el último dato de Bloomberg; el día en curso "
          "con el spot de Yahoo Finance. Automático."),
     ] + [("Mínimo", f"FX {p}", "Proyección de tipo de cambio y forwards", f"{NOMBRES_FX[p]}: mediana de analistas y forward",
-          "Exportar FXFC a Excel y pegar en A1 (reemplaza todo)", f"FXFC {p}",
+          "Exportar FXFC a Excel y pegar debajo de la última exportación (dejar la anterior: el gráfico compara la nueva con la anterior)", f"FXFC {p}",
           fx_alt if p == ORDEN_FX[0] else "Sin fuente pública: se mantiene la última exportación FXFC.")
          for p in ORDEN_FX] + [
         ("Mínimo", "Ormuz", "Buques en el Estrecho de Ormuz", "Buques diarios este→oeste y oeste→este",
@@ -106,21 +110,22 @@ def hoja_instrucciones(wb):
     ws = wb.active
     ws.title = "Instrucciones"
     ws["A1"] = "Datos de Bloomberg para la presentación base (Dashboard Valtin)"
-    ws["A1"].font = Font(bold=True, size=14, color="0334CE")
+    ws["A1"].font = Font(name="Arial", bold=True, size=14, color="0334CE")
     pasos = [
         "1. Abrir esta planilla en un PC con Bloomberg (complemento de Excel activo).",
         "2. Pestañas con fórmulas (FX diario, Ormuz, MINF, Brent, CO, WTI, CL y la columna G de PIB consenso): menú Bloomberg > Refresh Workbook. Esperar a que terminen de cargar.",
-        "3. Pestañas para pegar (FX <moneda> e IPC forwards; en PIB consenso solo FMI e IPoM): reemplazar con el dato nuevo, como se indica en cada una.",
+        "3. Pestañas para pegar (FX <moneda> e IPC forwards; en PIB consenso solo FMI e IPoM): pegar el dato nuevo como se indica en cada una (FXFC: debajo de la última exportación).",
         "   Si alguna celda muestra #NAME?, el complemento de Bloomberg no estaba activo al abrir: activarlo y volver a Refresh Workbook.",
-        "4. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
+        "4. Revisar los gráficos en las pestañas verdes \"G. ...\": se recalculan solos con los datos refrescados.",
+        "5. Guardar y enviar el archivo a Claude (o correr: python3 dashboard/update.py --excel \"<este archivo>\").",
         "Cada carga se SUMA al historial del dashboard: las fechas anteriores se conservan para comparar.",
     ]
     for i, t in enumerate(pasos, 3):
         ws.cell(row=i, column=1, value=t)
-    ws["A10"] = ("Prioridad \"Mínimo\": monedas (FX diario y FXFC de las 15 monedas) y Ormuz. \"Completo\": el resto de la "
+    ws["A11"] = ("Prioridad \"Mínimo\": monedas (FX diario y FXFC de las 15 monedas) y Ormuz. \"Completo\": el resto de la "
                 "presentación base. Si una pestaña no se refresca, el dashboard sigue con la fuente alternativa de la última columna.")
-    ws["A10"].font = GRIS
-    fila = 12
+    ws["A11"].font = GRIS
+    fila = 13
     filas = _filas_instrucciones()
     cabecera(ws, fila, ["Prioridad", "Pestaña", "Gráfico del dashboard", "Contenido", "Cómo se actualiza",
                         "Tickers / pantalla", "Fuente alternativa (sin Bloomberg)"])
@@ -131,14 +136,36 @@ def hoja_instrucciones(wb):
             if j == 1 and v == "Mínimo":
                 c.font, c.fill = B, AMARILLO
     fin = fila + len(filas) + 2
+    cabecera(ws, fin, ["Gráficos", "Pestaña", "Gráficos de la presentación", "Se calcula con", "Cómo se actualiza"])
+    graf = [
+        ("G. Paridades", "Paridades Latam, Desarrollados, Asia y Otros desarrollados (índice 1-ene = 100)", "FX diario",
+         "Solo (Refresh)"),
+        ("G. Tipos de cambio", "Tabla de tipos de cambio (% var. 1w, 1m, 3m, 6m, 1y, YTD)", "FX diario", "Solo (Refresh)"),
+        ("G. Proyecciones TC", "15 gráficos: forward y mediana de analistas, hoy y la exportación anterior", "FX <par>",
+         "Al pegar una exportación FXFC nueva"),
+        ("G. Petróleo", "Brent y WTI con curvas de futuros (hoy, hace 1 mes y referencia 27-feb)", "Brent, CO, WTI, CL",
+         "Solo (Refresh)"),
+        ("G. Ormuz", "Buques que cruzan el Estrecho de Ormuz (últimos 180 días)", "Ormuz", "Solo (Refresh)"),
+        ("G. IPC forwards", "IPC efectivo y futuros (var. % a/a) y tabla de forwards (18 meses)", "MINF; índice del INE",
+         "Solo (Refresh); el IPC del INE se escribe cada mes (mientras, se usa CNPINSMO)"),
+        ("G. PIB", "Crecimiento del PIB del próximo año por institución", "PIB consenso; EEE, FMI y BCCh a mano",
+         "Bloomberg solo (Refresh); el resto a mano"),
+    ]
+    for i, f in enumerate(graf, fin + 1):
+        ws.cell(row=i, column=1, value="Gráfico").font = B
+        for j, v in enumerate(f, 2):
+            ws.cell(row=i, column=j, value=v).alignment = Alignment(wrap_text=True, vertical="top")
+    fin += len(graf) + 2
     notas = [
-        "No van en esta planilla (no son de Bloomberg; el dashboard los actualiza solo): TCR (BIS), IPC efectivo y "
-        "empleo (INE vía BCCh), fiscal (Dipres y BCCh), combustibles (ENAP) e inversión (CBC).",
+        "No van en esta planilla (no son de Bloomberg; el dashboard los actualiza solo): TCR (BIS), empleo (INE vía "
+        "BCCh), fiscal (Dipres y BCCh), combustibles (ENAP) e inversión (CBC).",
+        "Celdas amarillas de las pestañas G.: datos a mano o fechas de referencia que se pueden cambiar. El resto son "
+        "fórmulas: no editar.",
         "La pestaña \"Tickers\" lista cada ticker con su campo y frecuencia.",
     ]
     for k, t in enumerate(notas):
         ws.cell(row=fin + k, column=1, value=t).font = GRIS
-    ws.freeze_panes = "A13"
+    ws.freeze_panes = "A14"
     anchos(ws, [10, 14, 30, 36, 38, 40, 60])
 
 
@@ -152,7 +179,8 @@ def hoja_tickers(wb):
                f"Proyección de analistas y forward: {NOMBRES_FX[p]}") for p in ORDEN_FX]
     filas += [("Ormuz", "TRHECCCD Index", "PX_LAST", "BDH", "Diaria (todos los días)", "Buques este → oeste"),
               ("Ormuz", "TRHWCCCD Index", "PX_LAST", "BDH", "Diaria (todos los días)", "Buques oeste → este")]
-    filas += [("MINF", "CNPINSMO Index", "PX_LAST", "BDH", "Diaria", "Seguros de inflación (columna t, no se usa)")]
+    filas += [("MINF", "CNPINSMO Index", "PX_LAST", "BDH", "Diaria",
+               "Var. % m/m del IPC publicada (columna t): completa el índice del INE en G. IPC forwards")]
     filas += [("MINF", f".{k}MINF Index", "PX_LAST", "BDH", "Diaria", f"Var. % m/m implícita, plazo {k}") for k in range(1, 19)]
     filas += [("IPC forwards", "Curva de seguros (misma que hoja FRW)", "Var. % m/m", "Pegar", "Al preparar la presentación",
                "Curva del día (opcional si MINF está al día)")]
@@ -182,8 +210,8 @@ def hoja_wti(wb):
     ws["B3"], ws["B4"], ws["A6"], ws["B6"] = "WTI", "CL1 Comdty", "Dates", "PX_LAST"
     ws["B1"].number_format = FECHA
     ws["B5"] = '=_xll.BFieldInfo(B$6)'
-    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=150")'
-    for r in range(7, 160):
+    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=200")'
+    for r in range(7, 210):
         ws.cell(row=r, column=1).number_format = FECHA
     anchos(ws, [12, 10])
 
@@ -196,8 +224,8 @@ def hoja_brent(wb):
     ws["B3"], ws["B4"], ws["A6"], ws["B6"] = "Brent", "CO1 Comdty", "Dates", "PX_LAST"
     ws["B1"].number_format = FECHA
     ws["B5"] = '=_xll.BFieldInfo(B$6)'
-    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=120")'
-    for r in range(7, 140):
+    ws["A7"] = '=_xll.BDH(B$4,B$6,$B1,$B2,"Dir=V","Per=M","Quote=C","Dts=S","cols=2;rows=200")'
+    for r in range(7, 210):
         ws.cell(row=r, column=1).number_format = FECHA
     # curva de futuros: contratos genéricos
     ws["E3"] = "Curva de futuros del Brent (contratos genéricos)"
@@ -350,14 +378,15 @@ def hoja_pib(wb):
 
 
 def hojas_fx(wb):
-    """Una pestaña por par con la última exportación FXFC (como ejemplo del formato)."""
+    """Una pestaña por par con las dos últimas exportaciones FXFC (la pestaña G. Proyecciones TC
+    compara la más reciente con la anterior; las nuevas se pegan debajo)."""
     ref = openpyxl.load_workbook(REF_FX, read_only=True, data_only=True)
     por_par = {}
     for name in ref.sheetnames:
         filas = [list(r) for r in ref[name].iter_rows(max_col=13, values_only=True)]
         if filas and filas[0] and filas[0][0] == "Forecast":
             inicios = [i for i, r in enumerate(filas) if r and r[0] == "Forecast"]
-            por_par[filas[0][1]] = filas[inicios[-1]:]  # último bloque exportado
+            por_par[filas[0][1]] = filas[inicios[-2] if len(inicios) > 1 else inicios[-1]:]
     for par in ORDEN_FX:
         ws = wb.create_sheet(f"FX {par}")
         for i, fila in enumerate(por_par.get(par, [["Forecast", par]]), 1):
@@ -368,8 +397,26 @@ def hojas_fx(wb):
         anchos(ws, [34, 12, 28, 4] + [10] * 9)
 
 
+def hojas_graficos(wb):
+    """Pestañas "G. ..." con los gráficos de la presentación (ver bloomberg_graficos.py)."""
+    from charts import actividad, inflacion
+    from charts.cambiario import APRECIA
+    import bloomberg_graficos as bg
+    pos = 2
+    graficos = []
+    for f in (lambda p: bg.hoja_paridades(wb, FX_DIARIO, p), lambda p: bg.hoja_tabla_tc(wb, FX_DIARIO, p),
+              lambda p: bg.hoja_proyecciones(wb, ORDEN_FX, NOMBRES_FX, APRECIA, p),
+              lambda p: bg.hoja_petroleo(wb, p), lambda p: bg.hoja_ormuz(wb, p),
+              lambda p: bg.hoja_ipc(wb, p, inflacion._ipc()),
+              lambda p: bg.hoja_pib(wb, p, actividad.proyecciones())):
+        graficos += f(pos)
+        pos += 1
+    return graficos
+
+
 def main():
     wb = openpyxl.Workbook()
+    wb._fonts = IndexedList([Font(name="Arial", sz=10, family=2)])  # fuente por omisión del libro: Arial
     hoja_instrucciones(wb)
     hoja_tickers(wb)
     # primero lo mínimo (monedas y Ormuz), después el resto de la presentación base
@@ -383,12 +430,16 @@ def main():
     hoja_wti(wb)
     hoja_historia(wb, "CL", "Crudo WTI", 36, '"CLA Comdty"', lambda k: f'"CL{k} Comdty"', OPC_FUT)
     hoja_pib(wb)
+    graficos = hojas_graficos(wb)
     for ws in wb.worksheets[2:]:
         if ws.title.startswith("FX") or ws.title == "Ormuz":
             ws.sheet_properties.tabColor = "FFC000"
+    wb.calculation.fullCalcOnLoad = True  # Excel recalcula las pestañas de gráficos al abrir
     OUT.parent.mkdir(exist_ok=True)
     wb.save(OUT)
-    print(f"{OUT.relative_to(ROOT.parent)}: {len(wb.sheetnames)} pestañas")
+    import bloomberg_graficos as bg
+    n = bg.inyectar(OUT, graficos)
+    print(f"{OUT.relative_to(ROOT.parent)}: {len(wb.sheetnames)} pestañas, {n} gráficos")
 
 
 if __name__ == "__main__":

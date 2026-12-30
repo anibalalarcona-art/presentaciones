@@ -145,7 +145,17 @@ Hay dos fuentes que se cargan a mano:
     hoja "Gráficos" de los Excel de trabajo. Alimenta las paridades, la tabla
     de tipos de cambio y los meses estimados del TCR; después de la última
     fecha de Bloomberg se encadena con la variación diaria del BCCh;
-  - una pestaña por moneda para pegar la exportación de FXFC.
+  - una pestaña por moneda para pegar la exportación de FXFC (la nueva,
+    debajo de la última).
+
+  Además trae los gráficos de la presentación que salen de Bloomberg, en
+  pestañas verdes "G. ..." (las genera `bloomberg_graficos.py`): paridades
+  por región, tabla de tipos de cambio, las 15 proyecciones de tipo de
+  cambio, Brent y WTI con futuros, Ormuz, IPC efectivo y futuros con la
+  tabla de forwards y PIB del próximo año. Son gráficos nativos de Excel con
+  el formato de las plantillas originales, calculados con fórmulas sobre las
+  pestañas de datos, así que se actualizan solos al hacer Refresh (o al pegar
+  una exportación FXFC). El importador no lee esas pestañas.
 
   La proyección propia del IPC y los bienes sensibles del Informe de
   Inflación (no son de Bloomberg) se cargan desde el Excel de figuras (hojas
